@@ -42,4 +42,4 @@ pip install TA-Lib
 
 <br>
 
-[License](LICENSE) - Copyright © 2025 - Pandas TA
+[License](LICENSE) - Copyright © 2025 - Pandas TA, © 2026 - Angel Aponte
