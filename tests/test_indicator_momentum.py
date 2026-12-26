@@ -396,6 +396,26 @@ def test_squeeze_pro(df):
     assert result.name == "SQZPROhlr_20_2_20_3.0_2.0_1.0"
 
 
+@mark.parametrize("bb_std", [1.0, 2.0, 3.0])
+def test_squeeze_bb_std(bb_std):
+    high, low, close = sample_data.high, sample_data.low, sample_data.close
+    mid, std = close.rolling(20).mean(), close.rolling(20).std(ddof=0)
+    lower, upper = mid - bb_std * std, mid + bb_std * std
+
+    def squeeze_on(scalar):
+        kc = ta.kc(high, low, close, length=20, scalar=scalar, mamode="sma")
+        return ((lower > kc.iloc[:, 0]) & (upper < kc.iloc[:, 2])).astype(int)
+
+    result = ta.squeeze(high, low, close, bb_std=bb_std)
+    pdt.assert_series_equal(result["SQZ_ON"], squeeze_on(1.5), check_names=False)
+
+    result = ta.squeeze_pro(high, low, close, bb_std=bb_std)
+    for name, scalar in (("WIDE", 2), ("NORMAL", 1.5), ("NARROW", 1)):
+        pdt.assert_series_equal(
+            result[f"SQZPRO_ON_{name}"], squeeze_on(scalar), check_names=False
+        )
+
+
 def test_stc(df):
     result = ta.stc(df.close)
     assert isinstance(result, DataFrame)

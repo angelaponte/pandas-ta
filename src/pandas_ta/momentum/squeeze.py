@@ -93,7 +93,10 @@ def squeeze(
     lazybear = kwargs.pop("lazybear", False)
 
     # Calculate
-    bbd = bbands(close, length=bb_length, std=bb_std, mamode=mamode)
+    bbd = bbands(
+        close, length=bb_length, lower_std=bb_std, upper_std=bb_std,
+        mamode=mamode
+    )
     kch = kc(
         high, low, close, length=kc_length, scalar=kc_scalar,
         mamode=mamode, tr=use_tr

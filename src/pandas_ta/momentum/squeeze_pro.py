@@ -100,7 +100,10 @@ def squeeze_pro(
     detailed = kwargs.pop("detailed", False)
 
     # Calculate
-    bbd = bbands(close, length=bb_length, std=bb_std, mamode=mamode)
+    bbd = bbands(
+        close, length=bb_length, lower_std=bb_std, upper_std=bb_std,
+        mamode=mamode
+    )
     kch_wide = kc(
         high, low, close, length=kc_length, scalar=kc_scalar_wide,
         mamode=mamode, tr=use_tr
