@@ -35,7 +35,7 @@ def tos_stdevall(
     Note:
         * TA Lib does not have a ```ddof``` parameter.
         * The divisor used in calculations is: ```N - ddof```, where ```N```
-            is the number of elements. To use ```ddof```, set ```talib=False```.
+            is the number of elements.
 
     Danger:
         Possible Data Leak

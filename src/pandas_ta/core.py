@@ -518,8 +518,11 @@ class AnalysisIndicators(object):
         Returns:
             (pd.Series, pd.DataFrame, None): Depends upon parameters.
 
-        See Also:
-            * [TA DataFrame Constants](../../support/how-to.md)
+        Example:
+            ```py
+            df.ta.constants(True, [30, 70])  # Append the columns "30" and "70"
+            df.ta.constants(False, [30, 70])  # Remove them
+            ```
         """
         if isinstance(values, ndarray) or isinstance(values, list):
             if append:
@@ -666,7 +669,7 @@ class AnalysisIndicators(object):
     def study(self, *args: Args, **kwargs: DictLike) -> dataclass:
         """study
 
-        Applies the ```ta``` listed in a [```Study```](../studies.md).
+        Applies the ```ta``` listed in a ```Study```, see ```help(ta.Study)```.
 
         Other Parameters:
             chunksize (int): Multiprocessing Pool chunksize.

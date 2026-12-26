@@ -12,7 +12,7 @@ def jma(
     close: Series, length: IntFloat = None, phase: IntFloat = None,
     offset: Int = None, **kwargs: DictLike
 ) -> Series:
-    """Jurik Moving Average Average
+    """Jurik Moving Average
 
     This indicator, by Mark Jurik, attempts to eliminate noise. It claims
     to have extremely low lag, is very smooth and is responsive to gaps.

@@ -5,6 +5,12 @@
 # Pandas TA
 A popular and comprehensive Technical Analysis Library in Python 3 that leverages [_numba_](http://numba.pydata.org/) and [_numpy_](https://numpy.org/) for accuracy and performance, and [_pandas_](https://pandas.pydata.org/) for simplicity and bulk processing. The library contains more than 220 indicators and utilities, 62 candlestick patterns, 31 math functions and 10 performance measures.
 
+* [Installation](#installation)
+* [Usage](#usage) and [studies](#studies)
+* [Compatibility with Pandas TA Classic](#compatibility-with-pandas-ta-classic)
+* [List of indicators](INDICATORS.md)
+* [Changelog](CHANGELOG.md)
+
 <br>
 
 [![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
@@ -25,6 +31,15 @@ Install directly from this repository:
 ```bash
 pip install git+https://github.com/angelaponte/pandas-ta.git
 ```
+
+To update it, add `--upgrade`:
+
+```bash
+pip install --upgrade git+https://github.com/angelaponte/pandas-ta.git
+```
+
+> [!IMPORTANT]
+> Version 0.5.1 corrects many calculations, so some indicators return other values than version 0.4. See [Results that change](CHANGELOG.md#results-that-change).
 
 To work on the source code, clone the repository and install it in editable mode with the development tools:
 
@@ -64,6 +79,39 @@ ta.sqrt(df["close"])                      # A math function
 help(ta.macd)                             # Arguments and results
 df.ta.indicators()                        # List of the indicators
 ```
+
+All of them are in the [list of indicators](INDICATORS.md). An indicator returns `None` if there is not enough data.
+
+Many indicators accept these arguments:
+
+* `offset` moves the result by a number of bars and `fillna` replaces missing values.
+* `talib=False` does not use TA Lib, even if it is installed.
+* `append`, `prefix`, `suffix` and `col_names` apply to `df.ta` and to the names of the appended columns.
+
+> [!WARNING]
+> These use later bars, so their normal results are not suitable as signals in a backtest: `dpo` (unless `centered=False`), `ichimoku` (unless `lookahead=False`), `zigzag` (unless `backtest=True`), `tos_stdevall`, and `cpr` with `virgin_cpr=True`.
+
+### Studies
+
+A study runs a group of indicators and appends the results:
+
+```python
+MyStudy = ta.Study(
+    name="My study",
+    ta=[
+        {"kind": "ema", "length": 50},
+        {"kind": "bbands", "length": 20},
+        {"kind": "sma", "close": "volume", "length": 20, "prefix": "VOLUME"},
+    ],
+)
+df.ta.study(MyStudy, cores=0)
+```
+
+`cores` is the number of processes. `0` does not use multiprocessing, which is usually faster for a few indicators. On Windows and macOS, scripts that use multiprocessing need `if __name__ == "__main__":`.
+
+### Your own indicators
+
+`ta.create_dir(path)` makes a directory with one folder per category, and `ta.import_dir(path)` loads your indicators from there. See `help(ta.import_dir)`. It runs the files that it finds, so only use it with directories that you trust.
 
 <br>
 

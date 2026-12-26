@@ -1,0 +1,73 @@
+# Changelog
+
+## 0.5.1 - 2026-12-26
+
+Compared with 0.4.25b, the version that this repository started with.
+
+> [!IMPORTANT]
+> This version corrects many calculations. Some indicators return other values than before, even with the same arguments. If you have stored results, trained models or tuned thresholds, see [Results that change](#results-that-change).
+
+### Added
+
+* 60 candlestick patterns written in Python, like `df.ta.cdl_hammer()`. `cdl_pattern` no longer requires TA Lib.
+* 70 indicators. See the [list of indicators](INDICATORS.md).
+* 31 math functions, like `ta.sqrt()` and `df.ta.rolling_max()`.
+* 10 performance measures, like `ta.sharpe_ratio()` and `ta.max_drawdown()`, and `ta.metrics.volatility()`.
+* `df.ta.chain()` and `df.ta.unchain()`, to append several indicators in one line.
+* [Compatibility with Pandas TA Classic](README.md#compatibility-with-pandas-ta-classic): its default arguments with `ta.set_defaults("classic")`, its column names, and `strategy()` as another name of `study()`.
+* Optional arguments with the same results as before by default: `floor` (`alma`), `hold` (`hilo`), `compound` (`nvi`), `average` (`pvi`), `poles` and `average` (`ssf`), `adxr` (`adx`), `histogram` (`stoch`, `rvgi`), `bands` (`qqe`), `displacement` and `append_span` (`ichimoku`), and `signed` (`cdl_inside`).
+* `cdl_doji`, `cdl_inside`, `drawdown` and `ttm_trend` can be used with `df.ta`.
+* Support for pandas 3.
+
+### Results that change
+
+With the default arguments:
+
+| Indicator | Change |
+| --- | --- |
+| `adx` | With TA Lib, `DMP` and `DMN` are +DI and -DI, as they were without it. |
+| `alphatrend`, `atrts` | The `rsi` and `atr` that they use always have Wilder's average, as documented. `atrts` starts a new stop with a new trend. |
+| `cdl_doji` | It compares with the average of the previous bars, like TA Lib. |
+| `cdl_z` | `ddof` also applies if TA Lib is installed. |
+| `cg` | The weights are no longer in the opposite order. |
+| `crsi` | Corrected calculation of its components. |
+| `dm` | The columns are named `PLUS_DM_14` and `MINUS_DM_14`. They had the names of columns of `adx`. |
+| `entropy` | It could exceed its maximum. |
+| `kst`, `pvt` | They were 100 times too large. |
+| `pivots` | The levels S3, S4, R3 and R4 of the traditional method. |
+| `psar` | It follows Wilder's rules for the limit and for the reversal. |
+| `pvi` | It adds up the changes, as documented. |
+| `pvr` | The ranks 3 and 4 were swapped. |
+| `reflex`, `trendflex`, `ssf` | An angle in degrees was used as radians. |
+| `smc` | The first bars were filled with later values. |
+| `stc` | Corrected ranges of its two stochastics. |
+| `ttm_trend` | It uses the average of the previous bars only. |
+| `vhm` | It used the volume of later bars. |
+| `zigzag` | The last bars and the first swings are included. |
+
+Without TA Lib, or with `talib=False`:
+
+* Other values: `bbands`, `cci`, `dm`, `mama`, `natr`, `trima` and `wcp`. They now agree with TA Lib. `obv` and `aobv` start with the first volume, like TA Lib.
+* Only other values in the first bars: `dema`, `massi`, `ppo`, `stochrsi`, `t3`, `tema`, `trix`, `tsi` and `zlma`.
+
+With other arguments or data:
+
+* `squeeze` and `squeeze_pro` ignored `bb_std` and `use_tr`.
+* `increasing` and `decreasing` with `strict` and a larger `drift`, and the signals of `cube` and `ifisher`, used later bars.
+* `kama` and `vidya` had almost no values with a `drift` above 1.
+* `fisher` was distorted for low prices.
+* `offset`, `fillna` and prices that are integers are handled in the same way by every indicator.
+* `study("all")` and the categories include the new indicators, so they add more columns and take longer.
+
+### Fixed
+
+* `zigzag` wrote outside of its memory, and `vp` stopped with an error on current versions of NumPy and pandas.
+* `df.ta` settings like `df.ta.cores` were lost with pandas 3.
+* `study()` changed the `Study` that it used, and added prefixes twice with multiprocessing.
+* `df.ta("name")` hid errors. It now prints them.
+* `import_dir()` could load another module with the same name. It now uses the exact path.
+* Development and documentation tools with known vulnerabilities are no longer accepted.
+
+### Tests
+
+There are more than 5,800 tests, on pandas 2.2 and 3.1. They compare the indicators with TA Lib or with independent implementations, with and without TA Lib, and check that later bars do not change earlier results. The exceptions are documented, i.e. `dpo`, `ichimoku`, `tos_stdevall` and `zigzag`.

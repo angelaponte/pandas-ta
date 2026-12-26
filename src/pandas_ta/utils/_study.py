@@ -65,8 +65,6 @@ class Study:
         ```
 
     Note:
-        * See [also](../getting-started/usage.md) the Pandas TA
-          "Study" Examples
         * Case-insensitive "All" is reserved.
 
     Warning: Multiprocessing

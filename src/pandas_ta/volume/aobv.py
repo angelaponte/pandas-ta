@@ -44,8 +44,8 @@ def aobv(
         (pd.DataFrame): 6 columns
 
     Note:
-        * [long_run](../api/trend.md/#src.pandas_ta.trend.long_run.long_run)
-        * [short_run](../api/trend.md/#src.pandas_ta.trend.short_run.short_run)
+        * See ```help(ta.long_run)```
+        * See ```help(ta.short_run)```
     """
     # Validate
     fast = v_pos_default(fast, 4)

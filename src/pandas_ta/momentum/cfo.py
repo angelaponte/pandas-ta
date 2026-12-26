@@ -17,7 +17,7 @@ def cfo(
     scalar: IntFloat = None, drift: Int = None,
     offset: Int = None, **kwargs: DictLike
 ) -> Series:
-    """Chande Forcast Oscillator
+    """Chande Forecast Oscillator
 
     This indicator attempts to calculate the percentage difference between
     the actual price and the Time Series Forecast (the endpoint of a
