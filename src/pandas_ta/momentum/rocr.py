@@ -1,0 +1,54 @@
+# -*- coding: utf-8 -*-
+from pandas import Series
+from pandas_ta._typing import DictLike, Int
+from pandas_ta.utils import v_offset, v_pos_default, v_series
+
+
+
+def rocr(
+    close: Series,
+    length: Int = None, offset: Int = None, **kwargs: DictLike
+) -> Series:
+    """Rate of Change Ratio
+
+    The price divided by the previous price.
+
+    Sources:
+        * [TA Lib](https://ta-lib.org)
+
+    Parameters:
+        close (pd.Series): ```close``` Series
+        length (int): The period. Default: ```10```
+        offset (int): Post shift. Default: ```0```
+
+    Other Parameters:
+        fillna (value): ```pd.DataFrame.fillna(value)```
+
+    Returns:
+        (pd.Series): 1 column
+    """
+    # Validate
+    length = v_pos_default(length, 10)
+    close = v_series(close, length + 1)
+
+    if close is None:
+        return
+
+    offset = v_offset(offset)
+
+    # Calculate
+    rocr = close / close.shift(length)
+
+    # Offset
+    if offset != 0:
+        rocr = rocr.shift(offset)
+
+    # Fill
+    if "fillna" in kwargs:
+        rocr.fillna(kwargs["fillna"], inplace=True)
+
+    # Name and Category
+    rocr.name = f"ROCR_{length}"
+    rocr.category = "momentum"
+
+    return rocr

@@ -24,6 +24,9 @@ def bind(name: str, fn: types.FunctionType, method: types.MethodType = None):
         method (types.MethodType): The class method corresponding to the passed function
     """
     setattr(pandas_ta, name, fn)
+    if method is not None:
+        # So that it can be used with df.ta.chain()
+        method = pandas_ta.core._indicator_method(name, method, fn)
     setattr(pandas_ta.AnalysisIndicators, name, method)
 
 

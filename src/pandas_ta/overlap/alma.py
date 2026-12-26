@@ -1,16 +1,22 @@
 # -*- coding: utf-8 -*-
-from numpy import append, arange, array, exp, floor, nan, tensordot
+from numpy import append, arange, array, exp, nan, tensordot
 from numpy.version import version as np_version
 from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas import Series
-from pandas_ta.utils import strided_window, v_offset, v_pos_default, v_series
+from pandas_ta.utils import (
+    strided_window,
+    v_bool,
+    v_offset,
+    v_pos_default,
+    v_series
+)
 
 
 
 def alma(
-    close: Series, length: Int = None,
-    sigma: IntFloat = None, dist_offset: IntFloat = None,
-    offset: Int = None, **kwargs: DictLike
+    close: Series,
+    length: Int = None, sigma: IntFloat = None, dist_offset: IntFloat = None,
+    offset: Int = None, floor: bool = None, **kwargs: DictLike
 ) -> Series:
     """Arnaud Legoux Moving Average
 
@@ -26,6 +32,8 @@ def alma(
         sigma (float): Smoothing value. Default ```6.0```
         dist_offset (float): Distribution offset, range ```[0, 1]```.
             Default ```0.85```
+        floor (bool): Round the position of the largest weight down to a
+            whole bar. Default: ```True```
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
@@ -48,12 +56,15 @@ def alma(
     else:
         offset_ = 0.85
 
+    floor = v_bool(floor, True)
     offset = v_offset(offset)
 
     # Calculate
     np_close = close.to_numpy()
     x = arange(length)
-    k = floor(offset_ * (length - 1))
+    k = offset_ * (length - 1)
+    if floor:
+        k = int(k)
     weights = exp(-0.5 * ((sigma / length) * (x - k)) ** 2)
     weights /= weights.sum()
 

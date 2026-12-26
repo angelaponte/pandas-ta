@@ -19,7 +19,7 @@ def np_cdl_inside(high, low):
 def cdl_inside(
     open_: Series, high: Series, low: Series, close: Series,
     asbool: bool = None, scalar: IntFloat = None,
-    offset: Int = None, **kwargs: DictLike
+    offset: Int = None, signed: bool = None, **kwargs: DictLike
 ) -> Series:
     """Inside Bar
 
@@ -38,6 +38,7 @@ def cdl_inside(
         asbool (bool): Return booleans. Default: ```False```
         scalar (float): Scalar. Default: ```100```
         offset (int): Post shift. Default: ```0```
+        signed (bool): Negative if ```close < open```. Default: ```False```
 
     Other Parameters:
         fillna (value): Replaces ```na```'s with ```value```.
@@ -57,6 +58,7 @@ def cdl_inside(
     asbool = v_bool(asbool, False)
     scalar = v_scalar(scalar, 100)
     offset = v_offset(offset)
+    signed = v_bool(signed, False)
 
     # Calculate
     np_high, np_low = high.to_numpy(), low.to_numpy()
@@ -65,6 +67,8 @@ def cdl_inside(
 
     if not asbool:
         inside = scalar * inside.astype(int)
+        if signed:
+            inside = inside.where(close >= open_, -inside)
 
     # Offset
     if offset != 0:

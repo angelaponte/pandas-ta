@@ -2,13 +2,20 @@
 from pandas import Series
 from pandas_ta._typing import DictLike, Int
 from pandas_ta.momentum import roc
-from pandas_ta.utils import signed_series, v_offset, v_pos_default, v_series
+from pandas_ta.utils import (
+    signed_series,
+    v_bool,
+    v_offset,
+    v_pos_default,
+    v_series
+)
 
 
 
 def nvi(
-    close: Series, volume: Series, length: Int = None, initial: Int = None,
-    offset: Int = None, **kwargs: DictLike
+    close: Series, volume: Series,
+    length: Int = None, initial: Int = None, offset: Int = None,
+    compound: bool = None, **kwargs: DictLike
 ) -> Series:
     """Negative Volume Index
 
@@ -21,8 +28,11 @@ def nvi(
     Parameters:
         close (pd.Series): ```close``` Series
         volume (pd.Series): ```volume``` Series
-        length (int): The period. Default: ```13```
+        length (int): The period. Default: ```1```
         initial (int): Initial value. Default: ```1000```
+        compound (bool): Multiply by the changes of the price, like
+            ```pvi```, instead of adding them as percentages.
+            Default: ```False```
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
@@ -43,6 +53,7 @@ def nvi(
         return
 
     initial = v_pos_default(initial, 1000)
+    compound = v_bool(compound, False)
     offset = v_offset(offset)
 
     # Calculate
@@ -50,8 +61,11 @@ def nvi(
     signed_volume = signed_series(volume, 1)
     nvi = signed_volume[signed_volume < 0].abs() * roc_
     nvi.fillna(0, inplace=True)
-    nvi.iloc[0] = initial
-    nvi = nvi.cumsum()
+    if compound:
+        nvi = initial * (1 + 0.01 * nvi).cumprod()
+    else:
+        nvi.iloc[0] = initial
+        nvi = nvi.cumsum()
 
     # Offset
     if offset != 0:

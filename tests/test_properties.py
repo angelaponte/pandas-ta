@@ -26,8 +26,11 @@ DIFFERS_FROM_TALIB = ["stdev", "variance", "vidya", "zscore"]
 # Every value depends on the previous one (or on the whole Series), so they
 # end at a missing bar. With TA Lib this applies to most indicators.
 NEEDS_EVERY_BAR = [
-    "alligator", "ebsw", "fisher", "ha", "ht_trendline", "hwc", "hwma", "jma", "kama", "mama",
-    "reflex", "smma", "ssf", "ssf3", "tos_stdevall", "trendflex", "vidya"
+    "alligator", "ebsw", "fisher", "frama", "ha", "ht_dcperiod", "ht_dcphase",
+    "ht_phasor", "ht_sine", "ht_trendline", "hwc", "hwma", "jma", "kama",
+    "lrsi", "mama", "reflex", "smma", "ssf", "ssf3", "swak_2php", "swak_bp",
+    "swak_butter", "swak_gauss", "swak_hp", "tos_stdevall", "trendflex",
+    "vidya"
 ]
 
 
@@ -41,6 +44,12 @@ def talib(request, monkeypatch):
 def arguments(name: str, df: DataFrame) -> dict:
     if name in ["long_run", "short_run"]:
         return {"fast": ta.sma(df.close, 5), "slow": ta.sma(df.close, 20)}
+    if name in ["beta", "correl"]:
+        return {"close": df.close.copy(), "benchmark": df.open.copy()}
+    if name == "mavp":
+        # Between 5 and 25 bars
+        periods = 5.0 + np.arange(df.shape[0]) % 21
+        return {"close": df.close.copy(), "periods": Series(periods, df.index)}
 
     columns = {x: x.replace("open_", "open") for x in ["open_", *OHLCV]}
     required = [
@@ -55,6 +64,14 @@ def run(indicator: str, df: DataFrame, **kwargs) -> DataFrame | None:
     if indicator == "ichimoku":
         result = result[0] if result is not None else None
     return result.to_frame() if isinstance(result, Series) else result
+
+
+def series_names(name: str) -> list[str]:
+    """Additional Series that are required, besides ohlcv"""
+    return {
+        "beta": ["benchmark"], "correl": ["benchmark"], "mavp": ["periods"],
+        "long_run": ["fast", "slow"], "short_run": ["fast", "slow"]
+    }.get(name, [])
 
 
 def equal(result: DataFrame, expected: DataFrame, **kwargs):
@@ -84,10 +101,6 @@ def test_every_indicator_is_listed():
 
 @pytest.mark.parametrize("name", NAMES)
 def test_result(name, talib):
-    if name == "cdl_pattern" and not talib:
-        assert run(name, DATA, name="doji") is not None
-        return
-
     args = arguments(name, DATA)
     originals = {k: v.copy() for k, v in args.items()}
     getattr(ta, name)(**args)
@@ -155,11 +168,11 @@ def test_short_and_flat_data(name, talib):
 
 @pytest.mark.parametrize("name", NAMES)
 def test_dataframe_extension(name):
-    if name in ["long_run", "short_run"]:
-        df = DATA.assign(**arguments(name, DATA))
-        result = getattr(df.ta, name)(fast="fast", slow="slow")
-    else:
-        result = getattr(DATA.ta, name)()
+    extra = series_names(name)
+    df = DATA.assign(**{
+        k: v for k, v in arguments(name, DATA).items() if k in extra
+    })
+    result = getattr(df.ta, name)(**{x: x for x in extra})
     if isinstance(result, tuple):
         result = result[0]
     if isinstance(result, Series):
@@ -171,8 +184,6 @@ def test_dataframe_extension(name):
     "name", [x for x in NAMES if x not in DIFFERS_FROM_TALIB]
 )
 def test_talib_equals_native(name, monkeypatch):
-    if name == "cdl_pattern":
-        pytest.skip("Most patterns require TA Lib")
     df = sample_data[OHLCV].iloc[-1500:].astype(float)
     expected = run(name, df)
     monkeypatch.setitem(Imports, "talib", False)
@@ -193,24 +204,20 @@ def test_dataframe_method_passes_every_argument(name, monkeypatch):
 
     original = getattr(ta, name)
     monkeypatch.setattr(ta.core, name, recorder)
-    columns = ["open_", *OHLCV, "kwargs"]
-    if name in ["long_run", "short_run"]:
-        columns += ["fast", "slow"]
+    extra = series_names(name)
+    columns = ["open_", *OHLCV, "kwargs", *extra]
     expected = {
         x: f"<{x}>" for x in signature(original).parameters if x not in columns
     }
-    df = DATA.assign(fast=1.0, slow=2.0)
-    if name in ["long_run", "short_run"]:
-        getattr(df.ta, name)(fast="fast", slow="slow", **expected)
-    else:
-        getattr(df.ta, name)(**expected)
+    df = DATA.assign(**{x: 1.0 for x in extra})
+    getattr(df.ta, name)(**{x: x for x in extra}, **expected)
     assert {x: received.get(x) for x in expected} == expected
 
 
 @pytest.mark.parametrize("scale", [2.0 ** -14, 2.0 ** 14])
 @pytest.mark.parametrize("name", [
-    # Decreases by a fixed amount per bar
-    x for x in NAMES if x != "decay"
+    # Decreases by a fixed amount per bar, and the angle of a slope
+    x for x in NAMES if x not in ["decay", "linregangle"]
 ])
 def test_does_not_depend_on_the_price_unit(name, scale, talib):
     # A price in another currency has the same signals. A column is either a
@@ -218,9 +225,6 @@ def test_does_not_depend_on_the_price_unit(name, scale, talib):
     df = DATA.copy()
     df[OHLCV[:4]] *= scale
     expected, result = run(name, DATA), run(name, df)
-    if expected is None:
-        assert name == "cdl_pattern" and not talib
-        pytest.skip("Requires TA Lib")
 
     for i in range(expected.shape[1]):
         x = expected.iloc[:, i].to_numpy(dtype=float)
@@ -245,7 +249,7 @@ def test_indicators_do_not_overwrite_columns(talib):
     columns = {}
     for name in NAMES:
         result = run(name, DATA)
-        for column in [] if result is None else result:
+        for column in result:
             x = result[column].astype(float)
             if column in columns:
                 other, y = columns[column]

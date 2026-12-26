@@ -30,8 +30,9 @@ def nb_pvi(np_close, np_volume, initial):
 
 
 def pvi(
-    close: Series, volume: Series, length: Int = None, initial: Int = None,
-    mamode: str = None, overlay: bool = None, offset: Int = None,
+    close: Series, volume: Series,
+    length: Int = None, initial: Int = None, mamode: str = None,
+    overlay: bool = None, offset: Int = None, average: bool = None,
     **kwargs: DictLike
 ) -> DataFrame:
     """Positive Volume Index
@@ -49,13 +50,14 @@ def pvi(
         initial (int): Initial value. Default: ```100```
         mamode (str): See ```help(ta.ma)```. Default: ```"ema"```
         overlay (bool): Overlay ```initial```. Default: ```False```
+        average (bool): Include the moving average. Default: ```True```
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
         fillna (value): ```pd.DataFrame.fillna(value)```
 
     Returns:
-        (pd.DataFrame): 2 columns
+        (pd.DataFrame): 2 columns, or 1 without the average
 
     Note:
         Commonly paired with [nvi](volume.md/#src.pandas_ta.volume.nvi.nvi)
@@ -73,6 +75,7 @@ def pvi(
     if overlay:
         initial = close.iloc[0]
     initial = v_pos_default(initial, 100)
+    average = v_bool(average, True)
     offset = v_offset(offset)
 
     # Calculate
@@ -100,7 +103,7 @@ def pvi(
     pvi.category = pvi_ma.category = "volume"
 
     data = { pvi.name: pvi}
-    if np_close.size > length + 1:
+    if average and np_close.size > length + 1:
         data[pvi_ma.name] = pvi_ma
     df = DataFrame(data, index=close.index)
 

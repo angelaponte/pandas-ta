@@ -6,6 +6,7 @@ from pandas_ta.maps import Imports
 from pandas_ta.utils import (
     non_zero_range,
     tal_ma,
+    v_bool,
     v_mamode,
     v_offset,
     v_pos_default,
@@ -17,9 +18,9 @@ from pandas_ta.utils import (
 
 def stoch(
     high: Series, low: Series, close: Series,
-    k: Int = None, d: Int = None, smooth_k: Int = None,
-    mamode: str = None, talib: bool = None,
-    offset: Int = None, **kwargs: DictLike
+    k: Int = None, d: Int = None, smooth_k: Int = None, mamode: str = None,
+    talib: bool = None, offset: Int = None, histogram: bool = None,
+    **kwargs: DictLike
 ) -> DataFrame:
     """Stochastic
 
@@ -39,13 +40,15 @@ def stoch(
         smooth_k (int): The Slow %K period. Default: ```3```
         mamode (str): See ```help(ta.ma)```. Default: ```"sma"```
         talib (bool): If installed, use TA Lib. Default: ```True```
+        histogram (bool): Include the difference of the lines.
+            Default: ```True```
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
         fillna (value): ```pd.DataFrame.fillna(value)```
 
     Returns:
-        (pd.DataFrame): 3 columns
+        (pd.DataFrame): 3 columns, or 2 without the histogram
     """
     # Validate
     k = v_pos_default(k, 14)
@@ -61,6 +64,7 @@ def stoch(
 
     mode_tal = v_talib(talib)
     mamode = v_mamode(mamode, "sma")
+    histogram = v_bool(histogram, True)
     offset = v_offset(offset)
 
     # Calculate
@@ -114,6 +118,8 @@ def stoch(
         stoch_d.name: stoch_d,
         stoch_h.name: stoch_h
     }
+    if not histogram:
+        data.pop(stoch_h.name)
     df = DataFrame(data, index=close.index)
     if "fillna" in kwargs:
         df = df.fillna(kwargs["fillna"])

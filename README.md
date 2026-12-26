@@ -3,7 +3,7 @@
 </p>
 
 # Pandas TA
-A popular and comprehensive Technical Analysis Library in Python 3 that leverages [_numba_](http://numba.pydata.org/) and [_numpy_](https://numpy.org/) for accuracy and performance, and [_pandas_](https://pandas.pydata.org/) for simplicity and bulk processing. The library contains more than 150 indicators and utilities as well as 60 Candlestick Patterns when [TA Lib](https://ta-lib.org) is installed.
+A popular and comprehensive Technical Analysis Library in Python 3 that leverages [_numba_](http://numba.pydata.org/) and [_numpy_](https://numpy.org/) for accuracy and performance, and [_pandas_](https://pandas.pydata.org/) for simplicity and bulk processing. The library contains more than 220 indicators and utilities, 62 candlestick patterns, 31 math functions and 10 performance measures.
 
 <br>
 
@@ -34,7 +34,7 @@ cd pandas-ta
 pip install -e ".[dev]"
 ```
 
-The candlestick patterns that rely on TA Lib need it installed separately:
+[TA Lib](https://ta-lib.org) is optional. If it is installed, many indicators and the candlestick patterns use it, unless `talib=False`:
 
 ```bash
 pip install TA-Lib
@@ -42,4 +42,71 @@ pip install TA-Lib
 
 <br>
 
-[License](LICENSE) - Copyright © 2025 - Pandas TA, © 2026 - Angel Aponte
+## Usage
+
+```python
+import pandas as pd
+import pandas_ta as ta
+
+# Columns: open, high, low, close, volume
+df = pd.read_csv("data/TEST_D.csv", index_col=0, parse_dates=True)
+
+ta.sma(df["close"], length=20)            # A Series
+df.ta.macd(append=True)                   # Append the result to the DataFrame
+df.ta.cdl_hammer(append=True)             # A candlestick pattern
+df.ta.study("momentum", cores=0)          # A category, or "all"
+df.ta.chain().sma(20).ta.rsi().ta.macd()  # Each indicator is appended
+df.ta.unchain()
+
+ta.sharpe_ratio(df["close"])              # A performance measure
+ta.sqrt(df["close"])                      # A math function
+
+help(ta.macd)                             # Arguments and results
+df.ta.indicators()                        # List of the indicators
+```
+
+<br>
+
+## Compatibility with Pandas TA Classic
+
+This library includes the features of [pandas-ta-classic](https://github.com/xgboosted/pandas-ta-classic). Its other default arguments and column names are optional. Without them, nothing changes.
+
+**Default arguments.** Select them for everything, for a DataFrame or for one call:
+
+```python
+ta.set_defaults("classic")                # ta.set_defaults() goes back to normal
+df.ta.defaults = "classic"
+ta.alma(df["close"], defaults="classic")  # length=10 instead of 9
+```
+
+Arguments that you give always have priority. Use them by name, since the order is not the same for every indicator. These indicators have other defaults or results: `adx`, `alma`, `bbands`, `cdl_inside`, `cksp`, `decay`, `hilo`, `hwc`, `ichimoku`, `macdfix`, `nvi`, `pvi`, `qqe`, `rvgi`, `ssf`, `stdev`, `stoch`, `stochf`, `variance`, `vwmacd` and `zscore`.
+
+**Column names.** With the `"classic"` defaults, the results have the classic names. Whichever name a column has, `df.ta` finds it by both:
+
+```python
+df.ta.linreg(slope=True, append=True, defaults="pandas-ta")
+df.ta["LINREGm_14"]
+df.ta["LRm_14"]                           # The same column
+df.ta.sma(close="LRm_14")
+
+df.ta.alias_columns()                     # Now df["LRm_14"] also works
+```
+
+`alias_columns()` does not copy the data. If you later modify one of the two columns, the other one keeps its values.
+
+**Other names.** `df.ta.strategy()`, `ta.Strategy`, `ta.AllStrategy` and `ta.CommonStrategy` are the same as `df.ta.study()`, `ta.Study`, `ta.AllStudy` and `ta.CommonStudy`. The argument names of pandas-ta-classic, like `std` of `bbands`, are also accepted.
+
+**Differences that remain:**
+
+* Invalid arguments are replaced by the default and too little data returns `None`, instead of an error or empty columns.
+* `alma` gives the largest weights to the recent prices, not to the oldest ones.
+* `cpr` classifies the width and the position of the price also when the top line is below the bottom line.
+* The first values of some recursive averages differ, until their effect vanishes.
+* `decay(mode="exp")` has another formula.
+* Column names do not include rarely used arguments.
+
+<br>
+
+[License](LICENSE) - Copyright © 2025 - Pandas TA, © 2024 - pandas-ta-classic contributors, © 2026 - Angel Aponte
+
+[Third-party licenses](THIRD_PARTY_LICENSES)

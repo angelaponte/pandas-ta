@@ -4,6 +4,7 @@ from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.ma import ma
 from pandas_ta.utils import (
+    v_bool,
     v_drift,
     v_mamode,
     v_offset,
@@ -16,10 +17,10 @@ from .rsi import rsi
 
 
 def qqe(
-    close: Series, length: Int = None,
-    smooth: Int = None, factor: IntFloat = None,
-    mamode: str = None, drift: Int = None,
-    offset: Int = None, **kwargs: DictLike
+    close: Series,
+    length: Int = None, smooth: Int = None, factor: IntFloat = None,
+    mamode: str = None, drift: Int = None, offset: Int = None,
+    bands: bool = None, **kwargs: DictLike
 ) -> DataFrame:
     """Quantitative Qualitative Estimation
 
@@ -37,6 +38,8 @@ def qqe(
         smooth (int): RSI smoothing period. Default: ```5```
         factor (float): QQE Factor. Default: ```4.236```
         mamode (str): See ```help(ta.ma)```. Default: ```"ema"```
+        bands (bool): Include both bands and the trend.
+            Default: ```False```
         drift (int): Difference amount. Default: ```1```
         offset (int): Post shift. Default: ```0```
 
@@ -44,7 +47,7 @@ def qqe(
         fillna (value): ```pd.DataFrame.fillna(value)```
 
     Returns:
-        (pd.DataFrame): 4 columns
+        (pd.DataFrame): 4 columns, or 7 with the bands
 
     Tip: Trend
         * Long: When the Smoothed RSI crosses the previous upperband.
@@ -67,6 +70,7 @@ def qqe(
 
     factor = v_scalar(factor, 4.236)
     mamode = v_mamode(mamode, "ema")
+    bands = v_bool(bands, False)
     drift = v_drift(drift)
     offset = v_offset(offset)
 
@@ -142,6 +146,9 @@ def qqe(
         qqe = qqe.shift(offset)
         qqe_long = qqe_long.shift(offset)
         qqe_short = qqe_short.shift(offset)
+        long = long.shift(offset)
+        short = short.shift(offset)
+        trend = trend.shift(offset)
 
     # Fill
     if "fillna" in kwargs:
@@ -149,6 +156,9 @@ def qqe(
         qqe.fillna(kwargs["fillna"], inplace=True)
         qqe_long.fillna(kwargs["fillna"], inplace=True)
         qqe_short.fillna(kwargs["fillna"], inplace=True)
+        long.fillna(kwargs["fillna"], inplace=True)
+        short.fillna(kwargs["fillna"], inplace=True)
+        trend.fillna(kwargs["fillna"], inplace=True)
 
     # Name and Category
     _props = f"{_mode}_{length}_{smooth}_{factor}"
@@ -162,11 +172,13 @@ def qqe(
     data = {
         qqe.name: qqe,
         rsi_ma.name: rsi_ma,
-        # long.name: long,
-        # short.name: short
         qqe_long.name: qqe_long,
         qqe_short.name: qqe_short
     }
+    if bands:
+        data[f"QQEb_l{_props}"] = long
+        data[f"QQEb_s{_props}"] = short
+        data[f"QQEd{_props}"] = trend
     df = DataFrame(data, index=close.index)
     df.name = f"QQE{_props}"
     df.category = qqe.category

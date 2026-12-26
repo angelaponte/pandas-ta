@@ -6,9 +6,10 @@ from operator import mul
 from sys import float_info as sflt
 
 from numpy import (
-    all, append, array, broadcast_to, concatenate, corrcoef, diff, dot, exp,
-    fabs, float64, full, isnan, log, logical_and, nan, nanmax, nanmean, nanmin,
-    nansum, ndarray, newaxis, ones, pad, seterr, sign, sqrt, sum, triu, zeros
+    all, append, array, asarray, broadcast_to, concatenate, corrcoef, diff,
+    dot, exp, fabs, float64, full, isnan, log, logical_and, nan, nanmax, nanmean,
+    nanmin, nansum, ndarray, newaxis, ones, pad, seterr, sign, sqrt, sum, triu,
+    zeros
 )
 from numpy.lib.stride_tricks import sliding_window_view
 
@@ -16,12 +17,14 @@ from pandas import DataFrame, Series
 from numba import njit
 from pandas_ta._typing import (
     Array,
+    Dict,
     DictLike,
     Float,
     Int,
     IntFloat,
     List,
-    Optional
+    Optional,
+    Union
 )
 from pandas_ta.maps import Imports
 from pandas_ta.utils._validate import (
@@ -43,6 +46,7 @@ __all__ = [
     "geometric_mean",
     "hpoly",
     "ifisher",
+    "linear_regression",
     "log_geometric_mean",
     "pascals_triangle",
     "percent_rank",
@@ -432,6 +436,39 @@ def ifisher(
 
     return df
 
+
+
+def linear_regression(x: Series, y: Series) -> Dict[str, Union[Float, Array]]:
+    """Linear Regression
+
+    The least squares line of ```y``` as a function of ```x```.
+
+    Parameters:
+        x (pd.Series): Series of the independent values
+        y (pd.Series): Series of the same size. Values are paired by position.
+
+    Returns:
+        (dict): ```a``` (intercept), ```b``` (slope), ```r``` (correlation),
+            ```t``` (t-statistic of the slope) and ```line``` (the fitted
+            values). A value is ```NaN``` if it can not be calculated. It is
+            ```None``` if the sizes differ or are less than ```2```.
+    """
+    x, y = asarray(x, dtype=float), asarray(y, dtype=float)
+    m = x.size
+    if m != y.size or m < 2:
+        return
+
+    dx, dy = x - x.mean(), y - y.mean()
+    sxx, syy, sxy = (dx * dx).sum(), (dy * dy).sum(), (dx * dy).sum()
+    a = b = r = t = nan
+    if sxx > 0:
+        b = float(sxy / sxx)
+        a = float(y.mean() - b * x.mean())
+        if syy > 0:
+            r = float(min(max(sxy / (sxx * syy) ** 0.5, -1.0), 1.0))
+            if m > 2 and abs(r) < 1:
+                t = float(r * ((m - 2) / (1 - r * r)) ** 0.5)
+    return {"a": a, "b": b, "r": r, "t": t, "line": a + b * x}
 
 
 def log_geometric_mean(x: Series) -> Float:

@@ -64,7 +64,7 @@ def category_files(category: str) -> list:
         (list): List of filenames of Category
     """
     path = Path(__file__).resolve().parent.parent / category
-    return sorted(x.stem for x in path.glob("*.py") if x.stem != "__init__")
+    return sorted(x.stem for x in path.glob("*.py") if x.stem[0] != "_")
 
 
 def help(s: str) -> None | TextIO:

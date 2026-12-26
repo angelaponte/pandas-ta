@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 from pandas import DataFrame, RangeIndex, Timedelta, Series, concat, date_range
-from pandas_ta._typing import DictLike, Int, Tuple
+from pandas_ta._typing import DictLike, Int, Tuple, Union
 from pandas_ta.utils import v_offset, v_pos_default, v_series
 from .midprice import midprice
 
@@ -9,9 +9,9 @@ from .midprice import midprice
 def ichimoku(
     high: Series, low: Series, close: Series,
     tenkan: Int = None, kijun: Int = None, senkou: Int = None,
-    include_chikou: bool = True,
-    offset: Int = None, **kwargs: DictLike
-) -> Tuple[DataFrame, DataFrame]:
+    include_chikou: bool = True, offset: Int = None, displacement: Int = None,
+    append_span: bool = None, **kwargs: DictLike
+) -> Union[DataFrame, Tuple[DataFrame, DataFrame]]:
     """Ichimoku Kinkō Hyō
 
     A forecasting model used in Japaese financial markets Pre WWII.
@@ -28,6 +28,12 @@ def ichimoku(
         senkou (int): Senkou period. Default: ```52```
         include_chikou (bool): Whether to include chikou component.
             Default: ```True```
+        displacement (int): How many bars the spans are shifted forward and
+            the chikou backward. The current bar is the first of the 26
+            periods by default. Default: ```kijun - 1```
+        append_span (bool): Return a single DataFrame, with the rows of the
+            forward looking DataFrame if ```True``` and without them if
+            ```False```. Default: ```None```, which returns both DataFrames
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
@@ -38,6 +44,8 @@ def ichimoku(
         (Tuple[pd.DataFrame, pd.DataFrame]):
             * Historical DataFrame, 5 columns
             * Forward Looking DataFrame, 2 columns
+
+        (pd.DataFrame): If ```append_span``` is ```True``` or ```False```
 
     Danger: Possible Data Leak
         Set ```lookahead=False``` to avoid data leakage. Issue [#60](https://github.com/twopirllc/pandas-ta/issues/60#).
@@ -52,8 +60,9 @@ def ichimoku(
     close = v_series(close, _length)
 
     if high is None or low is None or close is None:
-        return None, None
+        return None if isinstance(append_span, bool) else (None, None)
 
+    displacement = v_pos_default(displacement, kijun - 1)
     offset = v_offset(offset)
     if not kwargs.get("lookahead", True):
         include_chikou = False
@@ -65,12 +74,12 @@ def ichimoku(
     span_b = midprice(high=high, low=low, length=senkou)
 
     # Copy Span A and B values before their shift
-    _span_a = span_a[-kijun:].shift(-1).copy()
-    _span_b = span_b[-kijun:].shift(-1).copy()
+    _span_a = span_a[-kijun:].shift(displacement - kijun).copy()
+    _span_b = span_b[-kijun:].shift(displacement - kijun).copy()
 
-    span_a = span_a.shift(kijun - 1)
-    span_b = span_b.shift(kijun - 1)
-    chikou_span = close.shift(-kijun + 1)
+    span_a = span_a.shift(displacement)
+    span_b = span_b.shift(displacement)
+    chikou_span = close.shift(-displacement)
 
     # Offset
     if offset != 0:
@@ -134,4 +143,13 @@ def ichimoku(
     spandf.name = f"ICHISPAN_{tenkan}_{kijun}"
     spandf.category = "overlap"
 
-    return ichimokudf, spandf
+    if not isinstance(append_span, bool):
+        return ichimokudf, spandf
+
+    if append_span:
+        name, category = ichimokudf.name, ichimokudf.category
+        ichimokudf = concat(
+            [ichimokudf, spandf.astype(float).rename_axis(close.index.name)]
+        )
+        ichimokudf.name, ichimokudf.category = name, category
+    return ichimokudf

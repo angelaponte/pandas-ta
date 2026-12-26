@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 from dataclasses import dataclass
+from functools import wraps
 from multiprocessing import cpu_count, Pool
 from pathlib import Path
 from time import perf_counter
@@ -15,6 +16,9 @@ from tqdm import tqdm
 
 from pandas_ta._typing import *
 from pandas_ta import *
+from pandas_ta import math as ta_math
+from pandas_ta.candle.patterns import PATTERNS
+from pandas_ta.defaults import other_name, v_defaults
 
 # The default (and deprecated) in Pandas 3
 if int(pd_version.split(".")[0]) < 3:
@@ -70,7 +74,9 @@ class AnalysisIndicators(object):
         self._settings = getattr(obj, "__dict__", {}).setdefault("_ta_settings", {})
         for key, value in {
             "adjusted": None,
+            "chain": False,
             "cores": cpu_count(),
+            "defaults": None,
             "exchange": "NYSE",
             "time_range": "years",
         }.items():
@@ -143,6 +149,15 @@ class AnalysisIndicators(object):
 
 
     @property
+    def defaults(self) -> str:
+        return self._settings["defaults"] or get_defaults()
+
+    @defaults.setter
+    def defaults(self, name: str) -> None:
+        self._settings["defaults"] = None if name is None else v_defaults(name)
+
+
+    @property
     def exchange(self) -> str:
         return self._settings["exchange"]
 
@@ -165,7 +180,32 @@ class AnalysisIndicators(object):
             self._settings["time_range"] = "years"
 
 
+    def __getitem__(self, name: Union[str, ListStr]) -> SeriesFrame:
+        """Column(s) by the name in Pandas TA or in Pandas TA Classic
+
+        Example:
+            ```py
+            df.ta.linreg(slope=True, append=True)
+            df.ta["LINREGm_14"]
+            df.ta["LRm_14"]  # Same column
+            ```
+        """
+        if isinstance(name, (list, tuple)):
+            return self._df[[self._column_name(x) for x in name]]
+        return self._df[self._column_name(name)]
+
+
     # Private DataFrame Methods
+    def _column_name(self, name: str) -> str:
+        """The column with that name or with it's other name. If there is none,
+        it returns the given name."""
+        if name not in self._df.columns:
+            other = other_name(name)
+            if other is not None and other in self._df.columns:
+                return other
+        return name
+
+
     def _add_prefix_suffix(self,
         result: MaybeSeriesFrame = None, **kwargs: DictLike
     ) -> MaybeSeriesFrame:
@@ -241,6 +281,7 @@ class AnalysisIndicators(object):
             return df[self.adjusted] if self.adjusted is not None else None
         # Ok.  So it's a str.
         elif isinstance(series, str):
+            series = self._column_name(series)
             # Return the df column since it's in there.
             if series in df.columns:
                 return df[series]
@@ -274,10 +315,9 @@ class AnalysisIndicators(object):
         """Multiprocessing Worker to handle different Methods."""
         method, args, kwargs = arguments
 
-        if method != "ichimoku":
-            return getattr(self, method)(*args, **kwargs)
-        else:
-            return getattr(self, method)(*args, **kwargs)[0]
+        result = getattr(self, method)(*args, **kwargs)
+        # Only ichimoku returns two DataFrames
+        return result[0] if isinstance(result, tuple) else result
 
 
     def _post_process(self,
@@ -326,10 +366,13 @@ class AnalysisIndicators(object):
         else:
             _categories = self.categories()
             if isinstance(args[0], str):
-                if args[0].lower() == "all":
+                # The names of these categories in Pandas TA Classic
+                plural = {"candles": "candle", "cycles": "cycle"}
+                kind = plural.get(args[0].lower(), args[0])
+                if kind.lower() == "all":
                     name, mode["all"] = name, True
-                if args[0].lower() in _categories:
-                    name, mode["category"] = args[0], True
+                if kind.lower() in _categories:
+                    name, mode["category"] = kind, True
 
             if isinstance(args[0], Study):
                 study_ = args[0]
@@ -344,6 +387,28 @@ class AnalysisIndicators(object):
 
 
     # Public DataFrame Methods
+    def alias_columns(self) -> DataFrame:
+        """alias_columns
+
+        Columns that have another name in Pandas TA Classic also get that name,
+        and the other way around. Both columns use the same memory, as long as
+        none of them is modified.
+
+        Returns:
+            (DataFrame): The DataFrame, with the additional columns.
+
+        Note:
+            It is not required for ```df.ta["name"]``` or for the columns that
+            indicators use, i.e. ```df.ta.sma(close="LRm_14")```.
+        """
+        df = self._df
+        for name in list(df.columns):
+            other = other_name(name)
+            if other is not None and other not in df.columns:
+                df[other] = df[name]
+        return df
+
+
     def baseline(self,
         zero: bool = False, index: int = 0,
         k: IntFloat = 1, to_log: bool = False, save: bool = False
@@ -409,6 +474,36 @@ class AnalysisIndicators(object):
         return list(Category.keys())
 
 
+    def chain(self):
+        """chain
+
+        After this, each indicator is appended to the DataFrame and returns the
+        DataFrame instead of it's result, until ```unchain()```.
+
+        Returns:
+            (AnalysisIndicators): ```df.ta```
+
+        Example:
+            ```py
+            df.ta.chain().sma(length=20).ta.rsi().ta.macd().ta.unchain()
+            ```
+        """
+        self._settings["chain"] = True
+        return self
+
+
+    def unchain(self) -> DataFrame:
+        """unchain
+
+        Ends ```chain()```.
+
+        Returns:
+            (DataFrame): The DataFrame
+        """
+        self._settings["chain"] = False
+        return self._df
+
+
     def constants(self, append: bool, values: Array | List) -> PandasDTypeLike | None:
         """constants
 
@@ -466,7 +561,7 @@ class AnalysisIndicators(object):
     def indicators(self, as_list: bool = None, exclude: ListStr = None) -> TextIO | ListStr:
         """indicators
 
-        List indicators.
+        List indicators. Candle patterns and math functions are only printed.
 
         Parameters:
             as_list (bool): Return as a list. Default: ```False```
@@ -483,22 +578,27 @@ class AnalysisIndicators(object):
 
         # Public DataFrame Extension methods
         df_ext_methods = [
+            "alias_columns",
             "baseline",
             "categories",
+            "chain",
             "constants",
             "datetime_ordered",
             "help",
             "indicators",
             "last_run",
             "reverse",
+            "strategy",
             "study",
             "ticker",
             "to_utc",
+            "unchain",
         ]
         # Public df.ta.properties
         ta_properties = [
             "adjusted",
             "cores",
+            "defaults",
             # "custom",
             # "ds",
             "exchange",
@@ -509,7 +609,8 @@ class AnalysisIndicators(object):
         ta_indicators = list((x for x in dir(DataFrame().ta) if not x.startswith("_") and not x.endswith("_")))
 
         # Add Pandas TA methods and properties to be removed
-        removed = df_ext_methods + ta_properties
+        # The candle patterns and math functions are listed separately
+        removed = df_ext_methods + ta_properties + _PATTERNS + _MATH
 
         # Add user excluded methods to be removed
         if isinstance(user_excluded, list) and len(user_excluded) > 0:
@@ -530,9 +631,9 @@ class AnalysisIndicators(object):
             from pandas_ta.candle.cdl_pattern import ALL_PATTERNS
             s += f"\nIndicators and Utilities [{indicator_count}]:\n    {', '.join(ta_indicators)}\n"
             _count += indicator_count
-            if Imports["talib"]:
-                s += f"\nCandle Patterns [{len(ALL_PATTERNS)}]:\n    {', '.join(ALL_PATTERNS)}\n"
-                _count += len(ALL_PATTERNS)
+            s += f"\nMath [{len(_MATH)}]:\n    {', '.join(_MATH)}\n"
+            s += f"\nCandle Patterns [{len(ALL_PATTERNS)}]:\n    {', '.join(ALL_PATTERNS)}\n"
+            _count += len(_MATH) + len(ALL_PATTERNS)
         s += f"\nTotal Candles, Indicators and Utilities: {_count}"
         print(s)
 
@@ -577,12 +678,36 @@ class AnalysisIndicators(object):
             returns (bool): Return the DataFrame. Default: ```False```
             timed (bool): Print the process time. Default: ```False```
             verbose (bool): More verbose output. Default: ```False```
+            defaults (str): Default settings, ```"pandas-ta"``` or
+                ```"classic"```. Default: ```df.ta.defaults```
+
+        Note:
+            ```df.ta.strategy()``` is the same.
 
         Note: Multiprocessing
             Multiprocessing is **not** viable or efficient for some cases.
             Testing is required per case. See [Multiprocessing](https://docs.python.org/3.12/library/multiprocessing.html)
             for more information.
         """
+        defaults = kwargs.pop("defaults", None)
+        previous = {x: self._settings[x] for x in ["chain", "defaults"]}
+        # Multiprocessing needs the selected defaults, since it does not
+        # always copy the setting of ta.set_defaults()
+        self._settings["defaults"] = v_defaults(
+            self.defaults if defaults is None else defaults
+        )
+        self._settings["chain"] = False
+        try:
+            return self._study(*args, **kwargs)
+        finally:
+            self._settings.update(previous)
+
+
+    strategy = study  # The name in Pandas TA Classic
+
+
+    def _study(self, *args: Args, **kwargs: DictLike) -> dataclass:
+        """Runs ```study()```"""
         all_ordered = kwargs.pop("ordered", True)
         # Append indicators to the DataFrame by default
         kwargs.setdefault("append", True)
@@ -597,7 +722,11 @@ class AnalysisIndicators(object):
 
         # Initialize
         initial_column_count = self._df.shape[1]
-        excluded = ["long_run", "short_run", "tsignals", "xsignals"]
+        # These need another Series
+        excluded = [
+            "beta", "correl", "long_run", "mavp", "short_run", "tsignals",
+            "xsignals"
+        ]
 
         # Get the Study Name and mode
         name, mode = self._study_mode(*args)
@@ -861,12 +990,12 @@ class AnalysisIndicators(object):
         result = cdl_doji(open_=open_, high=high, low=low, close=close, length=length, factor=factor, scalar=scalar, asint=asint, offset=offset, **kwargs)
         return self._post_process(result, **kwargs)
 
-    def cdl_inside(self, asbool=None, scalar=None, offset=None, **kwargs):
+    def cdl_inside(self, asbool=None, scalar=None, offset=None, signed=None, **kwargs):
         open_ = self._get_column(kwargs.pop("open", "open"))
         high = self._get_column(kwargs.pop("high", "high"))
         low = self._get_column(kwargs.pop("low", "low"))
         close = self._get_column(kwargs.pop("close", "close"))
-        result = cdl_inside(open_=open_, high=high, low=low, close=close, asbool=asbool, scalar=scalar, offset=offset, **kwargs)
+        result = cdl_inside(open_=open_, high=high, low=low, close=close, asbool=asbool, scalar=scalar, offset=offset, signed=signed, **kwargs)
         return self._post_process(result, **kwargs)
 
     def cdl_pattern(self, name: str = "all", offset=None, **kwargs):
@@ -894,9 +1023,44 @@ class AnalysisIndicators(object):
         return self._post_process(result, **kwargs)
 
     # Cycles
+    def dsp(self, length=None, talib=None, offset=None, **kwargs):
+        close = self._get_column(kwargs.pop("close", "close"))
+        result = dsp(close=close, length=length, talib=talib, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
     def ebsw(self, close=None, length=None, bars=None, offset=None, **kwargs):
         close = self._get_column(kwargs.pop("close", "close"))
         result = ebsw(close=close, length=length, bars=bars, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
+    def ht_dcperiod(self, talib=None, offset=None, **kwargs):
+        close = self._get_column(kwargs.pop("close", "close"))
+        result = ht_dcperiod(close=close, talib=talib, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
+    def ht_dcphase(self, talib=None, offset=None, **kwargs):
+        close = self._get_column(kwargs.pop("close", "close"))
+        result = ht_dcphase(close=close, talib=talib, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
+    def ht_phasor(self, talib=None, offset=None, **kwargs):
+        close = self._get_column(kwargs.pop("close", "close"))
+        result = ht_phasor(close=close, talib=talib, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
+    def ht_sine(self, talib=None, offset=None, **kwargs):
+        close = self._get_column(kwargs.pop("close", "close"))
+        result = ht_sine(close=close, talib=talib, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
+    def ht_trendmode(self, talib=None, offset=None, **kwargs):
+        close = self._get_column(kwargs.pop("close", "close"))
+        result = ht_trendmode(close=close, talib=talib, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
+    def msw(self, length=None, offset=None, **kwargs):
+        close = self._get_column(kwargs.pop("close", "close"))
+        result = msw(close=close, length=length, offset=offset, **kwargs)
         return self._post_process(result, **kwargs)
 
     def reflex(self, close=None, length=None, smooth=None, alpha=None, pi=None, sqrt2=None, offset=None, **kwargs):
@@ -904,7 +1068,28 @@ class AnalysisIndicators(object):
         result = reflex(close=close, length=length, smooth=smooth, alpha=alpha, pi=pi, sqrt2=sqrt2, offset=offset, **kwargs)
         return self._post_process(result, **kwargs)
 
+    def swak_2php(self, length=None, offset=None, **kwargs):
+        close = self._get_column(kwargs.pop("close", "close"))
+        result = swak_2php(close=close, length=length, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
+    def swak_bp(self, length=None, delta=None, offset=None, **kwargs):
+        close = self._get_column(kwargs.pop("close", "close"))
+        result = swak_bp(close=close, length=length, delta=delta, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
+    def swak_hp(self, length=None, offset=None, **kwargs):
+        close = self._get_column(kwargs.pop("close", "close"))
+        result = swak_hp(close=close, length=length, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
     # Momentum
+    def ac(self, fast=None, slow=None, signal=None, offset=None, **kwargs):
+        high = self._get_column(kwargs.pop("high", "high"))
+        low = self._get_column(kwargs.pop("low", "low"))
+        result = ac(high=high, low=low, fast=fast, slow=slow, signal=signal, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
     def ao(self, fast=None, slow=None, offset=None, **kwargs):
         high = self._get_column(kwargs.pop("high", "high"))
         low = self._get_column(kwargs.pop("low", "low"))
@@ -914,6 +1099,14 @@ class AnalysisIndicators(object):
     def apo(self, fast=None, slow=None, mamode=None, offset=None, **kwargs):
         close = self._get_column(kwargs.pop("close", "close"))
         result = apo(close=close, fast=fast, slow=slow, mamode=mamode, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
+    def asi(self, limit=None, offset=None, **kwargs):
+        open_ = self._get_column(kwargs.pop("open", "open"))
+        high = self._get_column(kwargs.pop("high", "high"))
+        low = self._get_column(kwargs.pop("low", "low"))
+        close = self._get_column(kwargs.pop("close", "close"))
+        result = asi(open_=open_, high=high, low=low, close=close, limit=limit, offset=offset, **kwargs)
         return self._post_process(result, **kwargs)
 
     def bias(self, length=None, mamode=None, offset=None, **kwargs):
@@ -982,6 +1175,11 @@ class AnalysisIndicators(object):
         result = dm(high=high, low=low, drift=drift, mamode=mamode, offset=offset, **kwargs)
         return self._post_process(result, **kwargs)
 
+    def dosc(self, length=None, first=None, second=None, signal=None, talib=None, offset=None, **kwargs):
+        close = self._get_column(kwargs.pop("close", "close"))
+        result = dosc(close=close, length=length, first=first, second=second, signal=signal, talib=talib, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
     def er(self, length=None, drift=None, offset=None, **kwargs):
         close = self._get_column(kwargs.pop("close", "close"))
         result = er(close=close, length=length, drift=drift, offset=offset, **kwargs)
@@ -1003,6 +1201,24 @@ class AnalysisIndicators(object):
         high = self._get_column(kwargs.pop("high", "high"))
         low = self._get_column(kwargs.pop("low", "low"))
         result = fisher(high=high, low=low, length=length, signal=signal, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
+    def fosc(self, length=None, talib=None, offset=None, **kwargs):
+        close = self._get_column(kwargs.pop("close", "close"))
+        result = fosc(close=close, length=length, talib=talib, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
+    def ibs(self, offset=None, **kwargs):
+        high = self._get_column(kwargs.pop("high", "high"))
+        low = self._get_column(kwargs.pop("low", "low"))
+        close = self._get_column(kwargs.pop("close", "close"))
+        result = ibs(high=high, low=low, close=close, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
+    def imi(self, length=None, offset=None, **kwargs):
+        open_ = self._get_column(kwargs.pop("open", "open"))
+        close = self._get_column(kwargs.pop("close", "close"))
+        result = imi(open_=open_, close=close, length=length, offset=offset, **kwargs)
         return self._post_process(result, **kwargs)
 
     def inertia(self, length=None, rvi_length=None, scalar=None, refined=None, thirds=None, mamode=None, drift=None, offset=None, **kwargs):
@@ -1028,9 +1244,24 @@ class AnalysisIndicators(object):
         result = kst(close=close, roc1=roc1, roc2=roc2, roc3=roc3, roc4=roc4, sma1=sma1, sma2=sma2, sma3=sma3, sma4=sma4, signal=signal, offset=offset, **kwargs)
         return self._post_process(result, **kwargs)
 
+    def lrsi(self, gamma=None, scalar=None, offset=None, **kwargs):
+        close = self._get_column(kwargs.pop("close", "close"))
+        result = lrsi(close=close, gamma=gamma, scalar=scalar, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
     def macd(self, fast=None, slow=None, signal=None, offset=None, **kwargs):
         close = self._get_column(kwargs.pop("close", "close"))
         result = macd(close=close, fast=fast, slow=slow, signal=signal, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
+    def macdext(self, fast=None, slow=None, signal=None, fastmatype=None, slowmatype=None, signalmatype=None, offset=None, **kwargs):
+        close = self._get_column(kwargs.pop("close", "close"))
+        result = macdext(close=close, fast=fast, slow=slow, signal=signal, fastmatype=fastmatype, slowmatype=slowmatype, signalmatype=signalmatype, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
+    def macdfix(self, signal=None, exact=None, offset=None, **kwargs):
+        close = self._get_column(kwargs.pop("close", "close"))
+        result = macdfix(close=close, signal=signal, exact=exact, offset=offset, **kwargs)
         return self._post_process(result, **kwargs)
 
     def mom(self, length=None, offset=None, **kwargs):
@@ -1043,6 +1274,11 @@ class AnalysisIndicators(object):
         low = self._get_column(kwargs.pop("low", "low"))
         close = self._get_column(kwargs.pop("close", "close"))
         result = pgo(high=high, low=low, close=close, length=length, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
+    def po(self, length=None, talib=None, offset=None, **kwargs):
+        close = self._get_column(kwargs.pop("close", "close"))
+        result = po(close=close, length=length, talib=talib, offset=offset, **kwargs)
         return self._post_process(result, **kwargs)
 
     def ppo(self, fast=None, slow=None, scalar=None, mamode=None, offset=None, **kwargs):
@@ -1060,14 +1296,36 @@ class AnalysisIndicators(object):
         result = psl(close=close, open_=open_, length=length, scalar=scalar, drift=drift, offset=offset, **kwargs)
         return self._post_process(result, **kwargs)
 
-    def qqe(self, length=None, smooth=None, factor=None, mamode=None, offset=None, **kwargs):
+    def pso(self, length=None, smooth=None, talib=None, offset=None, **kwargs):
+        high = self._get_column(kwargs.pop("high", "high"))
+        low = self._get_column(kwargs.pop("low", "low"))
         close = self._get_column(kwargs.pop("close", "close"))
-        result = qqe(close=close, length=length, smooth=smooth, factor=factor, mamode=mamode, offset=offset, **kwargs)
+        result = pso(high=high, low=low, close=close, length=length, smooth=smooth, talib=talib, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
+    def qqe(self, length=None, smooth=None, factor=None, mamode=None, offset=None, bands=None, **kwargs):
+        close = self._get_column(kwargs.pop("close", "close"))
+        result = qqe(close=close, length=length, smooth=smooth, factor=factor, mamode=mamode, bands=bands, offset=offset, **kwargs)
         return self._post_process(result, **kwargs)
 
     def roc(self, length=None, offset=None, **kwargs):
         close = self._get_column(kwargs.pop("close", "close"))
         result = roc(close=close, length=length, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
+    def rocp(self, length=None, offset=None, **kwargs):
+        close = self._get_column(kwargs.pop("close", "close"))
+        result = rocp(close=close, length=length, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
+    def rocr(self, length=None, offset=None, **kwargs):
+        close = self._get_column(kwargs.pop("close", "close"))
+        result = rocr(close=close, length=length, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
+    def rocr100(self, length=None, offset=None, **kwargs):
+        close = self._get_column(kwargs.pop("close", "close"))
+        result = rocr100(close=close, length=length, offset=offset, **kwargs)
         return self._post_process(result, **kwargs)
 
     def rsi(self, length=None, scalar=None, drift=None, offset=None, **kwargs):
@@ -1080,12 +1338,20 @@ class AnalysisIndicators(object):
         result = rsx(close=close, length=length, drift=drift, offset=offset, **kwargs)
         return self._post_process(result, **kwargs)
 
-    def rvgi(self, length=None, swma_length=None, offset=None, **kwargs):
+    def rvgi(self, length=None, swma_length=None, offset=None, histogram=None, **kwargs):
         open_ = self._get_column(kwargs.pop("open", "open"))
         high = self._get_column(kwargs.pop("high", "high"))
         low = self._get_column(kwargs.pop("low", "low"))
         close = self._get_column(kwargs.pop("close", "close"))
-        result = rvgi(open_=open_, high=high, low=low, close=close, length=length, swma_length=swma_length, offset=offset, **kwargs)
+        result = rvgi(open_=open_, high=high, low=low, close=close, length=length, swma_length=swma_length, histogram=histogram, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
+    def si(self, limit=None, offset=None, **kwargs):
+        open_ = self._get_column(kwargs.pop("open", "open"))
+        high = self._get_column(kwargs.pop("high", "high"))
+        low = self._get_column(kwargs.pop("low", "low"))
+        close = self._get_column(kwargs.pop("close", "close"))
+        result = si(open_=open_, high=high, low=low, close=close, limit=limit, offset=offset, **kwargs)
         return self._post_process(result, **kwargs)
 
     def slope(self, length=None, offset=None, **kwargs):
@@ -1099,6 +1365,14 @@ class AnalysisIndicators(object):
         low = self._get_column(kwargs.pop("low", "low"))
         close = self._get_column(kwargs.pop("close", "close"))
         result = smc(open_=open_, high=high, low=low, close=close, abr_length=abr_length, close_length=close_length, vol_length=vol_length, percent=percent, vol_ratio=vol_ratio, asint=asint, mamode=mamode, talib=talib, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
+    def smc_sweep(self, length=None, wick_mult=None, offset=None, **kwargs):
+        open_ = self._get_column(kwargs.pop("open", "open"))
+        high = self._get_column(kwargs.pop("high", "high"))
+        low = self._get_column(kwargs.pop("low", "low"))
+        close = self._get_column(kwargs.pop("close", "close"))
+        result = smc_sweep(open_=open_, high=high, low=low, close=close, length=length, wick_mult=wick_mult, offset=offset, **kwargs)
         return self._post_process(result, **kwargs)
 
     def smi(self, fast=None, slow=None, signal=None, scalar=None, offset=None, **kwargs):
@@ -1126,11 +1400,18 @@ class AnalysisIndicators(object):
         result = stc(close=close, tc_length=tc_length, ma1=ma1, ma2=ma2, osc=osc, fast=fast, slow=slow, factor=factor, offset=offset, **kwargs)
         return self._post_process(result, **kwargs)
 
-    def stoch(self, k=None, d=None, smooth_k=None, mamode=None, talib=None, offset=None, **kwargs):
+    def stoch(self, k=None, d=None, smooth_k=None, mamode=None, talib=None, offset=None, histogram=None, **kwargs):
         high = self._get_column(kwargs.pop("high", "high"))
         low = self._get_column(kwargs.pop("low", "low"))
         close = self._get_column(kwargs.pop("close", "close"))
-        result = stoch(high=high, low=low, close=close, k=k, d=d, smooth_k=smooth_k, mamode=mamode, talib=talib, offset=offset, **kwargs)
+        result = stoch(high=high, low=low, close=close, k=k, d=d, smooth_k=smooth_k, mamode=mamode, talib=talib, histogram=histogram, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
+    def stoch_mi(self, length=None, fast=None, slow=None, signal=None, talib=None, offset=None, **kwargs):
+        high = self._get_column(kwargs.pop("high", "high"))
+        low = self._get_column(kwargs.pop("low", "low"))
+        close = self._get_column(kwargs.pop("close", "close"))
+        result = stoch_mi(high=high, low=low, close=close, length=length, fast=fast, slow=slow, signal=signal, talib=talib, offset=offset, **kwargs)
         return self._post_process(result, **kwargs)
 
     def stochf(self, k=None, d=None, mamode=None, talib=None, offset=None, **kwargs):
@@ -1143,6 +1424,11 @@ class AnalysisIndicators(object):
     def stochrsi(self, length=None, rsi_length=None, k=None, d=None, mamode=None, talib=None, offset=None, **kwargs):
         close = self._get_column(kwargs.pop("close", "close"))
         result = stochrsi(close=close, length=length, rsi_length=rsi_length, k=k, d=d, mamode=mamode, talib=talib, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
+    def td_seq(self, asint=None, show_all=None, offset=None, **kwargs):
+        close = self._get_column(kwargs.pop("close", "close"))
+        result = td_seq(close=close, asint=asint, show_all=show_all, offset=offset, **kwargs)
         return self._post_process(result, **kwargs)
 
     def tmo(self, tmo_length=None, calc_length=None, smooth_length=None, mamode=None, momentum=False, normalize=False, offset=None, **kwargs):
@@ -1158,6 +1444,11 @@ class AnalysisIndicators(object):
         result = trix(close=close, length=length, signal=signal, scalar=scalar, drift=drift, offset=offset, **kwargs)
         return self._post_process(result, **kwargs)
 
+    def trixh(self, length=None, signal=None, scalar=None, talib=None, drift=None, offset=None, **kwargs):
+        close = self._get_column(kwargs.pop("close", "close"))
+        result = trixh(close=close, length=length, signal=signal, scalar=scalar, talib=talib, drift=drift, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
     def tsi(self, fast=None, slow=None, drift=None, mamode=None, offset=None, **kwargs):
         close = self._get_column(kwargs.pop("close", "close"))
         result = tsi(close=close, fast=fast, slow=slow, drift=drift, mamode=mamode, offset=offset, **kwargs)
@@ -1168,6 +1459,19 @@ class AnalysisIndicators(object):
         low = self._get_column(kwargs.pop("low", "low"))
         close = self._get_column(kwargs.pop("close", "close"))
         result = uo(high=high, low=low, close=close, fast=fast, medium=medium, slow=slow, fast_w=fast_w, medium_w=medium_w, slow_w=slow_w, drift=drift, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
+    def vwmacd(self, fast=None, slow=None, signal=None, mamode=None, offset=None, **kwargs):
+        close = self._get_column(kwargs.pop("close", "close"))
+        volume = self._get_column(kwargs.pop("volume", "volume"))
+        result = vwmacd(close=close, volume=volume, fast=fast, slow=slow, signal=signal, mamode=mamode, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
+    def wavetrend(self, channel=None, average=None, signal=None, talib=None, offset=None, **kwargs):
+        high = self._get_column(kwargs.pop("high", "high"))
+        low = self._get_column(kwargs.pop("low", "low"))
+        close = self._get_column(kwargs.pop("close", "close"))
+        result = wavetrend(high=high, low=low, close=close, channel=channel, average=average, signal=signal, talib=talib, offset=offset, **kwargs)
         return self._post_process(result, **kwargs)
 
     def willr(self, length=None, offset=None, **kwargs):
@@ -1183,10 +1487,18 @@ class AnalysisIndicators(object):
         result = alligator(close=close, jaw=jaw, teeth=teeth, lips=lips, offset=offset, **kwargs)
         return self._post_process(result, **kwargs)
 
-    def alma(self, length=None, sigma=None, dist_offset=None, offset=None, **kwargs):
+    def alma(self, length=None, sigma=None, dist_offset=None, offset=None, floor=None, **kwargs):
         dist_offset = kwargs.pop("distribution_offset", dist_offset)
         close = self._get_column(kwargs.pop("close", "close"))
-        result = alma(close=close, length=length, sigma=sigma, dist_offset=dist_offset, offset=offset, **kwargs)
+        result = alma(close=close, length=length, sigma=sigma, dist_offset=dist_offset, floor=floor, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
+    def avgprice(self, offset=None, **kwargs):
+        open_ = self._get_column(kwargs.pop("open", "open"))
+        high = self._get_column(kwargs.pop("high", "high"))
+        low = self._get_column(kwargs.pop("low", "low"))
+        close = self._get_column(kwargs.pop("close", "close"))
+        result = avgprice(open_=open_, high=high, low=low, close=close, offset=offset, **kwargs)
         return self._post_process(result, **kwargs)
 
     def dema(self, length=None, offset=None, **kwargs):
@@ -1199,16 +1511,22 @@ class AnalysisIndicators(object):
         result = ema(close=close, length=length, offset=offset, **kwargs)
         return self._post_process(result, **kwargs)
 
+    def frama(self, length=None, offset=None, **kwargs):
+        high = self._get_column(kwargs.pop("high", "high"))
+        low = self._get_column(kwargs.pop("low", "low"))
+        result = frama(high=high, low=low, length=length, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
     def fwma(self, length=None, offset=None, **kwargs):
         close = self._get_column(kwargs.pop("close", "close"))
         result = fwma(close=close, length=length, offset=offset, **kwargs)
         return self._post_process(result, **kwargs)
 
-    def hilo(self, high_length=None, low_length=None, mamode=None, offset=None, **kwargs):
+    def hilo(self, high_length=None, low_length=None, mamode=None, offset=None, hold=None, **kwargs):
         high = self._get_column(kwargs.pop("high", "high"))
         low = self._get_column(kwargs.pop("low", "low"))
         close = self._get_column(kwargs.pop("close", "close"))
-        result = hilo(high=high, low=low, close=close, high_length=high_length, low_length=low_length, mamode=mamode, offset=offset, **kwargs)
+        result = hilo(high=high, low=low, close=close, high_length=high_length, low_length=low_length, mamode=mamode, hold=hold, offset=offset, **kwargs)
         return self._post_process(result, **kwargs)
 
     def hl2(self, offset=None, **kwargs):
@@ -1234,6 +1552,20 @@ class AnalysisIndicators(object):
         result = hwma(close=close, na=na, nb=nb, nc=nc, offset=offset, **kwargs)
         return self._post_process(result, **kwargs)
 
+    def ichimoku(self, tenkan=None, kijun=None, senkou=None, include_chikou=True, offset=None, displacement=None, append_span=None, **kwargs):
+        high = self._get_column(kwargs.pop("high", "high"))
+        low = self._get_column(kwargs.pop("low", "low"))
+        close = self._get_column(kwargs.pop("close", "close"))
+        result = ichimoku(high=high, low=low, close=close, tenkan=tenkan, kijun=kijun, senkou=senkou, include_chikou=include_chikou, displacement=displacement, append_span=append_span, offset=offset, **kwargs)
+        if not isinstance(result, tuple):
+            return self._post_process(result, **kwargs)
+        result, span = result
+        self._add_prefix_suffix(result, **kwargs)
+        self._add_prefix_suffix(span, **kwargs)
+        self._append(result, **kwargs)
+        # return self._post_process(result, **kwargs), span
+        return result, span
+
     def jma(self, length=None, phase=None, offset=None, **kwargs):
         close = self._get_column(kwargs.pop("close", "close"))
         result = jma(close=close, length=length, phase=phase, offset=offset, **kwargs)
@@ -1244,20 +1576,24 @@ class AnalysisIndicators(object):
         result = kama(close=close, length=length, fast=fast, slow=slow, offset=offset, **kwargs)
         return self._post_process(result, **kwargs)
 
-    def ichimoku(self, tenkan=None, kijun=None, senkou=None, include_chikou=True, offset=None, **kwargs):
-        high = self._get_column(kwargs.pop("high", "high"))
-        low = self._get_column(kwargs.pop("low", "low"))
-        close = self._get_column(kwargs.pop("close", "close"))
-        result, span = ichimoku(high=high, low=low, close=close, tenkan=tenkan, kijun=kijun, senkou=senkou, include_chikou=include_chikou, offset=offset, **kwargs)
-        self._add_prefix_suffix(result, **kwargs)
-        self._add_prefix_suffix(span, **kwargs)
-        self._append(result, **kwargs)
-        # return self._post_process(result, **kwargs), span
-        return result, span
-
     def linreg(self, length=None, offset=None, **kwargs):
         close = self._get_column(kwargs.pop("close", "close"))
         result = linreg(close=close, length=length, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
+    def linregangle(self, length=None, talib=None, offset=None, **kwargs):
+        close = self._get_column(kwargs.pop("close", "close"))
+        result = linregangle(close=close, length=length, talib=talib, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
+    def linregintercept(self, length=None, talib=None, offset=None, **kwargs):
+        close = self._get_column(kwargs.pop("close", "close"))
+        result = linregintercept(close=close, length=length, talib=talib, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
+    def linregslope(self, length=None, talib=None, offset=None, **kwargs):
+        close = self._get_column(kwargs.pop("close", "close"))
+        result = linregslope(close=close, length=length, talib=talib, offset=offset, **kwargs)
         return self._post_process(result, **kwargs)
 
     def mama(self, fastlimit=None, slowlimit=None, prenan=None, offset=None, **kwargs):
@@ -1265,9 +1601,21 @@ class AnalysisIndicators(object):
         result = mama(close=close, fastlimit=fastlimit, slowlimit=slowlimit, prenan=prenan, offset=offset, **kwargs)
         return self._post_process(result, **kwargs)
 
+    def mavp(self, periods=None, minperiod=None, maxperiod=None, mamode=None, offset=None, **kwargs):
+        close = self._get_column(kwargs.pop("close", "close"))
+        periods = self._get_column(periods)
+        result = mavp(close=close, periods=periods, minperiod=minperiod, maxperiod=maxperiod, mamode=mamode, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
     def mcgd(self, length=None, offset=None, **kwargs):
         close = self._get_column(kwargs.pop("close", "close"))
         result = mcgd(close=close, length=length, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
+    def medprice(self, offset=None, **kwargs):
+        high = self._get_column(kwargs.pop("high", "high"))
+        low = self._get_column(kwargs.pop("low", "low"))
+        result = medprice(high=high, low=low, offset=offset, **kwargs)
         return self._post_process(result, **kwargs)
 
     def midpoint(self, length=None, offset=None, **kwargs):
@@ -1279,6 +1627,11 @@ class AnalysisIndicators(object):
         high = self._get_column(kwargs.pop("high", "high"))
         low = self._get_column(kwargs.pop("low", "low"))
         result = midprice(high=high, low=low, length=length, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
+    def mmar(self, length=None, step=None, num_ribbons=None, talib=None, offset=None, **kwargs):
+        close = self._get_column(kwargs.pop("close", "close"))
+        result = mmar(close=close, length=length, step=step, num_ribbons=num_ribbons, talib=talib, offset=offset, **kwargs)
         return self._post_process(result, **kwargs)
 
     def ohlc4(self, offset=None, **kwargs):
@@ -1302,6 +1655,11 @@ class AnalysisIndicators(object):
         result = pwma(close=close, length=length, offset=offset, **kwargs)
         return self._post_process(result, **kwargs)
 
+    def rainbow(self, length=None, num_ribbons=None, talib=None, offset=None, **kwargs):
+        close = self._get_column(kwargs.pop("close", "close"))
+        result = rainbow(close=close, length=length, num_ribbons=num_ribbons, talib=talib, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
     def rma(self, length=None, offset=None, **kwargs):
         close = self._get_column(kwargs.pop("close", "close"))
         result = rma(close=close, length=length, offset=offset, **kwargs)
@@ -1322,14 +1680,24 @@ class AnalysisIndicators(object):
         result = smma(close=close, length=length, offset=offset, **kwargs)
         return self._post_process(result, **kwargs)
 
-    def ssf(self, length=None, everget=None, pi=None, sqrt2=None, offset=None, **kwargs):
+    def ssf(self, length=None, everget=None, pi=None, sqrt2=None, offset=None, poles=None, average=None, **kwargs):
         close = self._get_column(kwargs.pop("close", "close"))
-        result = ssf(close=close, length=length, everget=everget, pi=pi, sqrt2=sqrt2, offset=offset, **kwargs)
+        result = ssf(close=close, length=length, everget=everget, pi=pi, sqrt2=sqrt2, poles=poles, average=average, offset=offset, **kwargs)
         return self._post_process(result, **kwargs)
 
     def ssf3(self, length=None, pi=None, sqrt3=None, offset=None, **kwargs):
         close = self._get_column(kwargs.pop("close", "close"))
         result = ssf3(close=close, length=length, pi=pi, sqrt3=sqrt3, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
+    def swak_butter(self, length=None, offset=None, **kwargs):
+        close = self._get_column(kwargs.pop("close", "close"))
+        result = swak_butter(close=close, length=length, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
+    def swak_gauss(self, length=None, offset=None, **kwargs):
+        close = self._get_column(kwargs.pop("close", "close"))
+        result = swak_gauss(close=close, length=length, offset=offset, **kwargs)
         return self._post_process(result, **kwargs)
 
     def swma(self, length=None, offset=None, **kwargs):
@@ -1350,6 +1718,18 @@ class AnalysisIndicators(object):
     def trima(self, length=None, offset=None, **kwargs):
         close = self._get_column(kwargs.pop("close", "close"))
         result = trima(close=close, length=length, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
+    def tsf(self, length=None, talib=None, offset=None, **kwargs):
+        close = self._get_column(kwargs.pop("close", "close"))
+        result = tsf(close=close, length=length, talib=talib, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
+    def typprice(self, offset=None, **kwargs):
+        high = self._get_column(kwargs.pop("high", "high"))
+        low = self._get_column(kwargs.pop("low", "low"))
+        close = self._get_column(kwargs.pop("close", "close"))
+        result = typprice(high=high, low=low, close=close, offset=offset, **kwargs)
         return self._post_process(result, **kwargs)
 
     def vidya(self, length=None, offset=None, **kwargs):
@@ -1391,6 +1771,18 @@ class AnalysisIndicators(object):
         return self._post_process(result, **kwargs)
 
     # Statistics
+    def beta(self, benchmark=None, length=None, offset=None, **kwargs):
+        close = self._get_column(kwargs.pop("close", "close"))
+        benchmark = self._get_column(benchmark)
+        result = beta(close=close, benchmark=benchmark, length=length, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
+    def correl(self, benchmark=None, length=None, offset=None, **kwargs):
+        close = self._get_column(kwargs.pop("close", "close"))
+        benchmark = self._get_column(benchmark)
+        result = correl(close=close, benchmark=benchmark, length=length, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
     def entropy(self, length=None, base=None, offset=None, **kwargs):
         close = self._get_column(kwargs.pop("close", "close"))
         result = entropy(close=close, length=length, base=base, offset=offset, **kwargs)
@@ -1406,9 +1798,19 @@ class AnalysisIndicators(object):
         result = mad(close=close, length=length, offset=offset, **kwargs)
         return self._post_process(result, **kwargs)
 
+    def md(self, length=None, offset=None, **kwargs):
+        close = self._get_column(kwargs.pop("close", "close"))
+        result = md(close=close, length=length, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
     def median(self, length=None, offset=None, **kwargs):
         close = self._get_column(kwargs.pop("close", "close"))
         result = median(close=close, length=length, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
+    def percentrank(self, length=None, offset=None, **kwargs):
+        close = self._get_column(kwargs.pop("close", "close"))
+        result = percentrank(close=close, length=length, offset=offset, **kwargs)
         return self._post_process(result, **kwargs)
 
     def quantile(self, length=None, q=None, offset=None, **kwargs):
@@ -1419,6 +1821,11 @@ class AnalysisIndicators(object):
     def skew(self, length=None, offset=None, **kwargs):
         close = self._get_column(kwargs.pop("close", "close"))
         result = skew(close=close, length=length, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
+    def stderr(self, length=None, ddof=None, offset=None, **kwargs):
+        close = self._get_column(kwargs.pop("close", "close"))
+        result = stderr(close=close, length=length, ddof=ddof, offset=offset, **kwargs)
         return self._post_process(result, **kwargs)
 
     def stdev(self, length=None, offset=None, **kwargs):
@@ -1442,12 +1849,19 @@ class AnalysisIndicators(object):
         return self._post_process(result, **kwargs)
 
     # Trend
-    def adx(self, length=None, signal_length=None, mamode=None, scalar=None, drift=None, offset=None, **kwargs):
+    def adx(self, length=None, signal_length=None, mamode=None, scalar=None, drift=None, offset=None, adxr=None, **kwargs):
         signal_length = kwargs.pop("lensig", signal_length)
         high = self._get_column(kwargs.pop("high", "high"))
         low = self._get_column(kwargs.pop("low", "low"))
         close = self._get_column(kwargs.pop("close", "close"))
-        result = adx(high=high, low=low, close=close, length=length, signal_length=signal_length, mamode=mamode, scalar=scalar, drift=drift, offset=offset, **kwargs)
+        result = adx(high=high, low=low, close=close, length=length, signal_length=signal_length, mamode=mamode, adxr=adxr, scalar=scalar, drift=drift, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
+    def adxr(self, length=None, signal_length=None, scalar=None, mamode=None, talib=None, drift=None, offset=None, **kwargs):
+        high = self._get_column(kwargs.pop("high", "high"))
+        low = self._get_column(kwargs.pop("low", "low"))
+        close = self._get_column(kwargs.pop("close", "close"))
+        result = adxr(high=high, low=low, close=close, length=length, signal_length=signal_length, scalar=scalar, mamode=mamode, talib=talib, drift=drift, offset=offset, **kwargs)
         return self._post_process(result, **kwargs)
 
     def alphatrend(self, volume=None, src=None, length=None, multiplier=None, threshold=None, lag=None, mamode=None, talib=None, offset=None, **kwargs):
@@ -1480,11 +1894,26 @@ class AnalysisIndicators(object):
         result = chop(high=high, low=low, close=close, length=length, atr_length=atr_length, ln=ln, scalar=scalar, drift=drift, offset=offset, **kwargs)
         return self._post_process(result, **kwargs)
 
+    def choptr(self, length=None, offset=None, **kwargs):
+        high = self._get_column(kwargs.pop("high", "high"))
+        low = self._get_column(kwargs.pop("low", "low"))
+        close = self._get_column(kwargs.pop("close", "close"))
+        result = choptr(high=high, low=low, close=close, length=length, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
     def cksp(self, p=None, x=None, q=None, mamode=None, offset=None, **kwargs):
         high = self._get_column(kwargs.pop("high", "high"))
         low = self._get_column(kwargs.pop("low", "low"))
         close = self._get_column(kwargs.pop("close", "close"))
         result = cksp(high=high, low=low, close=close, p=p, x=x, q=q, mamode=mamode, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
+    def cpr(self, method=None, timeframe=None, levels=None, width_analysis=None, price_position=None, virgin_cpr=None, width_narrow=None, width_wide=None, virgin_lookforward=None, offset=None, **kwargs):
+        open_ = self._get_column(kwargs.pop("open", "open"))
+        high = self._get_column(kwargs.pop("high", "high"))
+        low = self._get_column(kwargs.pop("low", "low"))
+        close = self._get_column(kwargs.pop("close", "close"))
+        result = cpr(open_=open_, high=high, low=low, close=close, method=method, timeframe=timeframe, levels=levels, width_analysis=width_analysis, price_position=price_position, virgin_cpr=virgin_cpr, width_narrow=width_narrow, width_wide=width_wide, virgin_lookforward=virgin_lookforward, offset=offset, **kwargs)
         return self._post_process(result, **kwargs)
 
     def decay(self, length=None, mode=None, offset=None, **kwargs):
@@ -1500,6 +1929,18 @@ class AnalysisIndicators(object):
     def dpo(self, length=None, centered=True, offset=None, **kwargs):
         close = self._get_column(kwargs.pop("close", "close"))
         result = dpo(close=close, length=length, centered=centered, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
+    def dx(self, length=None, scalar=None, mamode=None, talib=None, drift=None, offset=None, **kwargs):
+        high = self._get_column(kwargs.pop("high", "high"))
+        low = self._get_column(kwargs.pop("low", "low"))
+        close = self._get_column(kwargs.pop("close", "close"))
+        result = dx(high=high, low=low, close=close, length=length, scalar=scalar, mamode=mamode, talib=talib, drift=drift, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
+    def edecay(self, length=None, offset=None, **kwargs):
+        close = self._get_column(kwargs.pop("close", "close"))
+        result = edecay(close=close, length=length, offset=offset, **kwargs)
         return self._post_process(result, **kwargs)
 
     def ht_trendline(self, talib=None, prenan=None, offset=None, **kwargs):
@@ -1520,6 +1961,25 @@ class AnalysisIndicators(object):
             result = long_run(fast=fast, slow=slow, length=length, offset=offset, **kwargs)
             return self._post_process(result, **kwargs)
 
+    def minus_dm(self, length=None, mamode=None, talib=None, drift=None, offset=None, **kwargs):
+        high = self._get_column(kwargs.pop("high", "high"))
+        low = self._get_column(kwargs.pop("low", "low"))
+        result = minus_dm(high=high, low=low, length=length, mamode=mamode, talib=talib, drift=drift, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
+    def plus_dm(self, length=None, mamode=None, talib=None, drift=None, offset=None, **kwargs):
+        high = self._get_column(kwargs.pop("high", "high"))
+        low = self._get_column(kwargs.pop("low", "low"))
+        result = plus_dm(high=high, low=low, length=length, mamode=mamode, talib=talib, drift=drift, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
+    def pmax(self, length=None, multiplier=None, mamode=None, talib=None, offset=None, **kwargs):
+        high = self._get_column(kwargs.pop("high", "high"))
+        low = self._get_column(kwargs.pop("low", "low"))
+        close = self._get_column(kwargs.pop("close", "close"))
+        result = pmax(high=high, low=low, close=close, length=length, multiplier=multiplier, mamode=mamode, talib=talib, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
     def psar(self, af0=None, af=None, max_af=None, tv=False, offset=None, **kwargs):
         high = self._get_column(kwargs.pop("high", "high"))
         low = self._get_column(kwargs.pop("low", "low"))
@@ -1538,6 +1998,12 @@ class AnalysisIndicators(object):
         low = self._get_column(kwargs.pop("low", "low"))
         close = self._get_column(kwargs.pop("close", "close"))
         result = rwi(high=high, low=low, close=close, length=length, mamode=mamode, drift=drift, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
+    def sarext(self, startvalue=None, offsetonreverse=None, af0_long=None, af_long=None, max_af_long=None, af0_short=None, af_short=None, max_af_short=None, offset=None, **kwargs):
+        high = self._get_column(kwargs.pop("high", "high"))
+        low = self._get_column(kwargs.pop("low", "low"))
+        result = sarext(high=high, low=low, startvalue=startvalue, offsetonreverse=offsetonreverse, af0_long=af0_long, af_long=af_long, max_af_long=max_af_long, af0_short=af0_short, af_short=af_short, max_af_short=max_af_short, offset=offset, **kwargs)
         return self._post_process(result, **kwargs)
 
     def short_run(self, fast=None, slow=None, length=None, offset=None, **kwargs):
@@ -1625,6 +2091,12 @@ class AnalysisIndicators(object):
         result = accbands(high=high, low=low, close=close, length=length, c=c, mamode=mamode, offset=offset, **kwargs)
         return self._post_process(result, **kwargs)
 
+    def adr(self, length=None, talib=None, offset=None, **kwargs):
+        high = self._get_column(kwargs.pop("high", "high"))
+        low = self._get_column(kwargs.pop("low", "low"))
+        result = adr(high=high, low=low, length=length, talib=talib, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
     def atr(self, length=None, mamode=None, offset=None, **kwargs):
         high = self._get_column(kwargs.pop("high", "high"))
         low = self._get_column(kwargs.pop("low", "low"))
@@ -1640,9 +2112,21 @@ class AnalysisIndicators(object):
         result = atrts(high=high, low=low, close=close, length=length, ma_length=ma_length, k=k, mamode=mamode, talib=talib, drift=drift, offset=offset, **kwargs)
         return self._post_process(result, **kwargs)
 
+    def avolume(self, length=None, offset=None, **kwargs):
+        close = self._get_column(kwargs.pop("close", "close"))
+        result = avolume(close=close, length=length, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
     def bbands(self, length=None, lower_std=None, upper_std=None, mamode=None, offset=None, **kwargs):
         close  = self._get_column(kwargs.pop("close", "close"))
         result = bbands(close=close, length=length, lower_std=lower_std, upper_std=upper_std, mamode=mamode, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
+    def ce(self, length=None, multiplier=None, mamode=None, talib=None, drift=None, offset=None, **kwargs):
+        high = self._get_column(kwargs.pop("high", "high"))
+        low = self._get_column(kwargs.pop("low", "low"))
+        close = self._get_column(kwargs.pop("close", "close"))
+        result = ce(high=high, low=low, close=close, length=length, multiplier=multiplier, mamode=mamode, talib=talib, drift=drift, offset=offset, **kwargs)
         return self._post_process(result, **kwargs)
 
     def chandelier_exit(self, high_length=None, low_length=None, atr_length=None, multiplier=None, mamode=None, talib=None, use_close=None, drift=None, offset=None, **kwargs):
@@ -1652,10 +2136,21 @@ class AnalysisIndicators(object):
         result = chandelier_exit(high=high, low=low, close=close, high_length=high_length, low_length=low_length, atr_length=atr_length, multiplier=multiplier, mamode=mamode, talib=talib, use_close=use_close, drift=drift, offset=offset, **kwargs)
         return self._post_process(result, **kwargs)
 
+    def cvi(self, length=None, talib=None, offset=None, **kwargs):
+        high = self._get_column(kwargs.pop("high", "high"))
+        low = self._get_column(kwargs.pop("low", "low"))
+        result = cvi(high=high, low=low, length=length, talib=talib, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
     def donchian(self, lower_length=None, upper_length=None, offset=None, **kwargs):
         high = self._get_column(kwargs.pop("high", "high"))
         low = self._get_column(kwargs.pop("low", "low"))
         result = donchian(high=high, low=low, lower_length=lower_length, upper_length=upper_length, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
+    def hvol(self, length=None, annualization=None, offset=None, **kwargs):
+        close = self._get_column(kwargs.pop("close", "close"))
+        result = hvol(close=close, length=length, annualization=annualization, offset=offset, **kwargs)
         return self._post_process(result, **kwargs)
 
     def hwc(self, na=None, nb=None, nc=None, nd=None, scalar=None, offset=None, **kwargs):
@@ -1689,6 +2184,14 @@ class AnalysisIndicators(object):
         low = self._get_column(kwargs.pop("low", "low"))
         close = self._get_column(kwargs.pop("close", "close"))
         result = pdist(open_=open_, high=high, low=low, close=close, drift=drift, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
+    def rogerssatchell(self, length=None, annualization=None, offset=None, **kwargs):
+        open_ = self._get_column(kwargs.pop("open", "open"))
+        high = self._get_column(kwargs.pop("high", "high"))
+        low = self._get_column(kwargs.pop("low", "low"))
+        close = self._get_column(kwargs.pop("close", "close"))
+        result = rogerssatchell(open_=open_, high=high, low=low, close=close, length=length, annualization=annualization, offset=offset, **kwargs)
         return self._post_process(result, **kwargs)
 
     def rvi(self, length=None, scalar=None, refined=None, thirds=None, mamode=None, drift=None, offset=None, **kwargs):
@@ -1765,6 +2268,13 @@ class AnalysisIndicators(object):
         result = efi(close=close, volume=volume, length=length, offset=offset, mamode=mamode, drift=drift, **kwargs)
         return self._post_process(result, **kwargs)
 
+    def emv(self, divisor=None, drift=None, offset=None, **kwargs):
+        high = self._get_column(kwargs.pop("high", "high"))
+        low = self._get_column(kwargs.pop("low", "low"))
+        volume = self._get_column(kwargs.pop("volume", "volume"))
+        result = emv(high=high, low=low, volume=volume, divisor=divisor, drift=drift, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
     def eom(self, length=None, divisor=None, offset=None, drift=None, **kwargs):
         high = self._get_column(kwargs.pop("high", "high"))
         low = self._get_column(kwargs.pop("low", "low"))
@@ -1782,6 +2292,13 @@ class AnalysisIndicators(object):
         result = kvo(high=high, low=low, close=close, volume=volume, fast=fast, slow=slow, signal=signal, mamode=mamode, offset=offset, drift=drift, **kwargs)
         return self._post_process(result, **kwargs)
 
+    def marketfi(self, offset=None, **kwargs):
+        high = self._get_column(kwargs.pop("high", "high"))
+        low = self._get_column(kwargs.pop("low", "low"))
+        volume = self._get_column(kwargs.pop("volume", "volume"))
+        result = marketfi(high=high, low=low, volume=volume, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
     def mfi(self, length=None, drift=None, offset=None, **kwargs):
         high = self._get_column(kwargs.pop("high", "high"))
         low = self._get_column(kwargs.pop("low", "low"))
@@ -1790,10 +2307,10 @@ class AnalysisIndicators(object):
         result = mfi(high=high, low=low, close=close, volume=volume, length=length, drift=drift, offset=offset, **kwargs)
         return self._post_process(result, **kwargs)
 
-    def nvi(self, length=None, initial=None, offset=None, **kwargs):
+    def nvi(self, length=None, initial=None, offset=None, compound=None, **kwargs):
         close = self._get_column(kwargs.pop("close", "close"))
         volume = self._get_column(kwargs.pop("volume", "volume"))
-        result = nvi(close=close, volume=volume, length=length, initial=initial, offset=offset, **kwargs)
+        result = nvi(close=close, volume=volume, length=length, initial=initial, compound=compound, offset=offset, **kwargs)
         return self._post_process(result, **kwargs)
 
     def obv(self, offset=None, **kwargs):
@@ -1802,10 +2319,10 @@ class AnalysisIndicators(object):
         result = obv(close=close, volume=volume, offset=offset, **kwargs)
         return self._post_process(result, **kwargs)
 
-    def pvi(self, length=None, initial=None, mamode=None, overlay=None, offset=None, **kwargs):
+    def pvi(self, length=None, initial=None, mamode=None, overlay=None, offset=None, average=None, **kwargs):
         close = self._get_column(kwargs.pop("close", "close"))
         volume = self._get_column(kwargs.pop("volume", "volume"))
-        result = pvi(close=close, volume=volume, length=length, initial=initial, mamode=mamode, overlay=overlay, offset=offset, **kwargs)
+        result = pvi(close=close, volume=volume, length=length, initial=initial, mamode=mamode, overlay=overlay, average=average, offset=offset, **kwargs)
         return self._post_process(result, **kwargs)
 
     def pvo(self, fast=None, slow=None, signal=None, scalar=None, offset=None, **kwargs):
@@ -1831,15 +2348,33 @@ class AnalysisIndicators(object):
         result = pvt(close=close, volume=volume, offset=offset, **kwargs)
         return self._post_process(result, **kwargs)
 
+    def rvol(self, length=None, talib=None, offset=None, **kwargs):
+        volume = self._get_column(kwargs.pop("volume", "volume"))
+        result = rvol(volume=volume, length=length, talib=talib, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
     def tsv(self, length=None, signal=None, offset=None, **kwargs):
         close = self._get_column(kwargs.pop("close", "close"))
         volume = self._get_column(kwargs.pop("volume", "volume"))
         result = tsv(close=close, volume=volume, length=length, signal=signal, offset=offset, **kwargs)
         return self._post_process(result, **kwargs)
 
+    def vfi(self, length=None, coef=None, vcoef=None, mamode=None, offset=None, **kwargs):
+        high = self._get_column(kwargs.pop("high", "high"))
+        low = self._get_column(kwargs.pop("low", "low"))
+        close = self._get_column(kwargs.pop("close", "close"))
+        volume = self._get_column(kwargs.pop("volume", "volume"))
+        result = vfi(high=high, low=low, close=close, volume=volume, length=length, coef=coef, vcoef=vcoef, mamode=mamode, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
     def vhm(self, length=None, std_length=None, offset=None, **kwargs):
         volume = self._get_column(kwargs.pop("volume", "volume"))
         result = vhm(volume=volume, length=length, std_length=std_length, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
+    def vosc(self, fast=None, slow=None, talib=None, offset=None, **kwargs):
+        volume = self._get_column(kwargs.pop("volume", "volume"))
+        result = vosc(volume=volume, fast=fast, slow=slow, talib=talib, offset=offset, **kwargs)
         return self._post_process(result, **kwargs)
 
     def vwap(self, anchor=None, offset=None, **kwargs):
@@ -1859,3 +2394,79 @@ class AnalysisIndicators(object):
         volume = self._get_column(kwargs.pop("volume", "volume"))
         result = vwma(close=close, volume=volume, length=length, offset=offset, **kwargs)
         return self._post_process(result, **kwargs)
+
+    def wad(self, offset=None, **kwargs):
+        high = self._get_column(kwargs.pop("high", "high"))
+        low = self._get_column(kwargs.pop("low", "low"))
+        close = self._get_column(kwargs.pop("close", "close"))
+        result = wad(high=high, low=low, close=close, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
+
+# Candle Patterns: df.ta.cdl_hammer()
+def _pattern_method(name: str):
+    def method(self, scalar=None, offset=None, **kwargs):
+        ohlc = {f"{x}_" if x == "open" else x: self._get_column(kwargs.pop(x, x))
+                for x in ["open", "high", "low", "close"]}
+        result = globals()[name](**ohlc, scalar=scalar, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+    return method
+
+
+# Math: df.ta.sqrt(), df.ta.rolling_max(length=10), df.ta.max(length=10)
+def _math_method(name: str):
+    function = getattr(ta_math, name)
+
+    def method(self, offset=None, **kwargs):
+        close = self._get_column(kwargs.pop("close", "close"))
+        result = function(close, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
+    def rolling_method(self, length=None, offset=None, **kwargs):
+        close = self._get_column(kwargs.pop("close", "close"))
+        result = function(close, length=length, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
+    def pair_method(self, series_a=None, series_b=None, offset=None, **kwargs):
+        series_a = self._get_column("close" if series_a is None else series_a)
+        series_b = self._get_column("open" if series_b is None else series_b)
+        result = function(series_a, series_b, offset=offset, **kwargs)
+        return self._post_process(result, **kwargs)
+
+    names = function.__code__.co_varnames[:function.__code__.co_argcount]
+    if "series_b" in names:
+        return pair_method
+    return rolling_method if "length" in names else method
+
+
+_PATTERNS = [f"cdl_{x}" for x in PATTERNS]
+_MATH_ALIASES = {x: f"rolling_{x}" for x in ["max", "min", "sum"]}
+_MATH = sorted([*ta_math.__all__, *_MATH_ALIASES])
+
+
+def _indicator_method(name: str, method: Callable, function: Callable) -> Callable:
+    """Applies ```df.ta.defaults``` and ```df.ta.chain()``` to a method"""
+    has_defaults = hasattr(function, "has_defaults")
+
+    @wraps(method)
+    def indicator(self, *args, **kwargs):
+        if has_defaults and self._settings["defaults"] is not None:
+            kwargs.setdefault("defaults", self._settings["defaults"])
+        if not self._settings["chain"]:
+            return method(self, *args, **kwargs)
+        kwargs.setdefault("append", True)
+        method(self, *args, **kwargs)
+        return self._df
+
+    return indicator
+
+
+for _name in _PATTERNS:
+    setattr(AnalysisIndicators, _name, _pattern_method(_name))
+for _name in _MATH:
+    setattr(AnalysisIndicators, _name, _math_method(_MATH_ALIASES.get(_name, _name)))
+for _name in [*_PATTERNS, *_MATH, *AnalysisIndicators(DataFrame()).indicators(as_list=True)]:
+    _method = vars(AnalysisIndicators)[_name]
+    _method.__name__, _method.__qualname__ = _name, f"AnalysisIndicators.{_name}"
+    setattr(AnalysisIndicators, _name, _indicator_method(_name, _method, globals().get(_name)))
+del _name, _method

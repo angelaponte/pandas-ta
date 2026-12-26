@@ -20,10 +20,11 @@ from pandas_ta.volatility import atr
 
 
 def adx(
-    high: Series, low: Series, close: Series, length: Int = None,
-    signal_length: Int = None, adxr_length: Int = None, scalar: IntFloat = None,
-    talib: bool = None, tvmode: bool = None, mamode: str = None,
-    drift: Int = None, offset: Int = None, **kwargs: DictLike
+    high: Series, low: Series, close: Series,
+    length: Int = None, signal_length: Int = None, adxr_length: Int = None,
+    scalar: IntFloat = None, talib: bool = None, tvmode: bool = None,
+    mamode: str = None, drift: Int = None, offset: Int = None,
+    adxr: bool = None, **kwargs: DictLike
 ) -> DataFrame:
     """Average Directional Movement
 
@@ -44,6 +45,7 @@ def adx(
         talib (bool): If installed, use TA Lib. Default: ```True```
         tvmode (bool): Trading View. Default: ```False```
         mamode (str): See ```help(ta.ma)```. Default: ```"rma"```
+        adxr (bool): Include the ADXR column. Default: ```True```
         drift (int): Difference amount. Default: ```1```
         offset (int): Post shift. Default: ```0```
 
@@ -51,7 +53,7 @@ def adx(
         fillna (value): ```pd.DataFrame.fillna(value)```
 
     Returns:
-        (pd.DataFrame): 4 columns
+        (pd.DataFrame): 4 columns, or 3 without ADXR
 
     Note:
         * ```signal_length``` is like TradingView's default ADX.
@@ -74,6 +76,7 @@ def adx(
     mamode = v_mamode(mamode, "rma")
     mode_tal = v_talib(talib)
     mode_tv = v_bool(tvmode, False)
+    has_adxr = v_bool(adxr, True)
 
     drift = v_drift(drift)
     offset = v_offset(offset)
@@ -165,6 +168,8 @@ def adx(
     adx.category = dmp.category = dmn.category = "trend"
 
     data = {adx.name: adx, adxr.name: adxr, dmp.name: dmp, dmn.name: dmn}
+    if not has_adxr:
+        data.pop(adxr.name)
     df = DataFrame(data, index=close.index)
     df.name = f"ADX_{signal_length}"
     df.category = "trend"

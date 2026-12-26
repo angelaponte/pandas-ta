@@ -1,0 +1,75 @@
+# -*- coding: utf-8 -*-
+from numba import njit
+from pandas import Series
+from pandas_ta._typing import Any, DictLike, Int, IntFloat
+from pandas_ta.candle.patterns._math import (
+    CandleSetting,
+    candle_average,
+    candle_avg_period,
+    run_pattern,
+)
+
+
+
+@njit(cache=True)
+def _detect_nb(color, real_body, open_, low, close, body_long_1, equal_1, out, start_idx):
+    for i in range(start_idx, len(out)):
+        if (
+            color[i - 1] == -1
+            and real_body[i - 1] > body_long_1[i]
+            and color[i] == 1
+            and open_[i] < low[i - 1]
+            and close[i] <= low[i - 1] + equal_1[i]
+            and close[i] >= low[i - 1] - equal_1[i]
+        ):
+            out[i] = -100
+
+
+def _detect(ca, out, **kwargs):
+    start_idx = max(candle_avg_period(CandleSetting.Equal), candle_avg_period(CandleSetting.BodyLong)) + 1
+    if start_idx >= len(out):
+        return
+
+    _detect_nb(
+        ca.color,
+        ca.real_body,
+        ca.open,
+        ca.low,
+        ca.close,
+        candle_average(ca, CandleSetting.BodyLong, 1, start_idx),
+        candle_average(ca, CandleSetting.Equal, 1, start_idx),
+        out,
+        start_idx,
+    )
+
+
+def cdl_onneck(
+    open_: Series, high: Series, low: Series, close: Series,
+    scalar: IntFloat = None, offset: Int = None, **kwargs: DictLike
+) -> Series:
+    """On-Neck
+
+    A long black candle, then a white candle that opens below the first
+    one's low and closes at about that low.
+
+    Sources:
+        * [TA Lib](https://ta-lib.org)
+
+    Parameters:
+        open_ (pd.Series): ```open``` Series
+        high (pd.Series): ```high``` Series
+        low (pd.Series): ```low``` Series
+        close (pd.Series): ```close``` Series
+        scalar (float): Scalar. Default: ```100```
+        offset (int): Post shift. Default: ```0```
+
+    Other Parameters:
+        fillna (value): Replaces ```na```'s with ```value```.
+
+    Returns:
+        (pd.Series): -100 (bearish) / 0.
+    """
+    return run_pattern(
+        open_, high, low, close, _detect, "CDL_ONNECK",
+        scalar=scalar, offset=offset, **kwargs
+    )

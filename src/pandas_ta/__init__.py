@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+import sys
 from importlib.metadata import version
 version = version("pandas-ta")
 
@@ -26,6 +27,16 @@ from pandas_ta.trend import __all__ as trend_all
 from pandas_ta.volatility import __all__ as volatility_all
 from pandas_ta.volume import __all__ as volume_all
 
+# Default arguments and column names: ta.set_defaults("classic")
+from pandas_ta import defaults as _defaults
+from pandas_ta.defaults import DEFAULTS, get_defaults, set_defaults
+_defaults.install(sys.modules[__name__], [*Category])
+
+# Performance measures: ta.sharpe_ratio() or ta.metrics.sharpe_ratio()
+from pandas_ta import metrics
+from pandas_ta.metrics import *
+from pandas_ta.metrics import __all__ as metrics_all
+
 # Common Averages useful for Indicators
 # with a mamode argument, like ta.adx()
 from pandas_ta.ma import ma
@@ -35,6 +46,18 @@ from pandas_ta.custom import create_dir, import_dir
 
 # Enable "ta" DataFrame Extension
 from pandas_ta.core import AnalysisIndicators
+
+# Math functions: ta.sqrt() or ta.math.sqrt(). They are not in __all__ since
+# "from pandas_ta import *" must not replace max(), sum(), sqrt() or log10().
+from pandas_ta import math
+for _name in math.__all__:
+    globals()[_name] = getattr(math, _name)
+for _name in ("max", "min", "sum"):
+    globals()[_name] = getattr(math, f"rolling_{_name}")
+del _name
+
+# The names in Pandas TA Classic
+Strategy, AllStrategy, CommonStrategy = Study, AllStudy, CommonStudy
 
 __all__ = [
     # "name",
@@ -49,12 +72,20 @@ __all__ = [
     "AnalysisIndicators",
     "AllStudy",
     "CommonStudy",
+    "Strategy",
+    "AllStrategy",
+    "CommonStrategy",
+    "DEFAULTS",
+    "get_defaults",
+    "set_defaults",
+    "metrics",
 ]
 
 __all__ += (
     utils_all
     + candle_all
     + cycle_all
+    + metrics_all
     + momentum_all
     + overlap_all
     + performance_all

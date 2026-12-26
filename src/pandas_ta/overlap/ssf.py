@@ -1,16 +1,17 @@
 # -*- coding: utf-8 -*-
-from numpy import copy, cos, exp, zeros_like
+from numpy import copy, cos, exp, sqrt
 from numba import njit
 from pandas import Series
 from pandas_ta._typing import Array, DictLike, Int, IntFloat
 from pandas_ta.utils import v_bool, v_offset, v_pos_default, v_series
+from .ssf3 import nb_ssf3
 
 
 
 # Ehlers's Super Smoother Filter
 # http://traders.com/documentation/feedbk_docs/2014/01/traderstips.html
 @njit(cache=True)
-def nb_ssf(x, n, pi, sqrt2):
+def nb_ssf(x, n, pi, sqrt2, average=True):
     m, ratio, result = x.size, sqrt2 / n, copy(x)
     a = exp(-pi * ratio)
     b = 2 * a * cos(pi * ratio)  # Ehlers's 180 is in degrees
@@ -18,8 +19,8 @@ def nb_ssf(x, n, pi, sqrt2):
 
     # result[:2] = x[:2]
     for i in range(2, m):
-        result[i] = 0.5 * c * (x[i] + x[i - 1]) + b * result[i - 1] \
-            - a * a * result[i - 2]
+        price = 0.5 * (x[i] + x[i - 1]) if average else x[i]
+        result[i] = c * price + b * result[i - 1] - a * a * result[i - 2]
 
     return result
 
@@ -41,9 +42,10 @@ def nb_ssf_everget(x, n, pi, sqrt2):
 
 
 def ssf(
-    close: Series, length: Int = None,
-    everget: bool = None, pi: IntFloat = None, sqrt2: IntFloat = None,
-    offset: Int = None, **kwargs: DictLike
+    close: Series,
+    length: Int = None, everget: bool = None, pi: IntFloat = None,
+    sqrt2: IntFloat = None, offset: Int = None, poles: Int = None,
+    average: bool = None, **kwargs: DictLike
 ) -> Series:
     """Ehlers's Super Smoother Filter
 
@@ -66,6 +68,11 @@ def ssf(
             Default: ```3.14159```
         sqrt2 (float): The default is Ehlers's truncated value: ```1.414```.
             Default: ```1.414```
+        poles (int): ```2``` or ```3```. The filter with three poles is
+            smoother and has more lag, see also ```ssf3```. Default: ```2```
+        average (bool): Filter the average of the last two prices, like
+            Ehlers, or if ```False``` the last price. It applies to two poles.
+            Default: ```True```
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
@@ -91,14 +98,19 @@ def ssf(
     pi = v_pos_default(pi, 3.14159)
     sqrt2 = v_pos_default(sqrt2, 1.414)
     everget = v_bool(everget, False)
+    average = v_bool(average, True)
+    if poles != 3:
+        poles = 2
     offset = v_offset(offset)
 
     # Calculate
     np_close = close.to_numpy()
-    if everget:
+    if poles == 3:
+        ssf = nb_ssf3(np_close, length, pi, sqrt(3))
+    elif everget and average:
         ssf = nb_ssf_everget(np_close, length, pi, sqrt2)
     else:
-        ssf = nb_ssf(np_close, length, pi, sqrt2)
+        ssf = nb_ssf(np_close, length, pi, sqrt2, average)
     ssf = Series(ssf, index=close.index)
 
     # Offset
@@ -111,6 +123,8 @@ def ssf(
 
     # Name and Category
     ssf.name = f"SSF{'e' if everget else ''}_{length}"
+    if poles == 3 or not average:
+        ssf.name = f"SSF_{length}_{poles}"
     ssf.category = "overlap"
 
     return ssf

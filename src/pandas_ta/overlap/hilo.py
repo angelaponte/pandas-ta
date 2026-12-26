@@ -3,14 +3,14 @@ from numpy import nan
 from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int
 from pandas_ta.ma import ma
-from pandas_ta.utils import v_mamode, v_offset, v_pos_default, v_series
+from pandas_ta.utils import v_bool, v_mamode, v_offset, v_pos_default, v_series
 
 
 
 def hilo(
     high: Series, low: Series, close: Series,
     high_length: Int = None, low_length: Int = None, mamode: str = None,
-    offset: Int = None, **kwargs: DictLike
+    offset: Int = None, hold: bool = None, **kwargs: DictLike
 ) -> DataFrame:
     """Gann HiLo Activator
 
@@ -29,6 +29,9 @@ def hilo(
         high_length (int): High period. Default: ```13```
         low_length (int): Low period. Default: ```21```
         mamode (str): See ```help(ta.ma)```. Default: ```"sma"```
+        hold (bool): While ```close``` is between both averages, repeat the
+            last value in all columns. If ```False```, follow the average of
+            the current side instead. Default: ```True```
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
@@ -53,6 +56,7 @@ def hilo(
         return
 
     mamode = v_mamode(mamode, "sma")
+    hold = v_bool(hold, True)
     offset = v_offset(offset)
 
     # Calculate
@@ -64,10 +68,19 @@ def hilo(
     high_ma = ma(mamode, high, length=high_length)
     low_ma = ma(mamode, low, length=low_length)
 
+    side = 0
     for i in range(1, m):
+        crossed = True
         if close.iat[i] > high_ma.iat[i - 1]:
-            hilo.iat[i] = long.iat[i] = low_ma.iat[i]
+            side = 1
         elif close.iat[i] < low_ma.iat[i - 1]:
+            side = -1
+        else:
+            crossed = False
+
+        if side == 1 and (crossed or not hold):
+            hilo.iat[i] = long.iat[i] = low_ma.iat[i]
+        elif side == -1 and (crossed or not hold):
             hilo.iat[i] = short.iat[i] = high_ma.iat[i]
         else:
             hilo.iat[i] = hilo.iat[i - 1]

@@ -213,7 +213,7 @@ def test_study_options(data, capsys):
     )
     assert result is data
     out = capsys.readouterr().out
-    assert "Columns added: 2" in out and "Pandas TA Time" in out
+    assert "Columns added: 15" in out and "Pandas TA Time" in out
     data.ta.study("unknown", cores=0)
     assert "not available" in capsys.readouterr().out
     study = ta.Study("A", ta=[{"kind": "sma", "col_names": ("mine",)}], cores=2)

@@ -2,8 +2,9 @@
 from pandas import Series, DataFrame
 from pandas_ta._typing import DictLike, Int, IntFloat, List, Union
 from pandas_ta.maps import Imports
-from pandas_ta.utils import v_offset, v_scalar, v_series
+from pandas_ta.utils import v_offset, v_scalar, v_series, v_talib
 from pandas_ta.candle import cdl_doji, cdl_inside
+from pandas_ta.candle.patterns import PATTERNS
 
 
 
@@ -28,11 +29,12 @@ ALL_PATTERNS = [
 def cdl_pattern(
     open_: Series, high: Series, low: Series, close: Series,
     name: Union[str, List[str]] = "all", scalar: IntFloat = None,
-    offset: Int = None, **kwargs: DictLike
+    offset: Int = None, talib: bool = None, **kwargs: DictLike
 ) -> DataFrame:
     """Candle Pattern
 
-    This function wraps TA Lib candle patterns.
+    This function wraps TA Lib candle patterns. Without TA Lib, it uses the
+    same patterns written in Python, for example ```ta.cdl_hammer()```.
 
     Sources:
         * [TA Lib](https://ta-lib.org)
@@ -46,15 +48,19 @@ def cdl_pattern(
             Default: ```"all"```
         scalar (float): Scalar. Default: ```100```
         offset (int): Post shift. Default: ```0```
+        talib (bool): If installed, use TA Lib. Default: ```True```
 
     Other Parameters:
         fillna (value): Replaces ```na```'s with ```value```.
+        signed (bool): See ```cdl_inside```. Default: ```False```
 
     Returns:
         (pd.DataFrame): Pattern Column(s)
 
-    Warning: TA Lib
-        TA Lib must be installed
+    Note: Differences
+        The Python patterns skip candles with missing values. TA Lib finds no
+        more patterns after a missing value in the middle of the data. The
+        Python patterns are compiled at the first use, which takes some time.
     """
     # Validate Arguments
     open_ = v_series(open_, 1)
@@ -67,6 +73,9 @@ def cdl_pattern(
 
     offset = v_offset(offset)
     scalar = v_scalar(scalar, 100)
+    mode_tal = Imports["talib"] and v_talib(talib)
+
+    signed = kwargs.pop("signed", None)
 
     pta_patterns = {"doji": cdl_doji, "inside": cdl_inside}
 
@@ -76,7 +85,7 @@ def cdl_pattern(
     if isinstance(name, str):
         name = [name]
 
-    if Imports["talib"]:
+    if mode_tal:
         import talib.abstract as tala
 
     result = {}
@@ -86,18 +95,20 @@ def cdl_pattern(
             continue
 
         if n in pta_patterns:
+            _kwargs = {"signed": signed, **kwargs} if n == "inside" else kwargs
             pattern_result = pta_patterns[n](
-                open_, high, low, close, offset=offset, scalar=scalar, **kwargs
+                open_, high, low, close, offset=offset, scalar=scalar, **_kwargs
             )
             if not isinstance(pattern_result, Series):
                 continue
             result[pattern_result.name] = pattern_result
 
-        else:
-            if not Imports["talib"]:
-                print(f"[i] Requires TA-Lib to use {n}. (pip install TA-Lib)")
-                continue
+        elif not mode_tal:
+            result[f"CDL_{n.upper()}"] = PATTERNS[n](
+                open_, high, low, close, scalar=scalar, offset=offset, **kwargs
+            )
 
+        else:
             pf = tala.Function(f"CDL{n.upper()}")
             pattern_result = Series(
                 0.01 * scalar * pf(open_, high, low, close, **kwargs)
