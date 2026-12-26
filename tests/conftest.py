@@ -2,8 +2,6 @@
 import sys
 sys.dont_write_bytecode = True
 
-from os import system as os_system
-
 import pytest
 import pandas_ta as ta
 
@@ -13,9 +11,6 @@ from pandas import read_csv
 
 TEST_ROWS = 200
 TEST_CSV = [f"data/TEST_D.csv", f"data/ALT_D.csv"][0]
-
-BEEP = False
-PLAY_BEEP = f"osascript -e beep"
 
 
 
@@ -34,7 +29,6 @@ def testdf():
     yield df.iloc[:TEST_ROWS]
 
     del df
-    if BEEP: os_system(PLAY_BEEP)
 
 
 @pytest.fixture(scope="function")

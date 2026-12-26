@@ -62,8 +62,11 @@ def category_files(category: str) -> list:
         category (str): String name of a Indicator Category
 
     Returns:
-        (list): List of filenames of Category
+        (list): List of filenames of Category. Empty if there is no such
+            Category.
     """
+    if category not in list(Category):  # It could be any directory
+        return []
     path = Path(__file__).resolve().parent.parent / category
     return sorted(x.stem for x in path.glob("*.py") if x.stem[0] != "_")
 

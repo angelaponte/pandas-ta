@@ -130,7 +130,7 @@ df.ta.study(MyStudy, cores=0)
 
 ### Your own indicators
 
-`ta.create_dir(path)` makes a directory with one folder per category, and `ta.import_dir(path)` loads your indicators from there. See `help(ta.import_dir)`. It runs the files that it finds, so only use it with directories that you trust.
+`ta.create_dir(path)` makes a directory with one folder per category, and `ta.import_dir(path)` loads your indicators from there. See `help(ta.import_dir)`. It runs the files that it finds, so only use it with directories that you trust. If your application gets names, numbers or files from its users, see [SECURITY.md](SECURITY.md).
 
 <br>
 
@@ -162,7 +162,7 @@ df.ta.sma(close="LRm_14")
 df.ta.alias_columns()                     # Now df["LRm_14"] also works
 ```
 
-`alias_columns()` does not copy the data. If you later modify one of the two columns, the other one keeps its values.
+`alias_columns()` does not copy the data (with pandas 2, only if you set `pd.options.mode.copy_on_write = True`). If you later modify one of the two columns, the other one keeps its values.
 
 **Other names.** `df.ta.strategy()`, `ta.Strategy`, `ta.AllStrategy` and `ta.CommonStrategy` are the same as `df.ta.study()`, `ta.Study`, `ta.AllStudy` and `ta.CommonStudy`. The argument names of pandas-ta-classic, like `std` of `bbands`, are also accepted.
 

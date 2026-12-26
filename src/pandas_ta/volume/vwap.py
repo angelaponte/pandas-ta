@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-from warnings import simplefilter
+from warnings import catch_warnings, simplefilter
 from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int, List
 from pandas_ta.overlap import hlc3
@@ -74,18 +74,20 @@ def vwap(
     # Calculate
     _props = f"VWAP_{anchor}"
     wp = typical_price * volume
-    simplefilter(action="ignore", category=UserWarning)
-    vwap = wp.groupby(wp.index.to_period(anchor)).cumsum() \
-        / volume.groupby(volume.index.to_period(anchor)).cumsum()
+    with catch_warnings():
+        # Periods do not have a time zone
+        simplefilter(action="ignore", category=UserWarning)
+        vwap = wp.groupby(wp.index.to_period(anchor)).cumsum() \
+            / volume.groupby(volume.index.to_period(anchor)).cumsum()
 
-    if bands and len(bands):
-        # Calculate vwap stdev bands
-        vwap_var = volume * (typical_price - vwap) ** 2
-        vwap_var_sum = vwap_var \
-            .groupby(vwap_var.index.to_period(anchor)).cumsum()
-        vwap_volume_sum = volume \
-            .groupby(volume.index.to_period(anchor)).cumsum()
-        std_volume_weighted = (vwap_var_sum / vwap_volume_sum) ** 0.5
+        if bands and len(bands):
+            # Calculate vwap stdev bands
+            vwap_var = volume * (typical_price - vwap) ** 2
+            vwap_var_sum = vwap_var \
+                .groupby(vwap_var.index.to_period(anchor)).cumsum()
+            vwap_volume_sum = volume \
+                .groupby(volume.index.to_period(anchor)).cumsum()
+            std_volume_weighted = (vwap_var_sum / vwap_volume_sum) ** 0.5
 
     # Name and Category
     vwap.name = _props

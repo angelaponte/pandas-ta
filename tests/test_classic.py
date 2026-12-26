@@ -6,6 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 from pandas import DataFrame, Series, read_csv
 import pandas.testing as pdt
 import pytest
@@ -236,7 +237,17 @@ def test_an_exact_name_has_priority(df):
     assert (df.ta["LINREGm_14"] == 1).all() and (df.ta["LRm_14"] == 2).all()
 
 
-def test_alias_columns_share_the_data(df):
+@pytest.fixture(params=[True, False])
+def share(request):
+    """Pandas 2 only shares columns with an option, Pandas 3 always does"""
+    if int(pd.__version__.split(".")[0]) >= 3:
+        yield True
+    else:
+        with pd.option_context("mode.copy_on_write", request.param):
+            yield request.param
+
+
+def test_alias_columns_share_the_data(df, share):
     df = df.copy()
     df.ta.bbands(append=True)
     df.ta.sma(append=True)
@@ -247,7 +258,7 @@ def test_alias_columns_share_the_data(df):
     ]
     for x in ["L", "M", "U", "B", "P"]:
         a, b = df[f"BB{x}_5_2.0"], df[f"BB{x}_5_2.0_2.0"]
-        assert np.shares_memory(a.to_numpy(), b.to_numpy())
+        assert np.shares_memory(a.to_numpy(), b.to_numpy()) == share
     # Changing one of them does not change the other
     df.loc[df.index[-1], "BBL_5_2.0"] = 0.0
     assert df["BBL_5_2.0_2.0"].iloc[-1] != 0

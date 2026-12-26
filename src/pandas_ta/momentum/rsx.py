@@ -9,7 +9,6 @@ from pandas_ta.utils import (
     v_pos_default,
     v_series
 )
-from shutil import which
 
 
 

@@ -43,6 +43,9 @@ def rainbow(
     mode_tal = v_talib(talib)
     offset = v_offset(offset)
 
+    # Each average needs at least one more bar, the next ones are empty
+    num_ribbons = min(num_ribbons, max(close.size, 10))
+
     # Calculate
     ribbons, average = [], close
     for _ in range(num_ribbons):

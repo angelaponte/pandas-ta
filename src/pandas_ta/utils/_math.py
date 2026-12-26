@@ -261,7 +261,8 @@ def fibonacci(n: Int = 2, weighted: bool = False) -> Array:
     Computes Fibonacci values using it's closed form.
 
     Parameters:
-        n (Int): Number of terms (n >= 2)
+        n (Int): Number of terms (n >= 2). Terms after the 78th are rounded,
+            since a float has 53 bits, and they are infinite after the 1476th.
         weighted (bool): Return weighted version.
 
     Returns:
@@ -272,8 +273,13 @@ def fibonacci(n: Int = 2, weighted: bool = False) -> Array:
     phi, psi = 0.5 * (1.0 + sqrt5), 0.5 * (1.0 - sqrt5)
 
     result = zeros(n)
-    for i in range(0, n):
-        result[i] = round((phi ** (i + 1) - psi ** (i + 1)) / sqrt5)
+    # The weights of earlier terms are zero, and later terms are infinite
+    start = max(0, n - 1400) if weighted else 0
+    for i in range(0, n - start):
+        if i < 90:
+            result[start + i] = round((phi ** (i + 1) - psi ** (i + 1)) / sqrt5)
+        else:  # They do not fit in an integer
+            result[start + i] = result[start + i - 1] + result[start + i - 2]
 
     if weighted:
         return result / result.sum()
@@ -538,7 +544,10 @@ def pascals_triangle(
     n = int(fabs(n)) if n is not None else 0
 
     # Calculation
-    triangle = array([combination(n=n, r=i) for i in range(0, n + 1)])
+    row = [1]
+    for i in range(n):
+        row.append(row[-1] * (n - i) // (i + 1))
+    triangle = array(row)
     triangle_sum = sum(triangle)
     triangle_weights = triangle / triangle_sum
     inverse_weights = 1 - triangle_weights

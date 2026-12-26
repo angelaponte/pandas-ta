@@ -71,7 +71,8 @@ def nb_ht_trendline(x):
             i_trend[i] = result[i] = nan
             continue
 
-        dc_period = int(smp[i] + 0.5)
+        # At the start, there can be fewer bars than the period
+        dc_period = min(int(smp[i] + 0.5), i + 1)
         dcp_avg = 0
         for k in range(dc_period):
             dcp_avg += x[i - k]

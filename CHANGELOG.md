@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.5.4 - 2026-12-26
+
+This version is the result of a security audit. Results with the default arguments do not change.
+
+### Security
+
+* `df.ta("name")` and studies only run indicators, candle patterns, performance measures and math functions. Before, a name from a configuration could also run methods like `ticker`, which downloads data, `reverse` or `study`. Use `df.ta.ticker()` instead of `df.ta("ticker")`.
+* `nb_idiff` refuses a negative `k`. It could read and write outside of the array and end the program. No indicator used it like that.
+* `category_files` only lists the categories, not any other directory.
+* `import_dir` no longer adds directories to the Python path permanently, does not use its path as a search pattern, and skips files with the name of something in the library that is not an indicator, like `study.py`. It reports files that replace an indicator of the library.
+* `ta.custom.load_indicator_module` requires the `path`. Without it, it could import or reload any module.
+* `mmar` and `rainbow` ignore ribbons that need more bars than there are. A large `num_ribbons` could use all of the memory.
+* [SECURITY.md](SECURITY.md) has recommendations for applications with several users.
+
+### Fixed
+
+* **`fwma` with a `length` above 92 had wrong results**, since `fibonacci()` had an overflow.
+* `ht_trendline` without TA Lib and with a small `prenan`, like `6` or `12`, used later bars in some of the first 50 bars.
+* `nb_ffill` filled missing values at the start with the last value. Now they remain missing.
+* `pascals_triangle`, and `pwma` with a large `length`, are much faster.
+* `study` accepts any `chunksize`, and stopped with an error if everything was excluded.
+* The library no longer changes the options of pandas or the warning filters of your program. With pandas 2, set `pd.options.mode.copy_on_write = True` if you relied on it.
+
 ## 0.5.3 - 2026-12-26
 
 Every indicator with a `mamode` argument now works with all of the moving averages of `ta.ma()`. Results with the default arguments do not change.

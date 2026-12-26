@@ -43,7 +43,12 @@ def mmar(
     offset = v_offset(offset)
 
     # Calculate
-    lengths = [length + i * step for i in range(num_ribbons)]
+    # Without the averages that need more bars than there are
+    lengths = [
+        length + i * step
+        for i in range(min(num_ribbons, close.size))
+        if length + i * step <= close.size
+    ]
     ribbons = {x: ema(close, length=x, talib=mode_tal) for x in lengths}
 
     df = DataFrame({

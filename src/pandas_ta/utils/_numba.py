@@ -31,7 +31,7 @@ __all__ = [
 
 
 
-# Numba version of ffill()
+# Numba version of ffill(). Missing values at the start remain missing.
 @njit(cache=True)
 def nb_ffill(x):
     mask = isnan(x)
@@ -42,7 +42,8 @@ def nb_ffill(x):
     for i in range(m):
         if not mask[i]:
             last_valid_idx = i
-        idx[i] = last_valid_idx
+        # Without a valid value yet, it is it's own (missing) value
+        idx[i] = last_valid_idx if last_valid_idx >= 0 else i
     return x[idx]
 
 
@@ -51,6 +52,8 @@ def nb_ffill(x):
 @njit(cache=True)
 def nb_idiff(x, k):
     n, k = x.size, int(k)
+    if k < 0:  # It would read and write outside of the arrays
+        raise ValueError("k must not be negative")
     result = zeros_like(x, dtype=float64)
 
     for i in range(k, n):

@@ -1,17 +1,18 @@
 # -*- coding: utf-8 -*-
+from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import wraps
 from multiprocessing import cpu_count, Pool
 from pathlib import Path
 from time import perf_counter
-from warnings import simplefilter
+from warnings import catch_warnings, simplefilter
 
 from numpy import log, log10, ndarray
 from pandas.api.extensions import register_dataframe_accessor
 from pandas.errors import PerformanceWarning
 from pandas import DataFrame, Series, concat
 from pandas import __version__ as pd_version
-from pandas import options as pd_options
+from pandas import option_context
 from tqdm import tqdm
 
 from pandas_ta._typing import *
@@ -20,10 +21,18 @@ from pandas_ta import math as ta_math
 from pandas_ta.candle.patterns import PATTERNS
 from pandas_ta.defaults import other_name, v_defaults
 
-# The default (and deprecated) in Pandas 3
-if int(pd_version.split(".")[0]) < 3:
-    pd_options.mode.copy_on_write = True
 
+@contextmanager
+def _new_columns():
+    """Without warnings about new columns, but only here and not in the
+    program that uses the library"""
+    with catch_warnings():
+        simplefilter(action="ignore", category=PerformanceWarning)
+        if int(pd_version.split(".")[0]) < 3:
+            with option_context("mode.chained_assignment", None):
+                yield
+        else:
+            yield
 
 
 @register_dataframe_accessor("ta")
@@ -96,17 +105,12 @@ class AnalysisIndicators(object):
             if isinstance(kind, str):
                 # Get the indicator named "kind" as fn
                 kind = kind.lower()
-
-                # if kind == "ta":
-                #     self.help()
-
-                fn = getattr(self, kind)
+                fn = self._indicator(kind)
 
                 if timed:
                     stime = perf_counter()
 
                 # Run the indicator
-                # Equivalent: fn(**kwargs)  = getattr(self, kind)(**kwargs)
                 result = fn(**kwargs)
 
                 if timed and result is not None:
@@ -196,6 +200,20 @@ class AnalysisIndicators(object):
 
 
     # Private DataFrame Methods
+    def _indicator(self, kind: str) -> Callable:
+        """The method of an indicator, candle pattern, performance measure or
+        math function by it's name. Other methods can not be used by name,
+        since the name can come from a configuration: ```ticker()``` downloads
+        data, and ```reverse()``` changes the DataFrame."""
+        for name in (kind, kind.lower()) if isinstance(kind, str) else ():
+            if name in _INDICATORS:
+                return getattr(self, name)
+        raise AttributeError(
+            f"{kind!r} is not an indicator. See df.ta.indicators(), and "
+            "help(ta.custom.bind) for your own indicators"
+        )
+
+
     def _column_name(self, name: str) -> str:
         """The column with that name or with it's other name. If there is none,
         it returns the given name."""
@@ -233,16 +251,19 @@ class AnalysisIndicators(object):
         """Appends a Pandas Series or DataFrame columns to self._df."""
         if result is None: return
 
+        with _new_columns():
+            return self._append_columns(result, **kwargs)
+
+
+    def _append_columns(self, result: SeriesFrame, **kwargs: DictLike) -> None:
+        """See ```_append()```"""
+
         if "col_names" in kwargs and not isinstance(kwargs["col_names"], tuple):
             # Note: tuple(kwargs["col_names"]) doesn't work
             kwargs["col_names"] = (kwargs["col_names"],)
 
         df = self._df
         if isinstance(result, DataFrame):
-            simplefilter(action="ignore", category=PerformanceWarning)
-            if int(pd_version.split(".")[0]) < 3:
-                pd_options.mode.chained_assignment = None
-
             # Rename the columns if kwargs["col_names"]
             if "col_names" in kwargs and isinstance(kwargs["col_names"], tuple):
                 if len(kwargs["col_names"]) >= len(result.columns):
@@ -315,7 +336,7 @@ class AnalysisIndicators(object):
         """Multiprocessing Worker to handle different Methods."""
         method, args, kwargs = arguments
 
-        result = getattr(self, method)(*args, **kwargs)
+        result = self._indicator(method)(*args, **kwargs)
         # Only ichimoku returns two DataFrames
         return result[0] if isinstance(result, tuple) else result
 
@@ -392,7 +413,8 @@ class AnalysisIndicators(object):
 
         Columns that have another name in Pandas TA Classic also get that name,
         and the other way around. Both columns use the same memory, as long as
-        none of them is modified.
+        none of them is modified. Pandas 2 only does that with
+        ```pd.options.mode.copy_on_write = True```, otherwise it copies them.
 
         Returns:
             (DataFrame): The DataFrame, with the additional columns.
@@ -402,10 +424,11 @@ class AnalysisIndicators(object):
             indicators use, i.e. ```df.ta.sma(close="LRm_14")```.
         """
         df = self._df
-        for name in list(df.columns):
-            other = other_name(name)
-            if other is not None and other not in df.columns:
-                df[other] = df[name]
+        with _new_columns():
+            for name in list(df.columns):
+                other = other_name(name)
+                if other is not None and other not in df.columns:
+                    df[other] = df[name]
         return df
 
 
@@ -718,6 +741,8 @@ class AnalysisIndicators(object):
         returns = kwargs.pop("returns", False)
 
         mp_chunksize = kwargs.pop("chunksize", self.cores)
+        if not isinstance(mp_chunksize, int):
+            mp_chunksize = self.cores
         # Only for this Study, it does not change df.ta.cores
         cores = kwargs.pop("cores", self.cores)
         if not isinstance(cores, int) or not 0 <= cores <= cpu_count():
@@ -773,6 +798,9 @@ class AnalysisIndicators(object):
 
         if timed:
             stime = perf_counter()
+
+        if len(ta) == 0:
+            use_multiprocessing = False
 
         if use_multiprocessing and mode["custom"]:
             # Determine if the Custom Study has "col_names" key
@@ -848,19 +876,19 @@ class AnalysisIndicators(object):
                     pbar = tqdm(ta, f"[i] Progress")
                     for ind in pbar:
                         params = ind["params"] if "params" in ind and isinstance(ind["params"], tuple) else tuple()
-                        getattr(self, ind["kind"])(*params, **{**ind, **kwargs})
+                        self._indicator(ind["kind"])(*params, **{**ind, **kwargs})
                 else:
                     for ind in ta:
                         params = ind["params"] if "params" in ind and isinstance(ind["params"], tuple) else tuple()
-                        getattr(self, ind["kind"])(*params, **{**ind, **kwargs})
+                        self._indicator(ind["kind"])(*params, **{**ind, **kwargs})
             else:
                 if verbose:
                     pbar = tqdm(ta, f"[i] Progress")
                     for ind in pbar:
-                        getattr(self, ind)(*tuple(), **kwargs)
+                        self._indicator(ind)(*tuple(), **kwargs)
                 else:
                     for ind in ta:
-                        getattr(self, ind)(*tuple(), **kwargs)
+                        self._indicator(ind)(*tuple(), **kwargs)
                 self._settings["last_run"] = get_time(self.exchange, to_string=True)
 
         # Append the multiprocessing results to the DataFrame. The workers
@@ -2473,3 +2501,9 @@ for _name in [*_PATTERNS, *_MATH, *AnalysisIndicators(DataFrame()).indicators(as
     _method.__name__, _method.__qualname__ = _name, f"AnalysisIndicators.{_name}"
     setattr(AnalysisIndicators, _name, _indicator_method(_name, _method, globals().get(_name)))
 del _name, _method
+
+# The methods that df.ta("name") and studies can use. bind() adds to them.
+_INDICATORS = {
+    *_PATTERNS, *_MATH, *AnalysisIndicators(DataFrame()).indicators(as_list=True)
+}
+_BUILT_IN = frozenset(_INDICATORS)

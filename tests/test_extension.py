@@ -243,6 +243,7 @@ def {name}_method(self, length=None, **kwargs):
 def custom(tmp_path, monkeypatch):
     """A folder of custom indicators, everything is restored afterwards"""
     names, path = [], list(sys.path)
+    monkeypatch.setattr(ta.core, "_INDICATORS", set(ta.core._INDICATORS))
     category = {k: list(v) for k, v in ta.Category.items()}
     ta.create_dir(str(tmp_path / "ta"), verbose=False)
 
@@ -298,10 +299,14 @@ def test_import_dir_problems(custom, capsys):
     assert "Unable to read" in capsys.readouterr().out
 
 
-def test_load_indicator_module():
-    functions = ta.custom.load_indicator_module("colorsys")
-    assert "rgb_to_hsv" in functions
-    assert ta.custom.load_indicator_module("a_missing_module") == {}
+def test_load_indicator_module(tmp_path):
+    file = tmp_path / "colorsys.py"
+    file.write_text("def mine(): pass")
+    load = ta.custom.load_indicator_module
+    assert list(load("colorsys", str(file))) == ["mine"]
+    assert load("missing", str(tmp_path / "missing.py")) == {}
+    with pytest.raises(TypeError):  # Not any module of the Python path
+        load("colorsys")
 
 
 def test_settings_are_kept_per_dataframe(data):
