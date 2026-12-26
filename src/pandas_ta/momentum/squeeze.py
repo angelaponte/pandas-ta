@@ -48,12 +48,13 @@ def squeeze(
         kc_scalar (float): KC scalar. Default: ```1.5```
         mom_length (int): Momentum Period. Default: ```12```
         mom_smooth (int): Momentum Smoothing period. Default: ```6```
+        use_tr (bool): Use True Range for Keltner Channels. Default: ```True```
         mamode (str): One of: "ema" or "sma". Default: ```"sma"```
         prenan (bool): Apply prenans. Default: ```False```
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
-        tr (value): Use True Range for Keltner Channels. Default: ```True```
+        tr (bool): Alias of ```use_tr```. Overrides it when both are set.
         asint (bool): Returns as ```Int```. Default: ```True```
         lazybear (value): LazyBear's TradingView. Default: ```False```
         detailed (value): Extra detailed. Default: ```False```
@@ -87,7 +88,7 @@ def squeeze(
     prenan = v_bool(prenan, False)
     offset = v_offset(offset)
 
-    use_tr = kwargs.pop("tr", True)
+    use_tr = kwargs.pop("tr", v_bool(use_tr, True))
     asint = kwargs.pop("asint", True)
     detailed = kwargs.pop("detailed", False)
     lazybear = kwargs.pop("lazybear", False)

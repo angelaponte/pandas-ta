@@ -51,13 +51,13 @@ def squeeze_pro(
         kc_scalar_wide (float): Wide channel KC scalar. Default: ```2```
         mom_length (int): Momentum Period. Default: ```12```
         mom_smooth (int): Momentum Smoothing period. Default: ```6```
+        use_tr (bool): Use True Range for Keltner Channels. Default: ```True```
         mamode (str): One of: "ema" or "sma". Default: ```"sma"```
         prenan (bool): Apply prenans. Default: ```False```
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
-        tr (value): Use True Range for Keltner Channels.
-            Default: ```True```
+        tr (bool): Alias of ```use_tr```. Overrides it when both are set.
         asint (bool): Returns as ```Int```. Default: ```True```
         mamode (value): Which MA to use. Default: ```"sma"```
         detailed (value): Extra detailed. Default: ```False```
@@ -95,7 +95,7 @@ def squeeze_pro(
     bb_std = v_pos_default(bb_std, 2.0)
     mamode = v_mamode(mamode, "sma")
     offset = v_offset(offset)
-    use_tr = kwargs.pop("tr", True)
+    use_tr = kwargs.pop("tr", v_bool(use_tr, True))
     asint = kwargs.pop("asint", True)
     detailed = kwargs.pop("detailed", False)
 

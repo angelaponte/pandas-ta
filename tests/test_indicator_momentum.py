@@ -416,6 +416,25 @@ def test_squeeze_bb_std(bb_std):
         )
 
 
+@mark.parametrize("name", ["squeeze", "squeeze_pro"])
+def test_squeeze_use_tr(name):
+    high, low, close = sample_data.high, sample_data.low, sample_data.close
+    fn = getattr(ta, name)
+    default = fn(high, low, close)
+    expected = fn(high, low, close, tr=False)
+    assert "hlr" in expected.name and "hlr" not in default.name
+    assert (default.iloc[:, 1] != expected.iloc[:, 1]).any()
+
+    for result in (
+        fn(high, low, close, use_tr=False),
+        getattr(sample_data.ta, name)(use_tr=False),
+    ):
+        assert result.name == expected.name
+        pdt.assert_frame_equal(result, expected)
+
+    pdt.assert_frame_equal(fn(high, low, close, use_tr=True), default)
+
+
 def test_stc(df):
     result = ta.stc(df.close)
     assert isinstance(result, DataFrame)
