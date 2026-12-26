@@ -84,30 +84,12 @@ def help(s: str) -> None | TextIO:
     KEYWORDS = _dataframes + _events + _features + _help \
         + _how2 + _studies + _categories + _mp
 
-    www = "https://www.pandas-ta.dev"
     if s == "":
         out = f'\nSearch words:\n\t{", ".join(sorted(KEYWORDS))}\n'
         out += '\nExample: df.ta.help("usage")'
-        # print(f'\nSearch words:\n\t{", ".join(sorted(KEYWORDS))}\n\nExample: df.ta.help("usage")')
         print(out)
-    elif s in _categories:
-        webbrowser_open(f"{www}/api/{s.lower()}", new=1)
-    elif s in _dataframes:
-        webbrowser_open(f"{www}/api/ta", new=1)
-    elif s in _events:
-        webbrowser_open(f"{www}/api/events", new=1)
-    elif s in _features:
-        webbrowser_open(f"{www}/support/bugs-and-features", new=1)
-    elif s in _help:
-        webbrowser_open(f"{www}/support", new=1)
-    elif s in _how2:
-        webbrowser_open(f"{www}/support/how-to", new=1)
-    elif s in _mp:
-        webbrowser_open(f"{www}/getting-started/usage", new=1)
-    elif s in _studies:
-        webbrowser_open(f"{www}/api/studies", new=1)
     else:
-        webbrowser_open(f"{www}", new=1)
+        webbrowser_open("https://github.com/angelaponte/pandas-ta#readme", new=1)
 
 
 def ms2secs(ms, p: Int) -> IntFloat:

@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://www.pandas-ta.dev"><img src="images/pta-logo.webp" alt="Pandas TA"></a>
+  <img src="images/pta-logo.webp" alt="Pandas TA">
 </p>
 
 # Pandas TA
@@ -7,32 +7,39 @@ A popular and comprehensive Technical Analysis Library in Python 3 that leverage
 
 <br>
 
-[![license](https://img.shields.io/github/license/twopirllc/pandas-ta)](#license)
-[![Python Version](https://img.shields.io/pypi/pyversions/pandas-ta?style=flat)](https://pypi.org/project/pandas_ta/)
-[![PyPi Version](https://img.shields.io/pypi/v/pandas-ta?style=flat)](https://pypi.org/project/pandas_ta/)
-[![Package Status](https://img.shields.io/pypi/status/pandas-ta?style=flat)](https://pypi.org/project/pandas_ta/)
-[![Downloads](https://img.shields.io/pypi/dm/pandas_ta?style=flat)](https://pypistats.org/packages/pandas_ta)
-[![Conda Downloads](https://img.shields.io/conda/dn/conda-forge/pandas-ta.svg?label=Conda%20downloads)](https://anaconda.org/conda-forge/pandas-ta)
-[![Stars](https://img.shields.io/github/stars/twopirllc/pandas-ta?style=flat)](#stars)
-[![Forks](https://img.shields.io/github/forks/twopirllc/pandas-ta?style=flat)](#forks)
-[![Used By](https://img.shields.io/badge/used_by-258-orange.svg?style=flat)](#usedby)
-[![Contributors](https://img.shields.io/github/contributors/twopirllc/pandas-ta?style=flat)](#contributors)
-[![Issues](https://img.shields.io/github/issues-raw/twopirllc/pandas-ta?style=flat)](#issues)
-[![Closed Issues](https://img.shields.io/github/issues-closed-raw/twopirllc/pandas-ta?style=flat)](#closed-issues)
-[![Buy Me a Coffee](https://img.shields.io/badge/buy_me_a_coffee-orange.svg?style=flat)](https://www.buymeacoffee.com/twopirllc)
+[![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue)
 
 
-![Price Chart](/images/SPY_Chart.png)
-![Volume Chart](/images/SPY_VOL.png)
+![Price Chart](images/SPY_Chart.png)
+![Volume Chart](images/SPY_VOL.png)
 
 <br>
 
-## Details
+## Installation
 
-* [Getting Started](https://www.pandas-ta.dev/getting-started/installation/)
-* [Documentation](https://www.pandas-ta.dev/api/)
-* [Support](https://www.pandas-ta.dev/support/)
+Requires Python 3.12 or later and [Git](https://git-scm.com/).
+
+Install directly from this repository:
+
+```bash
+pip install git+https://github.com/angelaponte/pandas-ta.git
+```
+
+To work on the source code, clone the repository and install it in editable mode with the development tools:
+
+```bash
+git clone https://github.com/angelaponte/pandas-ta.git
+cd pandas-ta
+pip install -e ".[dev]"
+```
+
+The candlestick patterns that rely on TA Lib need it installed separately:
+
+```bash
+pip install TA-Lib
+```
 
 <br>
 
-[License](https://www.pandas-ta.dev/legal/license/) - Copyright © 2025 - Pandas TA
+[License](LICENSE) - Copyright © 2025 - Pandas TA

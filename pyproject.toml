@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "pandas-ta"
 version = "0.4.25b"
 description = "A Comprehensive Python 3 Technical Analysis Library with Pandas Dataframe Extension for Quantitative Researchers, Traders, and Investors."
-authors = [{ name = "Pandas TA Support", email = "support@pandas-ta.dev" }]
+authors = [{ name = "Pandas TA Support" }]
 requires-python = ">=3.12"
 dependencies = [
     "numba>=0.60.0",
@@ -47,9 +47,7 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://www.pandas-ta.dev"
-Documentation = "https://www.pandas-ta.dev/docs"
-Repository = "https://github.com/twopirllc/pandas-ta"
+Repository = "https://github.com/angelaponte/pandas-ta"
 
 [project.optional-dependencies]
 backtest = ["vectorbt>=0.27.1"]
