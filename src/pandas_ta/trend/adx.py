@@ -54,7 +54,9 @@ def adx(
         (pd.DataFrame): 4 columns
 
     Note:
-        ```signal_length``` is like TradingView's default ADX.
+        * ```signal_length``` is like TradingView's default ADX.
+        * ```DMP``` and ```DMN``` are the Directional Indicators, +DI and -DI.
+          For the Directional Movements, see ```help(ta.dm)```.
     """
     # Validate
     length = v_pos_default(length, 14)
@@ -101,10 +103,10 @@ def adx(
     neg = neg.apply(zero)
 
     if not mode_tv and Imports["talib"] and mode_tal and length > 1:
-        from talib import ADX, MINUS_DM, PLUS_DM
+        from talib import ADX, MINUS_DI, PLUS_DI
         adx = ADX(high, low, close, length)
-        dmp = PLUS_DM(high, low, length)
-        dmn = MINUS_DM(high, low, length)
+        dmp = PLUS_DI(high, low, close, length)
+        dmn = MINUS_DI(high, low, close, length)
 
     elif mode_tv:
         # How to treat the initial value of RMA varies from one another.

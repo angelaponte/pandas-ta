@@ -205,35 +205,15 @@ def test_macd(df):
     assert isinstance(result, DataFrame)
     assert result.name == "MACD_12_26_9"
 
-    try:
-        expected = tal.MACD(df.close)
-        expecteddf = DataFrame({
-            "MACDh_12_26_9": expected[2],
-            "MACDs_12_26_9": expected[1],
-            "MACD_12_26_9": expected[0]
-        })
-        pdt.assert_frame_equal(result, expecteddf)
-    except AssertionError:
-        try:
-            macd_corr = ta.utils.df_error_analysis(result, expected)
-            print(f"{macd_corr=}")
-            assert macd_corr > CORRELATION_THRESHOLD
-        except Exception as ex:
-            error_analysis(result.iloc[:, 0], CORRELATION, ex)
-
-        try:
-            history_corr = ta.utils.df_error_analysis(result, expected)
-            print(f"{history_corr=}")
-            assert history_corr > CORRELATION_THRESHOLD
-        except Exception as ex:
-            error_analysis(result.iloc[:, 1], CORRELATION, ex)
-
-        try:
-            signal_corr = ta.utils.df_error_analysis(result, expected)
-            print(f"{signal_corr=}")
-            assert signal_corr > CORRELATION_THRESHOLD
-        except Exception as ex:
-            error_analysis(result.iloc[:, 2], CORRELATION, ex)
+    # Initial values differ, so compare after they have converged
+    result = ta.macd(sample_data.close, talib=False)
+    expected = tal.MACD(sample_data.close)
+    expecteddf = DataFrame({
+        "MACD_12_26_9": expected[0],
+        "MACDh_12_26_9": expected[2],
+        "MACDs_12_26_9": expected[1]
+    })
+    pdt.assert_frame_equal(result.iloc[300:], expecteddf.iloc[300:])
 
     result = ta.macd(df.close)
     assert isinstance(result, DataFrame)
@@ -276,16 +256,8 @@ def test_ppo(df):
     assert isinstance(result, DataFrame)
     assert result.name == "PPO_12_26_9"
 
-    try:
-        expected = tal.PPO(df.close)
-        pdt.assert_series_equal(result.iloc[:,0], expected, check_names=False)
-    except AssertionError:
-        try:
-            corr = ta.utils.df_error_analysis(result, expected)
-            print(f"{corr=}")
-            assert corr > CORRELATION_THRESHOLD
-        except Exception as ex:
-            error_analysis(result, CORRELATION, ex)
+    expected = tal.PPO(df.close, 12, 26, 0)  # SMA, same as ppo's default
+    pdt.assert_series_equal(result.iloc[:, 0], expected, check_names=False)
 
     result = ta.ppo(df.close)
     assert isinstance(result, DataFrame)
@@ -435,17 +407,17 @@ def test_stoch(df):
     assert isinstance(result, DataFrame)
     assert result.name == "STOCH_14_3_3"
 
-    try:
-        expected = tal.STOCH(df.high, df.low, df.close, 14, 3, 0, 3, 0)
-        expecteddf = DataFrame({"STOCHk_14_3_0_3_0": expected[0], "STOCHd_14_3_0_3": expected[1]})
-        pdt.assert_frame_equal(result, expecteddf)
-    except AssertionError:
-        try:
-            corr = ta.utils.df_error_analysis(result, expected)
-            print(f"{corr=}")
-            assert corr > CORRELATION_THRESHOLD
-        except Exception as ex:
-            error_analysis(result, CORRELATION, ex)
+    # TA Lib's first %K values are not returned until %D is available
+    expected = tal.STOCH(df.high, df.low, df.close, 14, 3, 0, 3, 0)
+    expecteddf = DataFrame({"STOCHk_14_3_3": expected[0], "STOCHd_14_3_3": expected[1]})
+    pdt.assert_frame_equal(result.iloc[17:, :2], expecteddf.iloc[17:])
+
+    # smooth_k is not d
+    expected = tal.STOCH(df.high, df.low, df.close, 14, 5, 0, 3, 0)
+    expecteddf = DataFrame({"STOCHk_14_3_5": expected[0], "STOCHd_14_3_5": expected[1]})
+    for talib in (True, False):
+        result = ta.stoch(df.high, df.low, df.close, k=14, d=3, smooth_k=5, talib=talib)
+        pdt.assert_frame_equal(result.iloc[19:, :2], expecteddf.iloc[19:])
 
     result = ta.stoch(df.high, df.low, df.close)
     assert isinstance(result, DataFrame)
@@ -457,24 +429,10 @@ def test_stochf(df):
     assert isinstance(result, DataFrame)
     assert result.name == "STOCHF_14_3"
 
-    try:
-        expected = tal.STOCHF(df.high, df.low, df.close, 14, 3, 0)
-        expecteddf = DataFrame({"STOCHFk_14_3_0": expected[0], "STOCHFd_14_3_0": expected[1]})
-        pdt.assert_frame_equal(result, expecteddf)
-    except AssertionError:
-        try:
-            stochk_corr = ta.utils.df_error_analysis(result.iloc[:, 0], expected.iloc[:, 0])
-            print(f"{stochk_corr=}")
-            assert stochk_corr > CORRELATION_THRESHOLD
-        except Exception as ex:
-            error_analysis(result.iloc[:, 0], CORRELATION, ex)
-
-        try:
-            stochd_corr = ta.utils.df_error_analysis(result.iloc[:, 1], expected.iloc[:, 1])
-            print(f"{stochd_corr=}")
-            assert stochd_corr > CORRELATION_THRESHOLD
-        except Exception as ex:
-            error_analysis(result.iloc[:, 1], CORRELATION, ex)
+    # TA Lib's first %K values are not returned until %D is available
+    expected = tal.STOCHF(df.high, df.low, df.close, 14, 3, 0)
+    expecteddf = DataFrame({"STOCHFk_14_3": expected[0], "STOCHFd_14_3": expected[1]})
+    pdt.assert_frame_equal(result.iloc[15:], expecteddf.iloc[15:])
 
     result = ta.stochf(df.high, df.low, df.close)
     assert isinstance(result, DataFrame)

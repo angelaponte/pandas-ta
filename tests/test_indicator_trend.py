@@ -44,16 +44,16 @@ def test_adx(df):
     assert result.name == "ADX_14"
     assert len(result.columns) == 4
 
-    try:
-        expected = tal.ADX(df.high, df.low, df.close)
-        pdt.assert_series_equal(result.iloc[0], expected, check_names=False)
-    except AssertionError:
-        try:
-            corr = ta.utils.df_error_analysis(result, expected)
-            print(f"{corr=}")
-            assert corr > CORRELATION_THRESHOLD
-        except Exception as ex:
-            error_analysis(result, CORRELATION, ex)
+    # Initial values differ, so compare after they have converged
+    high, low, close = sample_data.high, sample_data.low, sample_data.close
+    expecteddf = DataFrame({
+        "ADX_14": tal.ADX(high, low, close),
+        "DMP_14": tal.PLUS_DI(high, low, close),
+        "DMN_14": tal.MINUS_DI(high, low, close)
+    })
+    for talib in (True, False):
+        result = ta.adx(high, low, close, talib=talib)
+        pdt.assert_frame_equal(result[expecteddf.columns].iloc[300:], expecteddf.iloc[300:])
 
     result = ta.adx(df.high, df.low, df.close)
     assert isinstance(result, DataFrame)
@@ -88,24 +88,9 @@ def test_aroon(df):
     assert isinstance(result, DataFrame)
     assert result.name == "AROON_14"
 
-    try:
-        expected = tal.AROON(df.high, df.low)
-        expecteddf = DataFrame({"AROOND_14": expected[0], "AROONU_14": expected[1]})
-        pdt.assert_frame_equal(result, expecteddf)
-    except AssertionError:
-        try:
-            aroond_corr = ta.utils.df_error_analysis(result.iloc[:, 0], expected.iloc[:, 0])
-            print(f"{aroond_corr=}")
-            assert aroond_corr > CORRELATION_THRESHOLD
-        except Exception as ex:
-            error_analysis(result.iloc[:, 0], CORRELATION, ex)
-
-        try:
-            aroonu_corr = ta.utils.df_error_analysis(result.iloc[:, 1], expected.iloc[:, 1])
-            print(f"{aroonu_corr=}")
-            assert aroonu_corr > CORRELATION_THRESHOLD
-        except Exception as ex:
-            error_analysis(result.iloc[:, 1], CORRELATION, ex)
+    expected = tal.AROON(df.high, df.low)
+    expecteddf = DataFrame({"AROOND_14": expected[0], "AROONU_14": expected[1]})
+    pdt.assert_frame_equal(result.iloc[:, :2], expecteddf)
 
     result = ta.aroon(df.high, df.low)
     assert isinstance(result, DataFrame)
@@ -117,16 +102,8 @@ def test_aroon_osc(df):
     assert isinstance(result, DataFrame)
     assert result.name == "AROON_14"
 
-    try:
-        expected = tal.AROONOSC(df.high, df.low)
-        pdt.assert_series_equal(result.iloc[:, 2], expected, check_names=False)
-    except AssertionError:
-        try:
-            corr = ta.utils.df_error_analysis(result, expected.iloc[:, 2])
-            print(f"{corr=}")
-            assert corr > CORRELATION_THRESHOLD
-        except Exception as ex:
-            error_analysis(result, CORRELATION, ex)
+    expected = tal.AROONOSC(df.high, df.low)
+    pdt.assert_series_equal(result.iloc[:, 2], expected, check_names=False)
 
 
 def test_chop(df):

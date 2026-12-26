@@ -67,7 +67,7 @@ def stoch(
     if Imports["talib"] and mode_tal and smooth_k > 2:
         from talib import STOCH
         stoch_ = STOCH(
-            high, low, close, k, d, tal_ma(mamode), d, tal_ma(mamode)
+            high, low, close, k, smooth_k, tal_ma(mamode), d, tal_ma(mamode)
         )
         stoch_k, stoch_d = stoch_[0], stoch_[1]
     else:

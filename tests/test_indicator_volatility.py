@@ -54,35 +54,19 @@ def test_bbands(df):
     assert isinstance(result, DataFrame)
     assert result.name == "BBANDS_5_2.0_2.0"
 
-    try:
-        expected = tal.BBANDS(df.close)
-        expecteddf = DataFrame({
-            "BBL_5_2.0_2.0": expected[2],
-            "BBM_5_2.0_2.0": expected[1],
-            "BBU_5_2.0_2.0": expected[0]
-        })
-        pdt.assert_frame_equal(result, expecteddf)
-    except AssertionError:
-        try:
-            bbl_corr = ta.utils.df_error_analysis(result, expected)
-            print(f"{bbl_corr=}")
-            assert bbl_corr > CORRELATION_THRESHOLD
-        except Exception as ex:
-            error_analysis(result.iloc[:, 0], CORRELATION, ex)
+    expected = tal.BBANDS(df.close, 5, 2, 2)
+    expecteddf = DataFrame({
+        "BBL_5_2.0_2.0": expected[2],
+        "BBM_5_2.0_2.0": expected[1],
+        "BBU_5_2.0_2.0": expected[0]
+    })
+    pdt.assert_frame_equal(result.iloc[:, :3], expecteddf)
 
-        try:
-            bbm_corr = ta.utils.df_error_analysis(result, expected)
-            print(f"{bbm_corr=}")
-            assert bbm_corr > CORRELATION_THRESHOLD
-        except Exception as ex:
-            error_analysis(result.iloc[:, 1], CORRELATION, ex)
-
-        try:
-            bbu_corr = ta.utils.df_error_analysis(result, expected)
-            print(f"{bbu_corr=}")
-            assert bbu_corr > CORRELATION_THRESHOLD
-        except Exception as ex:
-            error_analysis(result.iloc[:, 2], CORRELATION, ex)
+    # ddof is applied with and without TA Lib
+    expected_upper = expected[1] + 2 * df.close.rolling(5).std(ddof=1)
+    for talib in (True, False):
+        result = ta.bbands(df.close, ddof=1, talib=talib)
+        pdt.assert_series_equal(result.iloc[:, 2], expected_upper, check_names=False)
 
     result = ta.bbands(df.close, ddof=0)
     assert isinstance(result, DataFrame)

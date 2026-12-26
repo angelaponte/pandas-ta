@@ -38,8 +38,6 @@ def bbands(
         ddof (int): Degrees of Freedom to use. Default: ```0```
         mamode (str): See ```help(ta.ma)```. Default: ```"sma"```
         talib (bool): If installed, use TA Lib. Default: ```True```
-        ddof (int): By default, uses Pandas ```ddof=1```.
-            For Numpy calculation, use ```0```. Default: ```1```
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
@@ -49,9 +47,10 @@ def bbands(
         (pd.DataFrame): 5 columns
 
     Note:
-        * TA Lib does not have a ```ddof``` parameter.
+        * TA Lib does not have a ```ddof``` parameter, it is always ```0```.
+          So TA Lib is not used when ```ddof``` is not ```0```.
         * The divisor used in calculations is: ```N - ddof```, where ```N```
-          is the number of elements. To use ```ddof```, set ```talib=False```.
+          is the number of elements.
     """
     # Validate
     length = v_pos_default(length, 5)
@@ -62,17 +61,17 @@ def bbands(
 
     lower_std = v_pos_default(lower_std, 2.0)
     upper_std = v_pos_default(upper_std, 2.0)
-    ddof = int(ddof) if isinstance(ddof, int) and 0 <= ddof < length else 1
+    ddof = int(ddof) if isinstance(ddof, int) and 0 <= ddof < length else 0
     mamode = v_mamode(mamode, "sma")
     mode_tal = v_talib(talib)
     offset = v_offset(offset)
 
     # Calculate
-    if Imports["talib"] and mode_tal:
+    if Imports["talib"] and mode_tal and ddof == 0:
         from talib import BBANDS
         upper, mid, lower = BBANDS(close, length, upper_std, lower_std, tal_ma(mamode))
     else:
-        std_dev = stdev(close=close, length=length, ddof=ddof, talib=mode_tal)
+        std_dev = stdev(close=close, length=length, ddof=ddof, talib=False)
         lower_deviations = lower_std * std_dev
         upper_deviations = upper_std * std_dev
 
