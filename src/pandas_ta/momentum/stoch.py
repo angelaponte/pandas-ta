@@ -4,6 +4,7 @@ from pandas_ta._typing import DictLike, Int
 from pandas_ta.ma import ma
 from pandas_ta.maps import Imports
 from pandas_ta.utils import (
+    has_tal_ma,
     non_zero_range,
     tal_ma,
     v_bool,
@@ -68,7 +69,8 @@ def stoch(
     offset = v_offset(offset)
 
     # Calculate
-    if Imports["talib"] and mode_tal and smooth_k > 2:
+    if Imports["talib"] and mode_tal and smooth_k > 2 \
+        and has_tal_ma(mamode):
         from talib import STOCH
         stoch_ = STOCH(
             high, low, close, k, smooth_k, tal_ma(mamode), d, tal_ma(mamode)
@@ -87,9 +89,13 @@ def stoch(
             stoch_k = stoch
         else:
             stoch_k = ma(mamode, stoch_fvi, length=smooth_k)
+            if stoch_k is None:
+                return  # Not enough data
 
         stochk_fvi = stoch_k.loc[stoch_k.first_valid_index():, ]
         stoch_d = ma(mamode, stochk_fvi, length=d)
+        if stoch_d is None:
+            return  # Not enough data
 
     stoch_h = stoch_k - stoch_d  # Histogram
 

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-from numpy import copy, cos, exp, sqrt
+from numpy import concatenate, copy, cos, exp, full, nan, sqrt
 from numba import njit
 from pandas import Series
 from pandas_ta._typing import Array, DictLike, Int, IntFloat
@@ -104,14 +104,16 @@ def ssf(
     offset = v_offset(offset)
 
     # Calculate
-    np_close = close.to_numpy()
+    # Starts at the first valid value
+    first = int(close.notna().to_numpy().argmax())
+    np_close = close.to_numpy()[first:]
     if poles == 3:
         ssf = nb_ssf3(np_close, length, pi, sqrt(3))
     elif everget and average:
         ssf = nb_ssf_everget(np_close, length, pi, sqrt2)
     else:
         ssf = nb_ssf(np_close, length, pi, sqrt2, average)
-    ssf = Series(ssf, index=close.index)
+    ssf = Series(concatenate((full(first, nan), ssf)), index=close.index)
 
     # Offset
     if offset != 0:

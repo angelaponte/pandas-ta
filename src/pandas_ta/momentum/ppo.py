@@ -5,6 +5,7 @@ from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.ma import ma
 from pandas_ta.maps import Imports
 from pandas_ta.utils import (
+    has_tal_ma,
     tal_ma,
     v_mamode,
     v_offset,
@@ -62,12 +63,14 @@ def ppo(
     offset = v_offset(offset)
 
     # Calculate
-    if Imports["talib"] and mode_tal:
+    if Imports["talib"] and mode_tal and has_tal_ma(mamode):
         from talib import PPO
         ppo = 0.01 * scalar * PPO(close, fast, slow, tal_ma(mamode))
     else:
         fastma = ma(mamode, close, length=fast, talib=mode_tal)
         slowma = ma(mamode, close, length=slow, talib=mode_tal)
+        if fastma is None or slowma is None:
+            return  # Not enough data
         ppo = scalar * (fastma - slowma) / slowma
 
     if all(isnan(ppo)):

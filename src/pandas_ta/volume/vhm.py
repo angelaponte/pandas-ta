@@ -57,6 +57,8 @@ def vhm(
 
     # Calculate
     mu = ma(mamode, volume, length=length)
+    if mu is None:
+        return  # Not enough data
     std = volume.rolling(std_length).std(ddof=0)
     vhm = (volume - mu) / std
 

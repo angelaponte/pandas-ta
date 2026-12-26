@@ -75,6 +75,8 @@ def tsv(
         return  # Emergency Break
 
     signal_ = ma(mamode, tsv, length=signal)
+    if signal_ is None:
+        return  # Not enough data
     ratio = tsv / signal_
 
     # Offset

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-from numpy import nan
+from numpy import full, nan
 from pandas import Series
 from pandas_ta._typing import DictLike, Int
 from pandas_ta.maps import Imports
@@ -65,12 +65,18 @@ def vidya(
         cmo_ = _cmo(close, length, drift)
     abs_cmo = cmo_.abs().astype(float)
 
-    vidya = Series(0.0, index=close.index)
     # Starts at the first bar with a CMO
-    for i in range(length + drift - 1, m):
-        vidya.iloc[i] = alpha * abs_cmo.iloc[i] * close.iloc[i] + \
-            vidya.iloc[i - 1] * (1 - alpha * abs_cmo.iloc[i])
-    vidya.replace({0: nan}, inplace=True)
+    start = int(close.notna().to_numpy().argmax()) + length + drift - 1
+    np_close, np_cmo = close.to_numpy(), abs_cmo.to_numpy()
+    result, value, started = full(m, nan), 0.0, False
+    for i in range(start, m):
+        k = alpha * np_cmo[i]
+        value = k * np_close[i] + value * (1 - k)
+        # Without any change yet, there is no average yet
+        started = started or value != 0 or np_close[i] == 0
+        if started:
+            result[i] = value
+    vidya = Series(result, index=close.index)
 
     # Offset
     if offset != 0:
@@ -111,4 +117,6 @@ def _cmo(x: Series, length: Int, drift: Int):
     pos_sum = positive.rolling(length).sum()
     neg_sum = negative.rolling(length).sum()
 
-    return (pos_sum - neg_sum) / (pos_sum + neg_sum)
+    total = pos_sum + neg_sum
+    # Without changes it is 0, like TA Lib
+    return ((pos_sum - neg_sum) / total).mask(total == 0, 0)

@@ -85,6 +85,8 @@ def tsi(
     if all(isnan(tsi)):
         return  # Emergency Break
     tsi_signal = ma(mamode, tsi, length=signal)
+    if tsi_signal is None:
+        return  # Not enough data
 
     # Offset
     if offset != 0:

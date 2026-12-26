@@ -66,6 +66,8 @@ def accbands(
     lower = ma(mamode, _lower, length=length)
     mid = ma(mamode, close, length=length)
     upper = ma(mamode, _upper, length=length)
+    if lower is None or mid is None or upper is None:
+        return  # Not enough data
 
     # Offset
     if offset != 0:

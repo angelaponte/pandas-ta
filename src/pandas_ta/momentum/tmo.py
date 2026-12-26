@@ -75,15 +75,15 @@ def tmo(
         return None  # Emergency Break
 
     initial_ma = ma(mamode, signed_diff_sum, length=calc_length)
-    if all(isnan(initial_ma)):
+    if initial_ma is None or all(isnan(initial_ma)):
         return None  # Emergency Break
 
     main = ma(mamode, initial_ma, length=smooth_length)
-    if all(isnan(main)):
+    if main is None or all(isnan(main)):
         return None  # Emergency Break
 
     smooth = ma(mamode, main, length=smooth_length)
-    if all(isnan(smooth)):
+    if smooth is None or all(isnan(smooth)):
         return None  # Emergency Break
 
     if compute_momentum:

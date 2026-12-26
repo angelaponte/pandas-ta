@@ -88,7 +88,7 @@ def atr(
             tr.iloc[start] = sma_nth
         atr = ma(mamode, tr, length=length, talib=mode_tal)
 
-    if all(isnan(atr)):
+    if atr is None or all(isnan(atr)):
         return  # Emergency Break
 
     percent = kwargs.pop("percent", False)

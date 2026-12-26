@@ -76,6 +76,8 @@ def rsi(
 
         positive_avg = ma(mamode, positive, length=length, talib=mode_tal)
         negative_avg = ma(mamode, negative, length=length, talib=mode_tal)
+        if positive_avg is None or negative_avg is None:
+            return  # Not enough data
 
         rsi = scalar * positive_avg / (positive_avg + negative_avg.abs())
 

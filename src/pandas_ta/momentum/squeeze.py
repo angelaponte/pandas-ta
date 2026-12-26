@@ -102,6 +102,8 @@ def squeeze(
         high, low, close, length=kc_length, scalar=kc_scalar,
         mamode=mamode, tr=use_tr
     )
+    if bbd is None or kch is None:
+        return  # Not enough data
 
     # Simplify KC and BBAND column names for dynamic access
     bbd.columns = simplify_columns(bbd)

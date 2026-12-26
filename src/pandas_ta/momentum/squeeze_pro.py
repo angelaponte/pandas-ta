@@ -116,6 +116,8 @@ def squeeze_pro(
         high, low, close, length=kc_length, scalar=kc_scalar_narrow,
         mamode=mamode, tr=use_tr
     )
+    if bbd is None or kch_narrow is None:
+        return  # Not enough data
 
     # Simplify KC and BBAND column names for dynamic access
     bbd.columns = simplify_columns(bbd)
@@ -125,6 +127,8 @@ def squeeze_pro(
 
     momo = mom(close, length=mom_length)
     squeeze = ma(mamode, momo, length=mom_smooth)
+    if squeeze is None:
+        return  # Not enough data
 
     # Classify Squeezes
     squeeze_on_wide = (bbd.l > kch_wide.l) & (bbd.u < kch_wide.u)

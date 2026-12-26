@@ -59,12 +59,25 @@ def smma(
     offset = v_offset(offset)
 
     # Calculate
-    m = close.size
-    smma = close.copy()
-    smma[:length - 1] = nan
-    smma.iloc[length - 1] = ma(mamode, close[0:length], length=length, talib=mode_tal).iloc[-1]
+    average = ma(mamode, close, length=length, talib=mode_tal)
+    if average is None or average.isna().all():
+        return  # Not enough data
 
-    for i in range(length, m):
+    # Starts with the first value of the moving average. Some of them need
+    # more bars than length.
+    m = close.size
+    first = int(close.notna().to_numpy().argmax())
+    start = max(
+        first + length - 1, int(average.notna().to_numpy().argmax())
+    )
+    if start >= m:
+        return  # Not enough data
+
+    smma = close.copy()
+    smma.iloc[:start] = nan
+    smma.iloc[start] = average.iloc[start]
+
+    for i in range(start + 1, m):
         smma.iat[i] = ((length - 1) * smma.iat[i - 1] + smma.iat[i]) / length
 
     # Offset

@@ -67,6 +67,8 @@ def hilo(
 
     high_ma = ma(mamode, high, length=high_length)
     low_ma = ma(mamode, low, length=low_length)
+    if high_ma is None or low_ma is None:
+        return  # Not enough data
 
     side = 0
     for i in range(1, m):

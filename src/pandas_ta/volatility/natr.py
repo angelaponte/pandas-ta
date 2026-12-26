@@ -75,12 +75,14 @@ def natr(
     else:
         # offset and fillna are applied below, not in atr
         atr_kwargs = {k: v for k, v in kwargs.items() if k != "fillna"}
-        natr = (scalar / close) * \
-        atr(
+        atr_ = atr(
             high=high, low=low, close=close, length=length,
             mamode=mamode, drift=drift, talib=mode_tal,
             prenan=prenan, **atr_kwargs
         )
+        if atr_ is None:
+            return  # Not enough data
+        natr = (scalar / close) * atr_
 
     # Offset
     if offset != 0:

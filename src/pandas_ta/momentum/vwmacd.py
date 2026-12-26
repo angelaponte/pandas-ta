@@ -61,6 +61,8 @@ def vwmacd(
         signalma = vwma(vwmacd, volume, length=signal)
     else:
         signalma = ma(mamode, vwmacd, length=signal)
+    if signalma is None:
+        return  # Not enough data
 
     _props = f"_{fast}_{slow}_{signal}"
 

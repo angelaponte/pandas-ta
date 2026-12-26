@@ -5,6 +5,7 @@ from pandas_ta.ma import ma
 from pandas_ta.maps import Imports
 from pandas_ta.statistics import stdev
 from pandas_ta.utils import (
+    has_tal_ma,
     non_zero_range,
     tal_ma,
     v_mamode,
@@ -70,7 +71,8 @@ def bbands(
     _kwargs = {k: v for k, v in kwargs.items() if k not in ["fillna", "length"]}
 
     # Calculate
-    if Imports["talib"] and mode_tal and ddof == 0:
+    if Imports["talib"] and mode_tal and ddof == 0 \
+        and has_tal_ma(mamode):
         from talib import BBANDS
         upper, mid, lower = BBANDS(close, length, upper_std, lower_std, tal_ma(mamode))
     else:
@@ -79,6 +81,8 @@ def bbands(
         upper_deviations = upper_std * std_dev
 
         mid = ma(mamode, close, length=length, talib=mode_tal, **_kwargs)
+        if mid is None:
+            return  # Not enough data
         lower = mid - lower_deviations
         upper = mid + upper_deviations
 

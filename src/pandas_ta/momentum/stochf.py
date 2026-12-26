@@ -4,6 +4,7 @@ from pandas_ta._typing import DictLike, Int
 from pandas_ta.ma import ma
 from pandas_ta.maps import Imports
 from pandas_ta.utils import (
+    has_tal_ma,
     non_zero_range,
     tal_ma,
     v_mamode,
@@ -62,7 +63,7 @@ def stochf(
     offset = v_offset(offset)
 
     # Calculate
-    if Imports["talib"] and mode_tal:
+    if Imports["talib"] and mode_tal and has_tal_ma(mamode):
         from talib import STOCHF
         stochf_ = STOCHF(high, low, close, k, d, tal_ma(mamode))
         stochf_k, stochf_d = stochf_[0], stochf_[1]
@@ -74,6 +75,8 @@ def stochf(
             / non_zero_range(highest_high, lowest_low)
         stochfk_fvi = stochf_k.loc[stochf_k.first_valid_index():, ]
         stochf_d = ma(mamode, stochfk_fvi, length=d, talib=mode_tal)
+        if stochf_d is None:
+            return  # Not enough data
 
     # Offset
     if offset != 0:

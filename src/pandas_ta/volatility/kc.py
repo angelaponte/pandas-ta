@@ -64,6 +64,8 @@ def kc(
     range_ = true_range(high, low, close) if tr else high_low_range(high, low)
     basis = ma(mamode, close, length=length)
     band = ma(mamode, range_, length=length)
+    if basis is None or band is None:
+        return  # Not enough data
 
     lower = basis - scalar * band
     upper = basis + scalar * band

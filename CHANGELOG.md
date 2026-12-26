@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.3 - 2026-12-26
+
+Every indicator with a `mamode` argument now works with all of the moving averages of `ta.ma()`. Results with the default arguments do not change.
+
+* With TA Lib, `apo`, `bbands`, `ppo`, `stoch` and `stochf` used the simple moving average, without a warning, if TA Lib does not have the one in `mamode`: `fwma`, `hma`, `linreg`, `midpoint`, `pwma`, `rma`, `sinwma`, `ssf`, `swma` or `vidya`. They now use the selected one, so **these results change**.
+* `ssf` and `vidya` start at the first valid value. Before, one missing value at the start made everything missing, so indicators like `rsi`, `atr`, `adx` or `qqe` had no results with them.
+* `vidya` without TA Lib no longer ends if the price does not change for some bars.
+* `smma` and `kama` accept averages that need more bars than `length`, like `t3`.
+* With too little data for the selected average, indicators return `None` instead of stopping with an error. `pvi` returns its result without the average.
+* `rvi` with `refined` or `thirds` returns `None` without `high` and `low`, instead of stopping with an error.
+
 ## 0.5.2 - 2026-12-26
 
 The default settings are now suitable for backtests: no function uses later bars, unless you ask for it. See [Backtesting](README.md#backtesting).

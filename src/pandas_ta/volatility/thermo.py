@@ -68,6 +68,8 @@ def thermo(
     thermo.index = high.index
 
     thermo_ma = ma(mamode, thermo, length=length)
+    if thermo_ma is None:
+        return  # Not enough data
     thermo_long = thermo < (thermo_ma * long)
     thermo_short = thermo > (thermo_ma * short)
 

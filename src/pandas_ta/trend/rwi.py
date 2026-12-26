@@ -63,7 +63,7 @@ def rwi(
         high=high, low=low, close=close,
         length=length, mamode=mamode, talib=mode_tal, drift=drift
     )
-    if all(isnan(atr_)):
+    if atr_ is None or all(isnan(atr_)):
         return  # Emergency Break
 
     denom = atr_ * (length ** 0.5)

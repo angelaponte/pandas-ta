@@ -135,14 +135,21 @@ def adx(
         dx[:length - 1] = 0
 
         adx = ma(mamode, dx, length=signal_length)
+        if adx is None:
+            return  # Not enough data
         # Rollback shifted rows.
         adx[:length - 1] = nan
         adx = adx.shift(length)
     else:
-        dmp = k * ma(mamode, pos, length=length)
-        dmn = k * ma(mamode, neg, length=length)
+        dmp = ma(mamode, pos, length=length)
+        dmn = ma(mamode, neg, length=length)
+        if dmp is None or dmn is None:
+            return  # Not enough data
+        dmp, dmn = k * dmp, k * dmn
         dx = scalar * (dmp - dmn).abs() / (dmp + dmn)
         adx = ma(mamode, dx, length=signal_length)
+        if adx is None:
+            return  # Not enough data
 
     adxr = 0.5 * (adx + adx.shift(adxr_length))
 

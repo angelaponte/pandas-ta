@@ -82,10 +82,14 @@ def macdext(
     delay = _warm_up(slow_ma) - _warm_up(fast_ma)
     if delay > 0:
         fast_ma = ma(fastmatype, close.iloc[delay:], length=fast)
+        if fast_ma is None:
+            return  # Not enough data
         fast_ma = fast_ma.reindex(close.index)
 
     macd = fast_ma - slow_ma
     signalma = ma(signalmatype, macd, length=signal)
+    if signalma is None:
+        return  # Not enough data
     histogram = macd - signalma
 
     _props = f"_{fast}_{slow}_{signal}"

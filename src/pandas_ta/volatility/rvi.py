@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-from numpy import isnan
+from numpy import isnan, nan
 from pandas import Series
 from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.ma import ma
@@ -25,6 +25,8 @@ def _rvi(source, length, scalar, mode, drift):
 
     pos_avg = ma(mode, pos_std, length=length)
     neg_avg = ma(mode, neg_std, length=length)
+    if pos_avg is None or neg_avg is None:
+        return Series(nan, index=source.index)  # Not enough data
 
     result = scalar * pos_avg / (pos_avg + neg_avg)
     return result
@@ -80,8 +82,10 @@ def rvi(
     offset = v_offset(offset)
 
     if refined or thirds:
-        high = v_series(high)
-        low = v_series(low)
+        high = v_series(high, length + 2)
+        low = v_series(low, length + 2)
+        if high is None or low is None:
+            return
 
     # Calculate
     _mode = ""

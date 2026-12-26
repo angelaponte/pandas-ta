@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 from numba import njit
-from numpy import empty, float64, zeros_like
+from numpy import empty, float64, nan, zeros_like
 from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int
 from pandas_ta.ma import ma
@@ -84,6 +84,9 @@ def pvi(
 
     pvi = Series(_pvi, index=close.index)
     pvi_ma = ma(mamode, pvi, length=length)
+
+    if pvi_ma is None:  # Not enough data for the average
+        average, pvi_ma = False, Series(nan, index=close.index)
 
     # Offset
     if offset != 0:

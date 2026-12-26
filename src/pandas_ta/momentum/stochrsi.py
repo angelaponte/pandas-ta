@@ -77,7 +77,11 @@ def stochrsi(
     stoch = 100 * (rsi_ - lowest_rsi) / non_zero_range(highest_rsi, lowest_rsi)
 
     stochrsi_k = ma(mamode, stoch, length=k)
+    if stochrsi_k is None:
+        return  # Not enough data
     stochrsi_d = ma(mamode, stochrsi_k, length=d)
+    if stochrsi_d is None:
+        return  # Not enough data
 
     # Offset
     if offset != 0:

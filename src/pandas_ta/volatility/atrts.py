@@ -109,6 +109,8 @@ def atrts(
 
     atr_ *= k
     ma_ = _ma(mamode, close, length=ma_length, talib=mode_tal)
+    if ma_ is None:
+        return  # Not enough data
 
     np_close, np_ma, np_atr = close.to_numpy(), ma_.to_numpy(), atr_.to_numpy()
     np_atrts_, _, _ = nb_atrts(np_close, np_ma, np_atr, length, ma_length)

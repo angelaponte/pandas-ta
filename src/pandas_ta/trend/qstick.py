@@ -54,6 +54,8 @@ def qstick(
     # Calculate
     diff = non_zero_range(close, open_)
     qstick = ma(mamode, diff, length=length, **_kwargs)
+    if qstick is None:
+        return  # Not enough data
 
     # Offset
     if offset != 0:

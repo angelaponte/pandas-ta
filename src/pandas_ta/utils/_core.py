@@ -18,6 +18,7 @@ from pandas_ta.maps import Category, Imports
 __all__ = [
     "camelCase2Title",
     "category_files",
+    "has_tal_ma",
     "help",
     "ms2secs",
     "non_zero_range",
@@ -286,6 +287,23 @@ def speed_test(df: DataFrame,
         return tdf, total_timedf
     else:
         return tdf
+
+
+def has_tal_ma(name: str) -> bool:
+    """Has TA Lib MA
+
+    Whether TA Lib has the moving average. ```tal_ma()``` returns the simple
+    moving average for the other ones.
+
+    Parameters:
+        name (str): Abbreivated Name of the Moving Average
+
+    Returns:
+        (bool): If TA Lib has it
+    """
+    return isinstance(name, str) and name.lower() in [
+        "sma", "ema", "wma", "dema", "tema", "trima", "kama", "mama", "t3"
+    ]
 
 
 def tal_ma(name: str) -> Int:

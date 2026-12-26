@@ -61,7 +61,10 @@ def supertrend(
     long, short = [nan] * m, [nan] * m
 
     hl2_ = hl2(high, low)
-    matr = multiplier * atr(high, low, close, atr_length, mamode=atr_mamode)
+    atr_ = atr(high, low, close, atr_length, mamode=atr_mamode)
+    if atr_ is None:
+        return  # Not enough data
+    matr = multiplier * atr_
     lb = hl2_ - matr
     ub = hl2_ + matr
 

@@ -75,9 +75,17 @@ def kama(
     x = er * (fr - sr) + sr
     sc = x * x
 
-    m = close.size
-    ma0 = ma(mamode, close.iloc[drift - 1:start], length=length, **_kwargs).iloc[-1]
-    result = [nan for _ in range(0, start - 1)] + [ma0]
+    average = ma(mamode, close.iloc[drift - 1:], length=length, **_kwargs)
+    if average is None or average.isna().all():
+        return  # Not enough data
+
+    # Starts with the first value of the moving average. Some of them need
+    # more bars than length.
+    m, first = close.size, int(average.notna().to_numpy().argmax())
+    start = max(start, first + drift)
+    if sc.notna().any():
+        start = max(start, int(sc.notna().to_numpy().argmax()))
+    result = [nan] * (start - 1) + [average.iloc[start - drift]]
     for i in range(start, m):
         result.append(sc.iat[i] * close.iat[i] \
             + (1 - sc.iat[i]) * result[i - 1])

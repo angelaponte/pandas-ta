@@ -55,6 +55,8 @@ def efi(
     # Calculate
     pv_diff = close.diff(drift) * volume
     efi = ma(mamode, pv_diff, length=length)
+    if efi is None:
+        return  # Not enough data
 
     # Offset
     if offset != 0:

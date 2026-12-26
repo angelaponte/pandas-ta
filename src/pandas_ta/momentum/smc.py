@@ -76,6 +76,8 @@ def smc(
     body_high, body_low = maximum(open_, close), minimum(open_, close)
     body = body_high - body_low + sflt.epsilon
     close_ma = ma(mamode, body, length=close_length, talib=mode_tal)
+    if close_ma is None:
+        return  # Not enough data
 
     # Calculate imbalance sizes and percentages based on Average Bar Range (abr)
     abr = high.rolling(window=abr_length).max() - low.rolling(window=abr_length).min()
@@ -84,7 +86,10 @@ def smc(
     top_imbalance_pct = 100 * top_imbalance / abr
     btm_imbalance_pct = 100 * btm_imbalance / abr
     hld = high - low + sflt.epsilon
-    high_volatility = hld > vol_ratio * ma(mamode, hld, length=vol_length, talib=mode_tal)
+    hld_ma = ma(mamode, hld, length=vol_length, talib=mode_tal)
+    if hld_ma is None:
+        return  # Not enough data
+    high_volatility = hld > vol_ratio * hld_ma
 
     btm_imbalance_flag = (btm_imbalance > 0) & (btm_imbalance_pct > 1)
     top_imbalance_flag = (top_imbalance > 0) & (top_imbalance_pct > 1)

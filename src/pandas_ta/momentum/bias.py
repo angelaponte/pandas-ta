@@ -45,6 +45,8 @@ def bias(
 
     # Calculate
     bma = ma(mamode, close, length=length, **_kwargs)
+    if bma is None:
+        return  # Not enough data
     bias = (close / bma) - 1
 
     # Offset

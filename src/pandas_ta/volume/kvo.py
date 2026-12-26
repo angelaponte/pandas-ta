@@ -70,8 +70,13 @@ def kvo(
     )
     sv = signed_volume.loc[signed_volume.first_valid_index():, ]
 
-    kvo = ma(mamode, sv, length=fast) - ma(mamode, sv, length=slow)
-    if kvo is None or all(isnan(kvo.to_numpy())):
+    fast_ma = ma(mamode, sv, length=fast)
+    slow_ma = ma(mamode, sv, length=slow)
+    if fast_ma is None or slow_ma is None:
+        return  # Not enough data
+
+    kvo = fast_ma - slow_ma
+    if all(isnan(kvo.to_numpy())):
         return  # Emergency Break
 
     kvo_signal = ma(mamode, kvo.loc[kvo.first_valid_index():, ], length=signal)
