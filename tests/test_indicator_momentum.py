@@ -76,16 +76,8 @@ def test_cci(df):
     assert isinstance(result, Series)
     assert result.name == "CCI_14_0.015"
 
-    try:
-        expected = tal.CCI(df.high, df.low, df.close)
-        pdt.assert_series_equal(result, expected, check_names=False)
-    except AssertionError:
-        try:
-            corr = ta.utils.df_error_analysis(result, expected)
-            assert corr > CORRELATION_THRESHOLD
-            print(f"{corr=}")
-        except Exception as ex:
-            error_analysis(result, CORRELATION, ex)
+    expected = tal.CCI(df.high, df.low, df.close)
+    pdt.assert_series_equal(result, expected, check_names=False)
 
     result = ta.cci(df.high, df.low, df.close)
     assert isinstance(result, Series)

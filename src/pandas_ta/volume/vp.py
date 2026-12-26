@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 from warnings import simplefilter
 
-from numpy import array_split, mean, sum
+from numpy import arange, array_split, mean, sum
 from pandas import cut, concat, DataFrame, Series
 from pandas_ta._typing import DictLike, Int
 from pandas_ta.utils import signed_series, v_bool, v_pos_default, v_series
@@ -104,7 +104,9 @@ def vp(
             pos_volume_col, neg_volume_col, neut_volume_col
         ]]
     else:
-        vp_ranges = array_split(vp, width)
+        # Split row positions since array_split(DataFrame) returns ndarrays in
+        # newer versions
+        vp_ranges = [vp.iloc[i] for i in array_split(arange(len(vp)), width)]
         result = list({
             low_price_col: r[close_col].min(),
             mean_price_col: r[close_col].mean(),

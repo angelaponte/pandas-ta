@@ -3,7 +3,7 @@ from sys import platform as sys_platform
 
 import numpy as np
 from pandas import DataFrame, Series
-from pandas.api.types import is_datetime64_ns_dtype
+from pandas.api.types import is_datetime64_any_dtype
 from pytest import mark, param
 
 import pandas_ta as ta
@@ -339,7 +339,8 @@ def test_tal_ma(value, result):
 
 def test_to_utc(df):
     result = ta.utils.to_utc(df)
-    assert is_datetime64_ns_dtype(result.index)
+    assert is_datetime64_any_dtype(result.index)
+    assert str(result.index.tz) == "UTC"
     # assert is_datetime64tz_dtype(result.index) # Depreciation Warning but no mention in 2.2 docs
 
 
