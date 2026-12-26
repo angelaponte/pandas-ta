@@ -325,7 +325,7 @@ def test_chain(df):
     assert result is df
     assert list(df) == before + [
         "SMA_20", "RSI_14", "MACD_12_26_9", "MACDh_12_26_9", "MACDs_12_26_9",
-        "ISA_9", "ISB_26", "ITS_9", "IKS_26", "ICS_26"
+        "ISA_9", "ISB_26", "ITS_9", "IKS_26"
     ]
     pdt.assert_series_equal(df["SMA_20"], ta.sma(df.close, 20))
 

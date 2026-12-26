@@ -2,29 +2,36 @@
 from numpy import arange, array, polyfit, std
 from pandas import DataFrame, DatetimeIndex, Series
 from pandas_ta._typing import DictLike, Int, List
-from pandas_ta.utils import v_list, v_lowerbound, v_offset, v_series
+from pandas_ta.utils import v_bool, v_list, v_lowerbound, v_offset, v_series
 
 
 
 def tos_stdevall(
     close: Series, length: Int = None,
     stds: List = None, ddof: Int = None,
-    offset: Int = None, **kwargs: DictLike
+    offset: Int = None, lookahead: bool = None, **kwargs: DictLike
 ) -> DataFrame:
     """TD Ameritrade's Think or Swim Standard Deviation All
 
-    This indicator returns the standard deviation(s) over all the bars or the
-    last ```n``` (length) bars.
+    A linear regression channel of all the bars or of the last ```n```
+    (length) bars, with lines at some standard deviations.
+
+    By default, each bar has the end of the channel of the bars until then,
+    which is what the platform showed on that day. The last bar is the same
+    with ```lookahead=True```, which returns the lines of the last channel.
 
     Sources:
         * [thinkorswim](https://tlc.thinkorswim.com/center/reference/thinkScript/Functions/Statistical/StDevAll)
 
     Parameters:
         close (pd.Series): ```close``` Series
-        length (int): Bars since current/last bar, Series[-1]. Default: ```None```
+        length (int): Bars since the current bar. Default: ```None```, all
         stds (list): List of standard deviations in increasing order from the
             central Linear Regression line. Default: ```[1,2,3]```
+        ddof (int): Delta Degrees of Freedom. Default: ```1```
         offset (int): Post shift. Default: ```0```
+        lookahead (bool): Return the channel of the last bar, a straight line
+            for all of it's bars. Default: ```False```
 
     Other Parameters:
         fillna (value): ```pd.DataFrame.fillna(value)```
@@ -37,22 +44,28 @@ def tos_stdevall(
         * The divisor used in calculations is: ```N - ddof```, where ```N```
             is the number of elements.
 
-    Danger:
-        Possible Data Leak
+    Danger: Possible Data Leak
+        With ```lookahead=True``` every value depends on all the bars. It is
+        useful for charts. Do not use it in a backtest.
     """
     # Validate
+    lookahead = v_bool(lookahead, False)
+    close = v_series(close, 2)
+    if close is None:
+        return
+
     _props = f"TOS_STDEVALL"
+    min_periods = 2 if length is None else None  # Or else: length
     if length is None:
         length = close.size
     else:
         length = v_lowerbound(length, 2, 30)
-        close = close.iloc[-length:]
+        close = v_series(close, length)
+        if close is None:
+            return
+        if lookahead:
+            close = close.iloc[-length:]
         _props = f"{_props}_{length}"
-
-    close = v_series(close, 2)
-
-    if close is None:
-        return
 
     stds = v_list(stds, [1, 2, 3])
     if min(stds) <= 0:
@@ -65,14 +78,26 @@ def tos_stdevall(
     offset = v_offset(offset)
 
     # Calculate
-    X = src_index = close.index
-    if isinstance(close.index, DatetimeIndex):
-        X = arange(length)
-        close = array(close)
-
-    m, b = polyfit(X, close, 1)
-    lr = Series(m * X + b, index=src_index)
-    stdev = std(close, ddof=ddof)
+    src_index = close.index
+    if lookahead:
+        X = src_index
+        if isinstance(src_index, DatetimeIndex):
+            X = arange(close.size)
+            close = array(close)
+        m, b = polyfit(X, close, 1)
+        lr = Series(m * X + b, index=src_index)
+        stdev = std(close, ddof=ddof)
+    else:
+        # The regression line at the last bar of each window
+        X = arange(close.size, dtype=float) \
+            if isinstance(src_index, DatetimeIndex) else src_index.astype(float)
+        X = Series(X, index=src_index).where(close.notna())
+        X -= X.min()
+        x = X.rolling(length, min_periods=min_periods)
+        y = close.rolling(length, min_periods=min_periods)
+        m = x.cov(close) / x.var()
+        lr = y.mean() + m * (X - x.mean())
+        stdev = y.std(ddof=ddof)
 
     # Name and Category
     df = DataFrame({f"{_props}_LR": lr}, index=src_index)

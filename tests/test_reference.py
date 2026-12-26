@@ -221,8 +221,8 @@ CASES = [
         L.rolling(10).min(), (L.rolling(10).min() + H.rolling(15).max()) / 2,
         H.rolling(15).max()
     ], 0),
-    ("dpo", (C,), {}, lambda: [C - sma(C, 20).shift(-11)], 0),
-    ("dpo", (C,), {"centered": False}, lambda: [C - sma(C, 20).shift(11)], 0),
+    ("dpo", (C,), {}, lambda: [C - sma(C, 20).shift(11)], 0),
+    ("dpo", (C,), {"centered": True}, lambda: [C - sma(C, 20).shift(-11)], 0),
     ("drawdown", (C,), {}, lambda: [
         C.cummax() - C, 1 - C / C.cummax(), -np.log(C / C.cummax())
     ], 0),
@@ -239,7 +239,9 @@ CASES = [
     ], 0),
     ("hl2", (H, L), {}, lambda: [HL2], 0),
     ("hma", (C,), {}, lambda: [hull(10)], 0),
-    ("ichimoku", HLC_, {}, lambda: ichimoku_lines(), 0),
+    ("ichimoku", HLC_, {}, lambda: ichimoku_lines()[:4], 0),
+    ("ichimoku", HLC_, {"include_chikou": True}, lambda: ichimoku_lines(), 0),
+    ("ichimoku", HLC_, {"lookahead": True}, lambda: ichimoku_lines(), 0),
     ("increasing", (C,), {"length": 3}, lambda: [C > C.shift(3)], 0),
     ("increasing", (C,), {"length": 4, "strict": True}, lambda: [
         (DIFF > 0) & (DIFF.shift(1) > 0) & (DIFF.shift(2) > 0)
@@ -803,7 +805,7 @@ def test_hwc():
 
 @pytest.mark.parametrize("length", [None, 100])
 def test_tos_stdevall(length):
-    result = ta.tos_stdevall(C, length=length)
+    result = ta.tos_stdevall(C, length=length, lookahead=True)
     x = C if length is None else C.iloc[-length:]
     t = np.arange(x.size)
     line = Series(np.polyval(np.polyfit(t, x, 1), t), x.index)
@@ -814,6 +816,21 @@ def test_tos_stdevall(length):
         pdt.assert_series_equal(
             result.iloc[-x.size:, i], y, check_names=False, check_freq=False
         )
+
+
+@pytest.mark.parametrize("index", ["dates", "numbers"])
+@pytest.mark.parametrize("length", [None, 3, 50])
+def test_tos_stdevall_is_the_channel_of_each_day(length, index):
+    close = C if index == "dates" else C.reset_index(drop=True)
+    result = ta.tos_stdevall(close, length=length)
+    assert result.shape == (C.size, 7)
+    for n in [2, 3, 49, 50, 51, 400, C.size]:
+        if length is not None and n < length:
+            assert result.iloc[n - 1].isna().all()
+            continue
+        channel = ta.tos_stdevall(close.iloc[:n], length=length, lookahead=True)
+        np.testing.assert_allclose(result.iloc[n - 1], channel.iloc[-1], rtol=1e-9)
+    assert ta.tos_stdevall(C.iloc[:40], length=50) is None
 
 
 @pytest.mark.parametrize("sort", [False, True])
@@ -948,7 +965,7 @@ def test_ebsw_initial_version():
 
 @pytest.mark.parametrize("legs,deviation", [(5, 2), (10, 5)])
 def test_zigzag_backtest(legs, deviation):
-    kwargs = {"legs": legs, "deviation": deviation, "backtest": True}
+    kwargs = {"legs": legs, "deviation": deviation}
     result = ta.zigzag(H, L, **kwargs)
     pivots = result.dropna()
     swing, value = pivots.iloc[:, 0], pivots.iloc[:, 1]

@@ -415,8 +415,10 @@ def tsignals(
         trend (pd.Series): ```trend``` Series. Boolean or integer values of
             ```0``` and ```1```
         asbool (bool): Return booleans. Default: ```False```
-        trade_offset (value): Shift trade entries/exits with live: ```0``` and
-            backesting: ```1```. Default: ```0```
+        trade_offset (int): Shift trade entries/exits. ```1``` is for
+            backtesting: a signal is only known at the ```close``` of its bar,
+            so the trade is on the next bar. ```0``` is for live trading, it
+            shows the signal on its own bar. Default: ```1```
         drift (int): Difference amount. Default: ```1```
         offset (int): Post shift. Default: ```0```
 
@@ -438,7 +440,7 @@ def tsignals(
         or integer (trend: 1, no trend: 0) values.
 
     Tip: VectorBT
-        * For backtesting, set ```trade_offset=1```.
+        * For live trading, set ```trade_offset=0```.
         * Setting ```asbool=True``` is useful for backtesting with vectorbt's
           ```Portfolio.from_signal(close, entries, exits)``` method.
 
@@ -463,7 +465,7 @@ def tsignals(
         return
 
     asbool = v_bool(asbool, False)
-    trade_offset = v_int(trade_offset, 0)
+    trade_offset = v_int(trade_offset, 1, 1)
     drift = v_drift(drift)
     offset = v_offset(offset)
 
@@ -528,8 +530,10 @@ def xsignals(
             Default: ```True```
         offset (int): Post shift. Default: ```0```
         asbool (bool): Return booleans. Default: ```False```
-        trade_offset (value): Shift trade entries/exits with live: ```0``` and
-            backesting: ```1```. Default: ```0```
+        trade_offset (int): Shift trade entries/exits. ```1``` is for
+            backtesting: a signal is only known at the ```close``` of its bar,
+            so the trade is on the next bar. ```0``` is for live trading, it
+            shows the signal on its own bar. Default: ```1```
 
     Other Parameters:
         fillna (value): ```pd.DataFrame.fillna(value)```
@@ -544,7 +548,7 @@ def xsignals(
         * Exits   (exit: 1, nothing: 0)
 
     Tip: VectorBT
-        * For backtesting, set ```trade_offset=1```.
+        * For live trading, set ```trade_offset=0```.
         * Setting ```asbool=True``` is useful for backtesting with vectorbt's
           ```Portfolio.from_signal(close, entries, exits)``` method.
 

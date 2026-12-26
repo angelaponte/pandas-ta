@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 from pandas import DataFrame, RangeIndex, Timedelta, Series, concat, date_range
 from pandas_ta._typing import DictLike, Int, Tuple, Union
-from pandas_ta.utils import v_offset, v_pos_default, v_series
+from pandas_ta.utils import v_bool, v_offset, v_pos_default, v_series
 from .midprice import midprice
 
 
@@ -9,7 +9,7 @@ from .midprice import midprice
 def ichimoku(
     high: Series, low: Series, close: Series,
     tenkan: Int = None, kijun: Int = None, senkou: Int = None,
-    include_chikou: bool = True, offset: Int = None, displacement: Int = None,
+    include_chikou: bool = None, offset: Int = None, displacement: Int = None,
     append_span: bool = None, **kwargs: DictLike
 ) -> Union[DataFrame, Tuple[DataFrame, DataFrame]]:
     """Ichimoku Kinkō Hyō
@@ -26,8 +26,8 @@ def ichimoku(
         tenkan (int): Tenkan period. Default: ```9```
         kijun (int): Kijun period. Default: ```26```
         senkou (int): Senkou period. Default: ```52```
-        include_chikou (bool): Whether to include chikou component.
-            Default: ```True```
+        include_chikou (bool): Whether to include the chikou component, which
+            is a later ```close```. Default: ```False```
         displacement (int): How many bars the spans are shifted forward and
             the chikou backward. The current bar is the first of the 26
             periods by default. Default: ```kijun - 1```
@@ -38,17 +38,19 @@ def ichimoku(
 
     Other Parameters:
         fillna (value): ```pd.DataFrame.fillna(value)```
-        lookahead (value): To avoid data leakage set to ```False```.
+        lookahead (bool): ```True``` also includes the chikou component and
+            ```False``` never does.
 
     Returns:
         (Tuple[pd.DataFrame, pd.DataFrame]):
-            * Historical DataFrame, 5 columns
+            * Historical DataFrame, 4 columns or 5 with the chikou component
             * Forward Looking DataFrame, 2 columns
 
         (pd.DataFrame): If ```append_span``` is ```True``` or ```False```
 
     Danger: Possible Data Leak
-        Set ```lookahead=False``` to avoid data leakage. Issue [#60](https://github.com/twopirllc/pandas-ta/issues/60#).
+        The chikou component is the ```close``` of a later bar. Do not use it
+        in a backtest.
     """
     # Validate
     tenkan = v_pos_default(tenkan, 9)
@@ -64,8 +66,9 @@ def ichimoku(
 
     displacement = v_pos_default(displacement, kijun - 1)
     offset = v_offset(offset)
-    if not kwargs.get("lookahead", True):
-        include_chikou = False
+    lookahead = v_bool(kwargs.get("lookahead"), None)
+    include_chikou = lookahead is not False \
+        and v_bool(include_chikou, lookahead is True)
 
     # Calculate
     tenkan_sen = midprice(high=high, low=low, length=tenkan)

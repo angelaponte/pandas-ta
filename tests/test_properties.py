@@ -19,8 +19,6 @@ NAMES = sorted(
     | {"cdl_doji", "cdl_inside"}
 )
 
-# They use future bars on purpose, see their documentation
-LOOK_AHEAD = ["dpo", "ichimoku", "tos_stdevall", "zigzag"]
 # Their default formula differs from TA Lib's, see their documentation
 DIFFERS_FROM_TALIB = ["stdev", "variance", "vidya", "zscore"]
 # Every value depends on the previous one (or on the whole Series), so they
@@ -29,8 +27,7 @@ NEEDS_EVERY_BAR = [
     "alligator", "ebsw", "fisher", "frama", "ha", "ht_dcperiod", "ht_dcphase",
     "ht_phasor", "ht_sine", "ht_trendline", "hwc", "hwma", "jma", "kama",
     "lrsi", "mama", "reflex", "smma", "ssf", "ssf3", "swak_2php", "swak_bp",
-    "swak_butter", "swak_gauss", "swak_hp", "tos_stdevall", "trendflex",
-    "vidya"
+    "swak_butter", "swak_gauss", "swak_hp", "trendflex", "vidya"
 ]
 
 
@@ -128,7 +125,7 @@ def test_offset_and_fillna(name, talib):
     )
 
 
-@pytest.mark.parametrize("name", [x for x in NAMES if x not in LOOK_AHEAD])
+@pytest.mark.parametrize("name", NAMES)
 def test_no_look_ahead(name, talib):
     # Later bars must not change earlier results
     base, n = run(name, DATA), 650

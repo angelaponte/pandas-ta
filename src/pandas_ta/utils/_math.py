@@ -28,6 +28,7 @@ from pandas_ta._typing import (
 )
 from pandas_ta.maps import Imports
 from pandas_ta.utils._validate import (
+    v_bool,
     v_int,
     v_lowerbound,
     v_offset,
@@ -344,7 +345,7 @@ def hpoly(x: Array, v: IntFloat) -> Float:
 def ifisher(
     x: Series,
     amp: IntFloat = None, signal_offset: Int = None,
-    offset: Int = None, **kwargs: DictLike
+    offset: Int = None, lookahead: bool = None, **kwargs: DictLike
 ) -> DataFrame:
     """Inverse Fisher Transform
 
@@ -364,6 +365,9 @@ def ifisher(
         signal_offset (int): Bars the signal line lags. Negative values look
             ahead. Default: ```1```
         offset (int): Post shift. Default: ```0```
+        lookahead (bool): Remap values outside of ```[-1, 1]``` with the
+            minimum and maximum of **all** of ```x```, which includes later
+            bars. Default: ```False```
 
     Other Parameters:
         fillna (value): ```pd.DataFrame.fillna(value)```
@@ -374,9 +378,10 @@ def ifisher(
     Note:
         * Normalized input, ```x```, with range ```[-1, 1]```
         * Data range of ```[-0.5, 0.5]``` would not have a significant impact
-        * Values outside of ```[-1, 1]``` are remapped with the minimum and
-          maximum of **all** of ```x```, which includes future values. To
-          avoid that when backtesting, normalize ```x``` first.
+        * If there are values outside of ```[-1, 1]```, they and the following
+          ones are remapped with the minimum and maximum until that bar. It is
+          better to normalize ```x``` first, i.e. with ```ta.remap()```, since
+          the first values have a small range.
 
     Example: Preparation Examples
         Or use _ta.remap()_ function to prep
@@ -390,12 +395,21 @@ def ifisher(
     amp = v_scalar(amp, 1.0)
     signal_offset = v_int(signal_offset, 1, 0)
     offset = v_offset(offset)
+    lookahead = v_bool(lookahead, False)
 
     # Calculate
     np_x = x.to_numpy()
     # Ignore the initial nan values of an oscillator
     is_remapped = logical_and(np_x >= -1, np_x <= 1) | isnan(np_x)
-    if not all(is_remapped):
+    if not all(is_remapped) and not lookahead:
+        # The minimum and maximum until each bar
+        low, high = x.cummin(), x.cummax()
+        hl_range = high - low
+        x_map = 2 * (x - low) / hl_range.where(hl_range > 0) - 1
+        np_x = x_map.where((low < -1) | (high > 1), x).to_numpy()
+        if all(isnan(np_x)):
+            return  # Emergency Break
+    elif not all(is_remapped):
         _np_max, _np_min = nanmax(np_x), nanmin(np_x)
         x_map = remap(x,
             from_min=_np_min, from_max=_np_max,

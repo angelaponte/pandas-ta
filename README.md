@@ -39,7 +39,7 @@ pip install --upgrade git+https://github.com/angelaponte/pandas-ta.git
 ```
 
 > [!IMPORTANT]
-> Version 0.5.1 corrects many calculations, so some indicators return other values than version 0.4. See [Results that change](CHANGELOG.md#results-that-change).
+> Version 0.5.1 corrects many calculations, so some indicators return other values than version 0.4. See [Results that change](CHANGELOG.md#results-that-change). Version 0.5.2 changes some default settings, so that they are suitable for backtests. See [Backtesting](#backtesting).
 
 To work on the source code, clone the repository and install it in editable mode with the development tools:
 
@@ -88,8 +88,27 @@ Many indicators accept these arguments:
 * `talib=False` does not use TA Lib, even if it is installed.
 * `append`, `prefix`, `suffix` and `col_names` apply to `df.ta` and to the names of the appended columns.
 
-> [!WARNING]
-> These use later bars, so their normal results are not suitable as signals in a backtest: `dpo` (unless `centered=False`), `ichimoku` (unless `lookahead=False`), `zigzag` (unless `backtest=True`), `tos_stdevall`, and `cpr` with `virgin_cpr=True`.
+### Backtesting
+
+With the default settings, a value only depends on its own bar and the bars before it, so more data does not change earlier values. A value is known when its bar closes. Trade on the next bar, not on the same one. `ta.tsignals()` and `ta.xsignals()` already report the trades one bar after the signal.
+
+> [!IMPORTANT]
+> For live trading, use `trade_offset=0` with `ta.tsignals()` and `ta.xsignals()`. Then the last bar has the signal of today, to trade on the next one.
+
+These settings use later bars. They are useful for charts, but not for a backtest:
+
+| Function | Setting | Result |
+| --- | --- | --- |
+| `cdl_z` | `full=True` | The mean and the deviation of all bars |
+| `cpr` | `virgin_cpr=True` | Whether the next bars do not touch the central range |
+| `cube`, `ifisher` | `signal_offset` below 0 | A signal line that is ahead |
+| `dpo` | `centered=True` | The centered oscillator |
+| `ichimoku` | `include_chikou=True` | The Chikou span, `ICS_26`, which is the close of a later bar |
+| `ifisher` | `lookahead=True` | Values outside of -1 to 1 are scaled by the range of all bars |
+| `tos_stdevall` | `lookahead=True` | One straight channel through all bars |
+| `zigzag` | `backtest=False` | Each swing on the bar of its high or low, before it is confirmed |
+
+A negative `offset` also moves later values to earlier bars. The [`"classic"` defaults](#compatibility-with-pandas-ta-classic) include some of these settings. `vp` and the performance measures, like `ta.sharpe_ratio()`, summarize all of the data that you pass.
 
 ### Studies
 
@@ -127,7 +146,10 @@ df.ta.defaults = "classic"
 ta.alma(df["close"], defaults="classic")  # length=10 instead of 9
 ```
 
-Arguments that you give always have priority. Use them by name, since the order is not the same for every indicator. These indicators have other defaults or results: `adx`, `alma`, `bbands`, `cdl_inside`, `cksp`, `decay`, `hilo`, `hwc`, `ichimoku`, `macdfix`, `nvi`, `pvi`, `qqe`, `rvgi`, `ssf`, `stdev`, `stoch`, `stochf`, `variance`, `vwmacd` and `zscore`.
+Arguments that you give always have priority. Use them by name, since the order is not the same for every indicator. These indicators have other defaults or results: `adx`, `alma`, `bbands`, `cdl_inside`, `cksp`, `decay`, `dpo`, `hilo`, `hwc`, `ichimoku`, `ifisher`, `macdfix`, `nvi`, `pvi`, `qqe`, `rvgi`, `ssf`, `stdev`, `stoch`, `stochf`, `tos_stdevall`, `tsignals`, `variance`, `vwmacd`, `xsignals`, `zigzag` and `zscore`.
+
+> [!WARNING]
+> With the `"classic"` defaults, `dpo`, `ichimoku`, `ifisher`, `tos_stdevall` and `zigzag` use later bars, and `tsignals` and `xsignals` report the trades on the bar of the signal. See [Backtesting](#backtesting).
 
 **Column names.** With the `"classic"` defaults, the results have the classic names. Whichever name a column has, `df.ta` finds it by both:
 

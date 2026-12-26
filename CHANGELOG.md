@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.5.2 - 2026-12-26
+
+The default settings are now suitable for backtests: no function uses later bars, unless you ask for it. See [Backtesting](README.md#backtesting).
+
+> [!IMPORTANT]
+> For live trading, use `trade_offset=0` with `tsignals` and `xsignals`. By default, their trades are now one bar after the signal.
+
+| Function | New default | Previous result |
+| --- | --- | --- |
+| `dpo` | It is not centered. | `centered=True` |
+| `ichimoku` | Without the Chikou span, the column `ICS_26`. | `include_chikou=True` |
+| `ifisher` | Values outside of -1 to 1 are scaled by the range until each bar. | `lookahead=True` |
+| `tos_stdevall` | Each bar has the end of the channel until that bar. With `length`, the channel of the last `length` bars. | `lookahead=True` |
+| `tsignals`, `xsignals` | The trades are one bar after the signal. | `trade_offset=0` |
+| `zigzag` | Each swing is on the bar that confirms it. | `backtest=False` |
+
+The `"classic"` defaults keep the previous results.
+
 ## 0.5.1 - 2026-12-26
 
 Compared with 0.4.25b, the version that this repository started with.

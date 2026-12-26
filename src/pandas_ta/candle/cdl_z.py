@@ -24,7 +24,8 @@ def cdl_z(
         low (pd.Series): ```low``` Series
         close (pd.Series): ```close``` Series
         length (int): The period. Default: ```10```
-        full (bool): Apply ```length``` to whole DataFrame.
+        full (bool): Apply ```length``` to whole DataFrame. Every value then
+            depends on all the bars, so do not use it in a backtest.
             Default: ```False```
         ddof (int): By default, uses Pandas ```ddof=1```.
             For Numpy calculation, use ```0```. Default: ```1```

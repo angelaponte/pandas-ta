@@ -7,7 +7,7 @@ from pandas_ta.utils import v_bool, v_offset, v_pos_default, v_series
 
 
 def dpo(
-    close: Series, length: Int = None, centered: bool = True,
+    close: Series, length: Int = None, centered: bool = None,
     offset: Int = None, **kwargs: DictLike
 ) -> Series:
     """Detrend Price Oscillator
@@ -22,18 +22,20 @@ def dpo(
     Parameters:
         close (pd.Series): ```close``` Series
         length (int): The period. Default: ```20```
-        centered (bool): Shift the dpo back by ```int(0.5 * length) + 1```.
-            Set to ```False``` to remove data leakage. Default: ```True```
+        centered (bool): Shift the dpo back by ```int(0.5 * length) + 1```, so
+            that the cycles are where they are in the price. That uses later
+            bars. Default: ```False```
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
         fillna (value): ```pd.DataFrame.fillna(value)```
+        lookahead (bool): ```False``` is the same as ```centered=False```.
 
     Returns:
         (pd.Series): 1 column
 
     Danger: Possible Data Leak
-        Set ```centered=False``` to remove data leakage. See [Issue #60]( https://github.com/twopirllc/pandas-ta/issues/60#).
+        ```centered=True``` uses later bars. Do not use it in a backtest.
     """
     # Validate
     length = v_pos_default(length, 20)
@@ -42,7 +44,8 @@ def dpo(
     if close is None:
         return
 
-    centered = v_bool(centered, True)
+    centered = v_bool(centered, False) \
+        and v_bool(kwargs.get("lookahead"), True)
     offset = v_offset(offset)
 
     # Calculate

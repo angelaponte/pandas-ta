@@ -182,8 +182,16 @@ def test_ifisher_values(amp):
     pdt.assert_series_equal(result.iloc[:, 0], expected, check_names=False)
     pdt.assert_series_equal(result.iloc[:, 1], expected.shift(1), check_names=False)
     # Mapped to [-1, 1]
-    result = ta.ifisher(Series([nan, 0, 50, 100])).iloc[:, 0]
+    x = Series([nan, 0, 50, 100])
+    result = ta.ifisher(x, lookahead=True).iloc[:, 0]
     np.testing.assert_allclose(result, [nan, tanh(-1), 0, tanh(1)], atol=1e-12)
+    # With the minimum and maximum until each bar
+    x = Series([nan, 0.5, -1, 1, 3, 1, 5, 2])
+    result = ta.ifisher(x).iloc[:, 0]
+    np.testing.assert_allclose(
+        result, np.tanh([nan, 0.5, -1, 1, 1, 0, 1, 0]), atol=1e-12
+    )
+    assert ta.ifisher(Series([7.0, 7.0])) is None
 
 
 def test_percent_rank():
@@ -317,26 +325,30 @@ def test_signals_values():
 
 def test_tsignals():
     trend = Series([0, 1, 1, 0, nan, 1])
-    result = ta.tsignals(trend)
+    result = ta.tsignals(trend, trade_offset=0)
     assert result.TS_Trends.tolist() == [0, 1, 1, 0, 0, 1]
     assert result.TS_Trades.tolist() == [0, 1, 0, -1, 0, 1]
     assert result.TS_Entries.tolist() == [0, 1, 0, 0, 0, 1]
     assert result.TS_Exits.tolist() == [0, 0, 0, 1, 0, 0]
 
-    later = ta.tsignals(trend, trade_offset=1, asbool=True)
+    later = ta.tsignals(trend, asbool=True)
     assert later.TS_Entries.tolist() == [False, False, True, False, False, False]
     assert later.TS_Exits.tolist() == [False, False, False, False, True, False]
-    assert ta.tsignals(trend, offset=1, fillna=0).TS_Trades.tolist() \
+    assert ta.tsignals(trend, trade_offset=0, offset=1, fillna=0).TS_Trades.tolist() \
         == [0, 0, 1, 0, -1, 0]
     assert ta.tsignals(None) is None
 
 
 def test_xsignals():
     source = Series([10, 30, 50, 90, 70, 10, 30, 40])
-    result = ta.xsignals(source, 20, 80)
+    result = ta.xsignals(source, 20, 80, trade_offset=0)
     # In at 30 (above 20), out at 70 (below 80) and in again at the last 30
     assert result.TS_Trends.tolist() == [0, 1, 1, 1, 0, 0, 1, 1]
     assert result.TS_Trades.tolist() == [0, 1, 0, 0, -1, 0, 1, 0]
+
+    # By default, the trade is on the bar after the signal
+    assert ta.xsignals(source, 20, 80).TS_Trades.tolist() \
+        == [0, 0, 1, 0, 0, -1, 0, 1]
 
     short = ta.xsignals(source, 20, 80, long=False)
     assert short.TS_Trends.tolist() == [1, 0, 0, 0, 1, 1, 0, 0]

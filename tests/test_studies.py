@@ -10,7 +10,7 @@ categories = DataFrame().ta.categories() + \
 [pytest.param(ta.CommonStudy, id="common"), pytest.param(ta.AllStudy, id="all")]
 
 # +/- when adding/removing indicators
-ALL_COLUMNS = 439
+ALL_COLUMNS = 438
 
 
 
@@ -33,7 +33,7 @@ def test_common_study_props(common_study):
 
 
 @pytest.mark.parametrize("category,columns", [
-    ("candle", 70), ("cycle", 15), ("momentum", 119), ("overlap", 82),
+    ("candle", 70), ("cycle", 15), ("momentum", 119), ("overlap", 81),
     ("performance", 5), ("statistics", 19), ("trend", 53),
     ("volatility", 45), ("volume", 33),
     pytest.param(ta.AllStudy, ALL_COLUMNS, id=f"all-{ALL_COLUMNS}"),
@@ -91,7 +91,7 @@ def test_study_custom_e_talib(df, custom_study_e, talib):
 
 @pytest.mark.parametrize("talib", [False, True])
 def test_study_all_multirun_talib(df, all_study, talib):
-    new_columns = 851  # +/- when adding/removing indicators
+    new_columns = 850  # +/- when adding/removing indicators
     initial_columns = df.shape[1]
     df.ta.study(all_study, length=10, cores=0, talib=talib)
     df.ta.study(all_study, length=50, cores=0, talib=talib)

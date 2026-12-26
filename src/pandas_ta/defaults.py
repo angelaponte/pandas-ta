@@ -8,6 +8,10 @@ arguments, results or column names. They are only used if they are selected:
 * For a DataFrame: ```df.ta.defaults = "classic"```
 * For one call: ```ta.ssf(df.close, defaults="classic")```
 
+Some defaults of Pandas TA Classic use later bars, so they are not suitable for
+backtesting: ```dpo```, ```ichimoku```, ```ifisher```, ```tos_stdevall```,
+```zigzag``` and the trades of ```tsignals``` and ```xsignals```.
+
 The names of the columns are independent of this setting when they are read:
 ```df.ta["LINREGm_14"]``` and ```df.ta["LRm_14"]``` find the same column.
 """
@@ -121,12 +125,15 @@ _CLASSIC: Dict[str, Dict[str, Any]] = {
     "cdl_pattern": {"signed": True},
     "cksp": {"tvmode": True},
     "decay": {"length": 5},
+    "dpo": {"centered": True},
     "hilo": {"hold": False},
     "hwc": {"channels": False},
     "ichimoku": {
         "displacement": lambda known: known.get("kijun") or 26,
-        "append_span": False
+        "append_span": False,
+        "include_chikou": True
     },
+    "ifisher": {"lookahead": True},
     "macdfix": {"exact": False},
     "nvi": {"compound": True},
     "pvi": {"initial": 1000, "average": False},
@@ -136,8 +143,12 @@ _CLASSIC: Dict[str, Dict[str, Any]] = {
     "stdev": {"ddof": 0},
     "stoch": {"histogram": False},
     "stochf": {"k": 5},
+    "tos_stdevall": {"lookahead": True},
+    "tsignals": {"trade_offset": 0},
     "variance": {"ddof": 0},
     "vwmacd": {"mamode": "vwma"},
+    "xsignals": {"trade_offset": 0},
+    "zigzag": {"backtest": False},
     "zscore": {"ddof": 1},
 }
 
@@ -275,9 +286,11 @@ def with_defaults(function: Callable) -> Callable:
 def install(package: Any, categories: List[str]) -> None:
     """Replaces the indicators of the categories by those with the
     ```defaults``` argument, in every module where a user can find them."""
-    for category in categories:
+    names = {x: getattr(package, x).__all__ for x in categories}
+    names["utils"] = ["ifisher", "tsignals", "xsignals"]
+    for category in names:
         module = getattr(package, category)
-        for name in module.__all__:
+        for name in names[category]:
             function = getattr(module, name)
             if not callable(function) or hasattr(function, "has_defaults"):
                 continue

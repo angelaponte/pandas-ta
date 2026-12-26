@@ -251,9 +251,10 @@ def test_zigzag(df):
     assert isinstance(result, DataFrame)
     assert result.name == "ZIGZAG_5.0%_10"
     pdt.assert_frame_equal(ta.zigzag(df.high, df.low, df.close), result)
+    pdt.assert_frame_equal(ta.zigzag(df.high, df.low, backtest=True), result)
 
     high, low = sample_data.high, sample_data.low
-    result = ta.zigzag(high, low).dropna()
+    result = ta.zigzag(high, low, backtest=False).dropna()
     swing, value = result.iloc[:, 0], result.iloc[:, 1]
     assert result.shape[0] > 100
 

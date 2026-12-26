@@ -250,7 +250,8 @@ def zigzag(
         close (pd.Series): ```close``` Series. Default: ```None```
         legs (int): Number of legs (> 2). Default: ```10```
         deviation (float): Reversal deviation percentage. Default: ```5```
-        backtest (bool): Default: ```False```
+        backtest (bool): Return the swings when they are detected, see below.
+            ```False``` uses later bars. Default: ```True```
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
@@ -263,11 +264,13 @@ def zigzag(
         When ```deviation=10```, it shows movements greater than ```10%```.
 
     Note: Backtest Mode
-        Ensures the DataFrame is safe for backtesting. By default, swing
-        points are returned on the pivot index. Intermediate swings are
-        not returned at all. This mode swing detection is placed on the bar
-        that would have been detected. Furthermore, changes in swing levels
-        are also included instead of only the final value.
+        By default, the DataFrame is safe for backtesting: a swing is on the
+        bar where it is detected, and changes in swing levels are also included
+        instead of only the final value.
+
+        With ```backtest=False``` the swings are on the bar of the pivot, some
+        bars before they can be known, and intermediate swings are not returned
+        at all. It is useful for charts. Do not use it in a backtest.
 
         * Use the following formula to get the true index of a pivot:
           ```p_i = i - int(floor(legs / 2))```
@@ -291,7 +294,7 @@ def zigzag(
 
     deviation = v_pos_default(deviation, 5.0)
     offset = v_offset(offset)
-    backtest = v_bool(backtest, False)
+    backtest = v_bool(backtest, True)
 
     if backtest:
         offset+=int(floor(legs/2))

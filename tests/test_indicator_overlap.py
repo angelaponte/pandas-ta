@@ -511,8 +511,10 @@ def test_ext_hwma(df):
 
 def test_ext_ichimoku(df):
     df.ta.ichimoku(append=True)
-    columns = ["ISA_9", "ISB_26", "ITS_9", "IKS_26", "ICS_26"]
-    assert list(df.columns[-5:]) == columns
+    columns = ["ISA_9", "ISB_26", "ITS_9", "IKS_26"]
+    assert list(df.columns[-4:]) == columns
+    df.ta.ichimoku(include_chikou=True, append=True)
+    assert df.columns[-1] == "ICS_26"
 
 
 def test_ext_jma(df):
