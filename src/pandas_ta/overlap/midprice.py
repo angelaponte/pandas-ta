@@ -44,7 +44,7 @@ def midprice(
     offset = v_offset(offset)
 
     # Calculate
-    if Imports["talib"] and mode_tal:
+    if Imports["talib"] and mode_tal and min_periods == length:
         from talib import MIDPRICE
         midprice = MIDPRICE(high, low, length)
     else:

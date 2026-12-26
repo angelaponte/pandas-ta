@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
 from pandas import Series
 from pandas_ta._typing import Array, DictLike, Int, IntFloat
-from pandas_ta.maps import Imports
 from pandas_ta.momentum.rsi import rsi
 from pandas_ta.utils import (
     consecutive_streak,
@@ -70,25 +69,14 @@ def crsi(
     np_close = close.to_numpy()
     streak = Series(consecutive_streak(np_close), index=close.index)
 
-    if Imports["talib"] and mode_tal:
-        from talib import RSI
-        _rsi = RSI(close, rsi_length)
-        _streak_rsi = RSI(streak, streak_length)
-    else:
-        # Both TA-lib and Pandas-TA use the Wilder's RSI
-        # and its smoothing function
-        _rsi = rsi(
-            close, length=rsi_length, scalar=scalar, talib=talib,
-            drift=drift, offset=offset, **kwargs
-        )
-
-        _streak_rsi = rsi(
-            streak, length=streak_length, scalar=scalar, talib=talib,
-            drift=drift, offset=offset, **kwargs
-        )
+    # The scalar is applied to the average of the three components
+    _rsi = rsi(close, length=rsi_length, talib=mode_tal, drift=drift)
+    _streak_rsi = rsi(
+        streak, length=streak_length, talib=mode_tal, drift=drift
+    )
 
     _crsi = (_rsi + _streak_rsi + percent_rank(close, rank_length)) / 3.0
-    crsi = Series(_crsi, index=close.index)
+    crsi = Series(0.01 * scalar * _crsi, index=close.index)
 
     # Offset
     if offset != 0:

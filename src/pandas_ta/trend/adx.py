@@ -102,7 +102,9 @@ def adx(
     pos = pos.apply(zero)
     neg = neg.apply(zero)
 
-    if not mode_tv and Imports["talib"] and mode_tal and length > 1:
+    if not mode_tv and Imports["talib"] and mode_tal and length > 1 \
+        and signal_length == length and scalar == 100 \
+        and mamode == "rma" and drift == 1:
         from talib import ADX, MINUS_DI, PLUS_DI
         adx = ADX(high, low, close, length)
         dmp = PLUS_DI(high, low, close, length)

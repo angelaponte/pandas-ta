@@ -64,7 +64,7 @@ def ppo(
     # Calculate
     if Imports["talib"] and mode_tal:
         from talib import PPO
-        ppo = PPO(close, fast, slow, tal_ma(mamode))
+        ppo = 0.01 * scalar * PPO(close, fast, slow, tal_ma(mamode))
     else:
         fastma = ma(mamode, close, length=fast, talib=mode_tal)
         slowma = ma(mamode, close, length=slow, talib=mode_tal)

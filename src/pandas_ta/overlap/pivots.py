@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-from numpy import greater, nan, zeros_like
+from numpy import nan, where, zeros_like
 from numba import njit
-from pandas import DataFrame, DateOffset, Series, infer_freq
+from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike
 from pandas_ta.utils import (
     nb_nonzero_range,
@@ -11,12 +11,10 @@ from pandas_ta.utils import (
 )
 
 # Support for Pandas v1.4.x and v2.2.x
-td_mapping = {
-    'Y': 'years',
-    'YE': 'years',
-    'M': 'months',
-    'ME': 'months',
-    'D': 'days',
+# Anchor to Pandas' Period alias
+period_mapping = {
+    "B": "D", "ME": "M", "QE": "Q", "YE": "Y",
+    "H": "h", "T": "min", "MIN": "min", "S": "s"
 }
 
 
@@ -59,12 +57,14 @@ def pivot_classic(high, low, close):
 
 @njit(cache=True)
 def pivot_demark(open_, high, low, close):
-    if (open_ == close).all():
-        tp = 0.25 * (high + low + 2 * close)
-    elif greater(close, open_).all():
-        tp = 0.25 * (2 * high + low + close)
-    else:
-        tp = 0.25 * (high + 2 * low + close)
+    # Each period has it's own condition
+    tp = where(
+        close == open_, 0.25 * (high + low + 2 * close),
+        where(
+            close > open_,
+            0.25 * (2 * high + low + close), 0.25 * (high + 2 * low + close)
+        )
+    )
 
     s1 = 2 * tp - high
     r1 = 2 * tp - low
@@ -95,13 +95,13 @@ def pivot_traditional(high, low, close):
 
     s1 = 2 * tp - high
     s2 = tp - hl_range
-    s3 = tp - 2 * hl_range
-    s4 = tp - 2 * hl_range
+    s3 = 2 * tp - (2 * high - low)
+    s4 = 3 * tp - (3 * high - low)
 
     r1 = 2 * tp - low
     r2 = tp +  hl_range
-    r3 = tp + 2 * hl_range
-    r4 = tp + 2 * hl_range
+    r3 = 2 * tp + (high - 2 * low)
+    r4 = 3 * tp + (high - 3 * low)
 
     return tp, s1, s2, s3, s4, r1, r2, r3, r4
 
@@ -179,31 +179,35 @@ def pivots(
         return
 
     dt_index = close.index
-    freq = infer_freq(dt_index)
 
     if anchor and isinstance(anchor, str) and len(anchor) >= 1:
         anchor = anchor.upper()
     else:
         anchor = "D"
 
-    # Resample if freq does not match the anchor
-    if freq is not anchor:
-        df = DataFrame(
-            data={
-                "open": open_.resample(anchor).first(),
-                "high": high.resample(anchor).max(),
-                "low": low.resample(anchor).min(),
-                "close": close.resample(anchor).last()
-            }
-        )
-        df.dropna(inplace=True)
-    else:
-        df = DataFrame(
-            data={"open": open_, "high": high, "low": low, "close": close},
-            index=dt_index
-        )
+    naive_index = dt_index.tz_localize(None)  # Local (exchange) time
+    try:
+        if anchor[0].isdigit():  # i.e. 4H
+            periods = naive_index.floor(anchor.lower())
+        else:
+            periods = naive_index.to_period(period_mapping.get(anchor, anchor))
+    except ValueError:
+        print(f"[!] Unsupported time anchor {anchor}.")
+        return
+
+    # The ohlc of each anchor period
+    df = DataFrame(
+        data={"open": open_, "high": high, "low": low, "close": close}
+    ).set_axis(periods).groupby(level=0).agg(
+        {"open": "first", "high": "max", "low": "min", "close": "last"}
+    ).dropna()
+
+    if df.empty:
+        return
 
     np_open = df.open.to_numpy()
+    # Woodie uses the open of the period that the pivots are for
+    np_open_next = df.open.shift(-1).to_numpy()
     np_high = df.high.to_numpy()
     np_low = df.low.to_numpy()
     np_close = df.close.to_numpy()
@@ -230,7 +234,7 @@ def pivots(
 
     elif method == "woodie":
         tp, s1, s2, s3, s4, r1, r2, r3, r4 = \
-            pivot_woodie(np_open, np_high, np_low)
+            pivot_woodie(np_open_next, np_high, np_low)
 
     else: # Traditional
         tp, s1, s2, s3, s4, r1, r2, r3, r4 = \
@@ -244,19 +248,21 @@ def pivots(
     df[f"{_props}_R1"], df[f"{_props}_R2"] = r1, r2
     df[f"{_props}_R3"], df[f"{_props}_R4"] = r3, r4
 
-    time_unit = td_mapping.get(anchor.upper(), None)
-    if time_unit:
-        time_delta = DateOffset(**{time_unit: 1})
-        df.index = df.index + time_delta
-    else:
-        print(f"[!] Unsupported time anchor {anchor}.")
+    # Pivots are for the period that follows, i.e. the next bar's period
+    df = df.shift(1).reindex(periods)
+    df.index = dt_index
 
-    if freq is not anchor:
-        df = df.reindex(dt_index, method="ffill")
     df = df.iloc[:,4:]
 
     if method in ["demark", "fibonacci"]:
-        df.drop(columns=[x for x in df.columns if all(df[x].isna())], inplace=True)
+        unused = ["S4", "R4"]
+        if method == "demark":
+            unused += ["S2", "S3", "R2", "R3"]
+        df = df.drop(columns=[f"{_props}_{x}" for x in unused])
+
+    # Fill
+    if "fillna" in kwargs:
+        df = df.fillna(kwargs["fillna"])
 
     df.name = _props
     df.category = "overlap"

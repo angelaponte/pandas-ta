@@ -64,9 +64,9 @@ def rsi(
     offset = v_offset(offset)
 
     # Calculate
-    if Imports["talib"] and mode_tal:
+    if Imports["talib"] and mode_tal and mamode == "rma" and drift == 1:
         from talib import RSI
-        rsi = RSI(close, length)
+        rsi = 0.01 * scalar * RSI(close, length)
     else:
         negative = close.diff(drift)
         positive = negative.copy()

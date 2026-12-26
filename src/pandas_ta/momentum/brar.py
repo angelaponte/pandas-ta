@@ -72,7 +72,7 @@ def brar(
     # Offset
     if offset != 0:
         ar = ar.shift(offset)
-        br = ar.shift(offset)
+        br = br.shift(offset)
 
     # Fill
     if "fillna" in kwargs:

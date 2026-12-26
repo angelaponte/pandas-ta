@@ -133,6 +133,26 @@ def squeeze_pro(
     squeeze_off_wide = (bbd.l < kch_wide.l) & (bbd.u > kch_wide.u)
     no_squeeze = ~squeeze_on_wide & ~squeeze_off_wide
 
+    if asint:
+        squeeze_on_wide = squeeze_on_wide.astype(int)
+        squeeze_on_narrow = squeeze_on_narrow.astype(int)
+        squeeze_on_normal = squeeze_on_normal.astype(int)
+        squeeze_off_wide = squeeze_off_wide.astype(int)
+        no_squeeze = no_squeeze.astype(int)
+
+    if prenan:
+        nanlength = max(bb_length, kc_length) - 2
+        squeeze_on_wide = squeeze_on_wide.astype(float if asint else object)
+        squeeze_on_wide.iloc[:nanlength] = nan
+        squeeze_on_narrow = squeeze_on_narrow.astype(float if asint else object)
+        squeeze_on_narrow.iloc[:nanlength] = nan
+        squeeze_on_normal = squeeze_on_normal.astype(float if asint else object)
+        squeeze_on_normal.iloc[:nanlength] = nan
+        squeeze_off_wide = squeeze_off_wide.astype(float if asint else object)
+        squeeze_off_wide.iloc[:nanlength] = nan
+        no_squeeze = no_squeeze.astype(float if asint else object)
+        no_squeeze.iloc[:nanlength] = nan
+
     # Offset
     if offset != 0:
         squeeze = squeeze.shift(offset)
@@ -156,21 +176,6 @@ def squeeze_pro(
     _props += f"_{bb_length}_{bb_std}_{kc_length}_{kc_scalar_wide}_{kc_scalar_normal}_{kc_scalar_narrow}"
     squeeze.name = f"SQZPRO{_props}"
 
-    if asint:
-        squeeze_on_wide = squeeze_on_wide.astype(int)
-        squeeze_on_narrow = squeeze_on_narrow.astype(int)
-        squeeze_on_normal = squeeze_on_normal.astype(int)
-        squeeze_off_wide = squeeze_off_wide.astype(int)
-        no_squeeze = no_squeeze.astype(int)
-
-    if prenan:
-        nanlength = max(bb_length, kc_length) - 2
-        squeeze_on_wide[:nanlength] = nan
-        squeeze_on_narrow[:nanlength] = nan
-        squeeze_on_normal[:nanlength] = nan
-        squeeze_off_wide[:nanlength] = nan
-        no_squeeze[:nanlength] = nan
-
     data = {
         squeeze.name: squeeze,
         f"SQZPRO_ON_WIDE": squeeze_on_wide,
@@ -185,16 +190,12 @@ def squeeze_pro(
 
     # More Detail
     if detailed:
-        pos_squeeze = squeeze[squeeze >= 0]
-        neg_squeeze = squeeze[squeeze < 0]
+        # Compared to the prior bar, which may have the opposite sign
+        inc, dec = unsigned_differences(squeeze, asint=True)
+        pos, neg = (squeeze >= 0).astype(int), (squeeze < 0).astype(int)
 
-        pos_inc, pos_dec = unsigned_differences(pos_squeeze, asint=True)
-        neg_inc, neg_dec = unsigned_differences(neg_squeeze, asint=True)
-
-        pos_inc *= squeeze
-        pos_dec *= squeeze
-        neg_dec *= squeeze
-        neg_inc *= squeeze
+        pos_inc, pos_dec = pos * inc * squeeze, pos * dec * squeeze
+        neg_inc, neg_dec = neg * inc * squeeze, neg * dec * squeeze
 
         pos_inc.replace(0, nan, inplace=True)
         pos_dec.replace(0, nan, inplace=True)

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from time import localtime, perf_counter
 
 from pandas import DataFrame, Series, Timestamp, to_datetime
@@ -45,12 +45,11 @@ def df_month_to_date(df: DataFrame) -> DataFrame:
 def df_quarter_to_date(df: DataFrame) -> DataFrame:
     """Yields the Quarter-to-Date (QTD) DataFrame"""
     now = Timestamp.now()
-    for m in [1, 4, 7, 10]:
-        if now.month <= m:
-            in_qtr = df.index >= datetime(now.year, m, 1).strftime("%Y-%m-01")
-            if any(in_qtr):
-                return df[in_qtr]
-    return df[df.index >= now.strftime("%Y-%m-01")]
+    first_month = 3 * ((now.month - 1) // 3) + 1
+    in_qtr = df.index >= f"{now.year}-{first_month:02d}-01"
+    if any(in_qtr):
+        return df[in_qtr]
+    return df
 
 
 def df_year_to_date(df: DataFrame) -> DataFrame:
@@ -74,21 +73,24 @@ def get_time(
     """Returns Current Time, Day of the Year and Percentage, and the current
     time of the selected Exchange."""
     tz = EXCHANGE_TZ["NYSE"]  # Default is NYSE (Eastern Time Zone)
-    if isinstance(exchange, str):
-        exchange = exchange.upper()
-        tz = EXCHANGE_TZ[exchange]
+    exchange = exchange.upper() if isinstance(exchange, str) else "NYSE"
+    if exchange not in EXCHANGE_TZ:
+        exchange = "NYSE"
+    tz = EXCHANGE_TZ[exchange]
 
     # today = Timestamp.utcnow()
     today = Timestamp.now()
     date = f"{today.day_name()} {today.month_name()} {today.day}, {today.year}"
 
-    _today = today.timetuple()
-    exchange_time = f"{(_today.tm_hour + tz) % 24}:{_today.tm_min:02d}:{_today.tm_sec:02d}"
+    # EXCHANGE_TZ has fixed offsets from UTC (no daylight saving), not local time
+    _now = datetime.now(timezone.utc) + timedelta(hours=tz)
+    exchange_time = f"{_now.hour}:{_now.minute:02d}:{_now.second:02d}"
 
     if full:
         lt = localtime()
         local_ = f"Local: {lt.tm_hour}:{lt.tm_min:02d}:{lt.tm_sec:02d} {lt.tm_zone}"
-        doy = f"Day {today.dayofyear}/365 ({100 * round(today.dayofyear/365, 2):.2f}%)"
+        day, days = today.day_of_year, 366 if today.is_leap_year else 365
+        doy = f"Day {day}/{days} ({100 * round(day / days, 2):.2f}%)"
         exchange_ = f"{exchange}: {exchange_time}"
 
         s = f"{date}, {exchange_}, {local_}, {doy}"
@@ -109,7 +111,7 @@ def total_time(df: DataFrame, tf: str = "years") -> Float:
         "months": time_diff.days / 30.417,
         "weeks": time_diff.days / 7,
         "days": time_diff.days,
-        "hours": time_diff.days * 24,
+        "hours": time_diff.total_seconds() / 3600,
         "minutes": time_diff.total_seconds() / 60,
         "seconds": time_diff.total_seconds()
     }

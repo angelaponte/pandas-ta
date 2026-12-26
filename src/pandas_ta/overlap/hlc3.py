@@ -49,9 +49,9 @@ def hlc3(
     if offset != 0:
         hlc3 = hlc3.shift(offset)
 
-        # Fill
-        if "fillna" in kwargs:
-            hlc3.fillna(kwargs["fillna"], inplace=True)
+    # Fill
+    if "fillna" in kwargs:
+        hlc3.fillna(kwargs["fillna"], inplace=True)
 
     # Name and Category
     hlc3.name = "HLC3"

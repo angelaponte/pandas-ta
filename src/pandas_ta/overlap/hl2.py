@@ -41,9 +41,9 @@ def hl2(
     if offset != 0:
         hl2 = hl2.shift(offset)
 
-        # Fill
-        if "fillna" in kwargs:
-            hl2.fillna(kwargs["fillna"], inplace=True)
+    # Fill
+    if "fillna" in kwargs:
+        hl2.fillna(kwargs["fillna"], inplace=True)
 
     # Name and Category
     hl2.name = "HL2"

@@ -42,12 +42,6 @@ def true_range(
 
     Returns:
         (pd.Series): 1 column
-
-    Warning:
-        TA-Lib Correlation: ```np.float64(0.9999999999999999)```
-
-    Tip:
-        Corrective contributions welcome!
     """
     # Validate
     _length = 1
@@ -64,7 +58,7 @@ def true_range(
     offset = v_offset(offset)
 
     # Calculate
-    if Imports["talib"] and mode_tal:
+    if Imports["talib"] and mode_tal and drift == 1:
         from talib import TRANGE
         true_range = TRANGE(high, low, close)
     else:

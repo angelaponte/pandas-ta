@@ -51,17 +51,17 @@ def donchian(
     upper = high.rolling(upper_length, min_periods=umin_periods).max()
     mid = 0.5 * (lower + upper)
 
-    # Fill
-    if "fillna" in kwargs:
-        lower.fillna(kwargs["fillna"], inplace=True)
-        mid.fillna(kwargs["fillna"], inplace=True)
-        upper.fillna(kwargs["fillna"], inplace=True)
-
     # Offset
     if offset != 0:
         lower = lower.shift(offset)
         mid = mid.shift(offset)
         upper = upper.shift(offset)
+
+    # Fill
+    if "fillna" in kwargs:
+        lower.fillna(kwargs["fillna"], inplace=True)
+        mid.fillna(kwargs["fillna"], inplace=True)
+        upper.fillna(kwargs["fillna"], inplace=True)
 
     # Name and Category
     lower.name = f"DCL_{lower_length}_{upper_length}"

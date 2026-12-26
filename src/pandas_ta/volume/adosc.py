@@ -63,8 +63,11 @@ def adosc(
     mode_tal = v_talib(talib)
     offset = v_offset(offset)
 
+    # fillna is only applied to the final result
+    _kwargs = {k: v for k, v in kwargs.items() if k not in ["fillna", "length"]}
+
     # Calculate
-    if Imports["talib"] and mode_tal:
+    if Imports["talib"] and mode_tal and open_ is None:
         from talib import ADOSC
         adosc = ADOSC(high, low, close, volume, fast, slow)
     else:
@@ -76,8 +79,8 @@ def adosc(
             high=high, low=low, close=close, volume=volume,
             open_=open_, talib=mode_tal
         )
-        fast_ad = ema(close=ad_, length=fast, **kwargs, talib=mode_tal)
-        slow_ad = ema(close=ad_, length=slow, **kwargs, talib=mode_tal)
+        fast_ad = ema(close=ad_, length=fast, **_kwargs, talib=mode_tal)
+        slow_ad = ema(close=ad_, length=slow, **_kwargs, talib=mode_tal)
         adosc = fast_ad - slow_ad
 
     # Offset

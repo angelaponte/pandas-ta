@@ -61,7 +61,7 @@ def rwi(
     # Calculate
     atr_ = atr(
         high=high, low=low, close=close,
-        length=length, mamode=mamode, talib=mode_tal
+        length=length, mamode=mamode, talib=mode_tal, drift=drift
     )
     if all(isnan(atr_)):
         return  # Emergency Break

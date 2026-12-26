@@ -37,9 +37,12 @@ def zscore(
     std = v_lowerbound(std, 1, 1.0)
     offset = v_offset(offset)
 
+    # fillna is only applied to the final result
+    _kwargs = {k: v for k, v in kwargs.items() if k not in ["fillna", "length"]}
+
     # Calculate
-    std *= stdev(close=close, length=length, **kwargs)
-    mean = sma(close=close, length=length, **kwargs)
+    std *= stdev(close=close, length=length, **_kwargs)
+    mean = sma(close=close, length=length, **_kwargs)
     zscore = (close - mean) / std
 
     # Offset

@@ -2,9 +2,8 @@
 from pandas import Series
 from pandas_ta.overlap import sma
 from pandas_ta._typing import DictLike, Int, IntFloat
-from pandas_ta.utils import high_low_range, v_percent
-from pandas_ta.utils import real_body, v_offset, v_pos_default
-from pandas_ta.utils import v_bool, v_scalar, v_series
+from pandas_ta.utils import v_bool, v_offset, v_percent
+from pandas_ta.utils import v_pos_default, v_scalar, v_series
 
 
 
@@ -28,7 +27,7 @@ def cdl_doji(
         low (pd.Series): ```low``` Series
         close (pd.Series): ```close``` Series
         length (int): The period. Default: ```10```
-        factor (float): Doji value. Default: ```100```
+        factor (float): Doji value. Default: ```10```
         scalar (float): Scalar. Default: ```100```
         asint (bool): Returns as ```Int```. Default: ```True```
         offset (int): Post shift. Default: ```0```
@@ -41,12 +40,6 @@ def cdl_doji(
 
     Returns:
         (pd.Series): 1 column
-
-    Warning:
-        TA-Lib Correlation: ```np.float64(0.9434563530497265)```
-
-    Tip:
-        Corrective contributions welcome!
     """
     # Validate
     length = v_pos_default(length, 10)
@@ -65,13 +58,14 @@ def cdl_doji(
     naive = kwargs.pop("naive", False)
 
     # Calculate
-    body = real_body(open_, close).abs()
-    hl_range = high_low_range(high, low).abs()
-    hl_range_avg = sma(hl_range, length)
-    doji = body < 0.01 * factor * hl_range_avg
+    body = (close - open_).abs()
+    hl_range = high - low
+    # The average of the previous bars, it does not include the current bar
+    hl_range_avg = sma(hl_range, length).shift(1)
+    doji = body <= 0.01 * factor * hl_range_avg
 
     if naive:
-        doji.iat[:length] = body < 0.01 * factor * hl_range
+        doji.iloc[:length] = (body <= 0.01 * factor * hl_range).iloc[:length]
     if asint:
         doji = scalar * doji.astype(int)
 

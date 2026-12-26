@@ -7,7 +7,7 @@ import talib as tal
 
 import pandas_ta as ta
 
-from .config import CORRELATION, CORRELATION_THRESHOLD, error_analysis, sample_data
+from .config import sample_data
 
 
 
@@ -25,24 +25,17 @@ def test_alma(df):
 
 
 def test_dema(df):
-    result = ta.dema(df.close, talib=False)
+    # Recursive: the initial values depend on the start, afterwards they converge
+    result = ta.dema(sample_data.close, talib=False)
     assert isinstance(result, Series)
     assert result.name == "DEMA_10"
-
-    try:
-        expected = tal.DEMA(df.close, 10)
-        pdt.assert_series_equal(result, expected, check_names=False)
-    except AssertionError:
-        try:
-            corr = ta.utils.df_error_analysis(result, expected)
-            print(f"{corr=}")
-            assert corr > CORRELATION_THRESHOLD
-        except Exception as ex:
-            error_analysis(result, CORRELATION, ex)
+    expected = tal.DEMA(sample_data.close, 10)
+    pdt.assert_series_equal(
+        result.iloc[300:], expected.iloc[300:], check_names=False
+    )
 
     result = ta.dema(df.close)
-    assert isinstance(result, Series)
-    assert result.name == "DEMA_10"
+    pdt.assert_series_equal(result, tal.DEMA(df.close, 10), check_names=False)
 
 
 def test_ema(df):
@@ -50,16 +43,8 @@ def test_ema(df):
     assert isinstance(result, Series)
     assert result.name == "EMA_10"
 
-    try:
-        expected = tal.EMA(df.close, 10)
-        pdt.assert_series_equal(result, expected, check_names=False)
-    except AssertionError:
-        try:
-            corr = ta.utils.df_error_analysis(result, expected)
-            print(f"{corr=}")
-            assert corr > CORRELATION_THRESHOLD
-        except Exception as ex:
-            error_analysis(result, CORRELATION, ex)
+    expected = tal.EMA(df.close, 10)
+    pdt.assert_series_equal(result, expected, check_names=False)
 
     result = ta.ema(df.close, talib=True)
     assert isinstance(result, Series)
@@ -101,16 +86,8 @@ def test_hlc3(df):
     assert isinstance(result, Series)
     assert result.name == "HLC3"
 
-    try:
-        expected = tal.TYPPRICE(df.high, df.low, df.close)
-        pdt.assert_series_equal(result, expected, check_names=False)
-    except AssertionError:
-        try:
-            corr = ta.utils.df_error_analysis(result, expected)
-            print(f"{corr=}")
-            assert corr > CORRELATION_THRESHOLD
-        except Exception as ex:
-            error_analysis(result, CORRELATION, ex)
+    expected = tal.TYPPRICE(df.high, df.low, df.close)
+    pdt.assert_series_equal(result, expected, check_names=False)
 
     result = ta.hlc3(df.high, df.low, df.close)
     assert isinstance(result, Series)
@@ -162,16 +139,8 @@ def test_linreg(df):
     assert isinstance(result, Series)
     assert result.name == "LINREG_14"
 
-    try:
-        expected = tal.LINEARREG(df.close)
-        pdt.assert_series_equal(result, expected, check_names=False)
-    except AssertionError:
-        try:
-            corr = ta.utils.df_error_analysis(result, expected)
-            print(f"{corr=}")
-            assert corr > CORRELATION_THRESHOLD
-        except Exception as ex:
-            error_analysis(result, CORRELATION, ex)
+    expected = tal.LINEARREG(df.close)
+    pdt.assert_series_equal(result, expected, check_names=False)
 
     result = ta.linreg(df.close, talib=True)
     assert isinstance(result, Series)
@@ -179,24 +148,16 @@ def test_linreg(df):
 
 
 def test_linreg_angle(df):
-    result = ta.linreg(df.close, angle=True, talib=False)
-    assert isinstance(result, Series)
-    assert result.name == "LINREGa_14"
-
-    try:
-        expected = tal.LINEARREG_ANGLE(df.close)
+    expected = tal.LINEARREG_ANGLE(df.close)  # degrees
+    for talib in (True, False):
+        result = ta.linreg(df.close, angle=True, degrees=True, talib=talib)
+        assert isinstance(result, Series)
+        assert result.name == "LINREGa_14"
         pdt.assert_series_equal(result, expected, check_names=False)
-    except AssertionError:
-        try:
-            corr = ta.utils.df_error_analysis(result, expected)
-            print(f"{corr=}")
-            assert corr > CORRELATION_THRESHOLD
-        except Exception as ex:
-            error_analysis(result, CORRELATION, ex)
 
-    result = ta.linreg(df.close, angle=True, talib=True)
-    assert isinstance(result, Series)
-    assert result.name == "LINREGa_14"
+        # Radians by default
+        result = ta.linreg(df.close, angle=True, talib=talib)
+        pdt.assert_series_equal(result, np.deg2rad(expected), check_names=False)
 
 
 def test_linreg_intercept(df):
@@ -204,16 +165,8 @@ def test_linreg_intercept(df):
     assert isinstance(result, Series)
     assert result.name == "LINREGb_14"
 
-    try:
-        expected = tal.LINEARREG_INTERCEPT(df.close)
-        pdt.assert_series_equal(result, expected, check_names=False)
-    except AssertionError:
-        try:
-            corr = ta.utils.df_error_analysis(result, expected)
-            print(f"{corr=}")
-            assert corr > CORRELATION_THRESHOLD
-        except Exception as ex:
-            error_analysis(result, CORRELATION, ex)
+    expected = tal.LINEARREG_INTERCEPT(df.close)
+    pdt.assert_series_equal(result, expected, check_names=False)
 
     result = ta.linreg(df.close, intercept=True, talib=True)
     assert isinstance(result, Series)
@@ -231,16 +184,8 @@ def test_linreg_slope(df):
     assert isinstance(result, Series)
     assert result.name == "LINREGm_14"
 
-    try:
-        expected = tal.LINEARREG_SLOPE(df.close)
-        pdt.assert_series_equal(result, expected, check_names=False)
-    except AssertionError:
-        try:
-            corr = ta.utils.df_error_analysis(result, expected)
-            print(f"{corr=}")
-            assert corr > CORRELATION_THRESHOLD
-        except Exception as ex:
-            error_analysis(result, CORRELATION, ex)
+    expected = tal.LINEARREG_SLOPE(df.close)
+    pdt.assert_series_equal(result, expected, check_names=False)
 
     result = ta.linreg(df.close, slope=True, talib=True)
     assert isinstance(result, Series)
@@ -296,16 +241,8 @@ def test_midpoint(df):
     assert isinstance(result, Series)
     assert result.name == "MIDPOINT_2"
 
-    try:
-        expected = tal.MIDPOINT(df.close, 2)
-        pdt.assert_series_equal(result, expected, check_names=False)
-    except AssertionError:
-        try:
-            corr = ta.utils.df_error_analysis(result, expected)
-            print(f"{corr=}")
-            assert corr > CORRELATION_THRESHOLD
-        except Exception as ex:
-            error_analysis(result, CORRELATION, ex)
+    expected = tal.MIDPOINT(df.close, 2)
+    pdt.assert_series_equal(result, expected, check_names=False)
 
     result = ta.midpoint(df.close)
     assert isinstance(result, Series)
@@ -317,16 +254,8 @@ def test_midprice(df):
     assert isinstance(result, Series)
     assert result.name == "MIDPRICE_2"
 
-    try:
-        expected = tal.MIDPRICE(df.high, df.low, 2)
-        pdt.assert_series_equal(result, expected, check_names=False)
-    except AssertionError:
-        try:
-            corr = ta.utils.df_error_analysis(result, expected)
-            print(f"{corr=}")
-            assert corr > CORRELATION_THRESHOLD
-        except Exception as ex:
-            error_analysis(result, CORRELATION, ex)
+    expected = tal.MIDPRICE(df.high, df.low, 2)
+    pdt.assert_series_equal(result, expected, check_names=False)
 
     result = ta.midprice(df.high, df.low)
     assert isinstance(result, Series)
@@ -375,16 +304,8 @@ def test_sma(df):
     assert isinstance(result, Series)
     assert result.name == "SMA_10"
 
-    try:
-        expected = tal.SMA(df.close, 10)
-        pdt.assert_series_equal(result, expected, check_names=False)
-    except AssertionError:
-        try:
-            corr = ta.utils.df_error_analysis(result, expected)
-            print(f"{corr=}")
-            assert corr > CORRELATION_THRESHOLD
-        except Exception as ex:
-            error_analysis(result, CORRELATION, ex)
+    expected = tal.SMA(df.close, 10)
+    pdt.assert_series_equal(result, expected, check_names=False)
 
     result = ta.sma(df.close, talib=True)
     assert isinstance(result, Series)
@@ -426,45 +347,31 @@ def test_swma(df):
 
 
 def test_t3(df):
-    result = ta.t3(df.close, talib=False)
+    # Recursive: the initial values depend on the start, afterwards they converge
+    result = ta.t3(sample_data.close, talib=False)
     assert isinstance(result, Series)
     assert result.name == "T3_10_0.7"
+    expected = tal.T3(sample_data.close, 10)
+    pdt.assert_series_equal(
+        result.iloc[300:], expected.iloc[300:], check_names=False
+    )
 
-    try:
-        expected = tal.T3(df.close, 10)
-        pdt.assert_series_equal(result, expected, check_names=False)
-    except AssertionError:
-        try:
-            corr = ta.utils.df_error_analysis(result, expected)
-            print(f"{corr=}")
-            assert corr > CORRELATION_THRESHOLD
-        except Exception as ex:
-            error_analysis(result, CORRELATION, ex)
-
-    result = ta.t3(df.close, talib=True)
-    assert isinstance(result, Series)
-    assert result.name == "T3_10_0.7"
+    result = ta.t3(df.close)
+    pdt.assert_series_equal(result, tal.T3(df.close, 10), check_names=False)
 
 
 def test_tema(df):
-    result = ta.tema(df.close, talib=False)
+    # Recursive: the initial values depend on the start, afterwards they converge
+    result = ta.tema(sample_data.close, talib=False)
     assert isinstance(result, Series)
     assert result.name == "TEMA_10"
+    expected = tal.TEMA(sample_data.close, 10)
+    pdt.assert_series_equal(
+        result.iloc[300:], expected.iloc[300:], check_names=False
+    )
 
-    try:
-        expected = tal.TEMA(df.close, 10)
-        pdt.assert_series_equal(result, expected, check_names=False)
-    except AssertionError:
-        try:
-            corr = ta.utils.df_error_analysis(result, expected)
-            print(f"{corr=}")
-            assert corr > CORRELATION_THRESHOLD
-        except Exception as ex:
-            error_analysis(result, CORRELATION, ex)
-
-    result = ta.tema(df.close, talib=True)
-    assert isinstance(result, Series)
-    assert result.name == "TEMA_10"
+    result = ta.tema(df.close)
+    pdt.assert_series_equal(result, tal.TEMA(df.close, 10), check_names=False)
 
 
 def test_trima(df):
@@ -472,16 +379,8 @@ def test_trima(df):
     assert isinstance(result, Series)
     assert result.name == "TRIMA_10"
 
-    try:
-        expected = tal.TRIMA(df.close, 10)
-        pdt.assert_series_equal(result, expected, check_names=False)
-    except AssertionError:
-        try:
-            corr = ta.utils.df_error_analysis(result, expected)
-            print(f"{corr=}")
-            assert corr > CORRELATION_THRESHOLD
-        except Exception as ex:
-            error_analysis(result, CORRELATION, ex)
+    expected = tal.TRIMA(df.close, 10)
+    pdt.assert_series_equal(result, expected, check_names=False)
 
     result = ta.trima(df.close, talib=True)
     assert isinstance(result, Series)
@@ -493,16 +392,8 @@ def test_tsf(df):
     assert isinstance(result, Series)
     assert result.name == "LINREG_14"
 
-    try:
-        expected = tal.TSF(df.close)
-        pdt.assert_series_equal(result, expected, check_names=False)
-    except AssertionError:
-        try:
-            corr = ta.utils.df_error_analysis(result, expected)
-            print(f"{corr=}")
-            assert corr > CORRELATION_THRESHOLD
-        except Exception as ex:
-            error_analysis(result, CORRELATION, ex)
+    expected = tal.TSF(df.close)
+    pdt.assert_series_equal(result, expected, check_names=False)
 
     result = ta.linreg(df.close, tsf=True, talib=True)
     assert isinstance(result, Series)
@@ -514,18 +405,20 @@ def test_vidya(df):
     assert isinstance(result, Series)
     assert result.name == "VIDYA_14"
 
-    try:
-        expected = ta.vidya(df.close, talib=True)
-        assert isinstance(expected, Series)
-        assert expected.name == "VIDYA_14"
-        pdt.assert_series_equal(result, expected, check_names=False)
-    except AssertionError:
-        try:
-            corr = ta.utils.df_error_analysis(result, expected)
-            print(f"{corr=}")
-            assert corr > CORRELATION_THRESHOLD
-        except Exception as ex:
-            error_analysis(result, CORRELATION, ex)
+    diff = df.close.diff()
+    k = (diff.rolling(14).sum() / diff.abs().rolling(14).sum()).abs() * 2 / 15
+    for talib in (True, False):
+        if talib:
+            k = 0.01 * tal.CMO(df.close).abs() * 2 / 15
+        expected, previous = [np.nan] * 14, 0
+        for i in range(14, df.shape[0]):
+            previous = k.iloc[i] * df.close.iloc[i] + (1 - k.iloc[i]) * previous
+            expected.append(previous)
+        result = ta.vidya(df.close, talib=talib)
+        pdt.assert_series_equal(
+            result, Series(expected, index=df.index), check_names=False
+        )
+        k = (diff.rolling(14).sum() / diff.abs().rolling(14).sum()).abs() * 2 / 15
 
 
 def test_wcp(df):
@@ -533,16 +426,8 @@ def test_wcp(df):
     assert isinstance(result, Series)
     assert result.name == "WCP"
 
-    try:
-        expected = tal.WCLPRICE(df.high, df.low, df.close)
-        pdt.assert_series_equal(result, expected, check_names=False)
-    except AssertionError:
-        try:
-            corr = ta.utils.df_error_analysis(result, expected)
-            print(f"{corr=}")
-            assert corr > CORRELATION_THRESHOLD
-        except Exception as ex:
-            error_analysis(result, CORRELATION, ex)
+    expected = tal.WCLPRICE(df.high, df.low, df.close)
+    pdt.assert_series_equal(result, expected, check_names=False)
 
     result = ta.wcp(df.high, df.low, df.close, talib=True)
     assert isinstance(result, Series)
@@ -554,16 +439,8 @@ def test_wma(df):
     assert isinstance(result, Series)
     assert result.name == "WMA_10"
 
-    try:
-        expected = tal.WMA(df.close, 10)
-        pdt.assert_series_equal(result, expected, check_names=False)
-    except AssertionError:
-        try:
-            corr = ta.utils.df_error_analysis(result, expected)
-            print(f"{corr=}")
-            assert corr > CORRELATION_THRESHOLD
-        except Exception as ex:
-            error_analysis(result, CORRELATION, ex)
+    expected = tal.WMA(df.close, 10)
+    pdt.assert_series_equal(result, expected, check_names=False)
 
     result = ta.wma(df.close, talib=True)
     assert isinstance(result, Series)

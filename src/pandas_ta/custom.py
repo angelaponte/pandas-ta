@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 import importlib
+import importlib.util
 import os
 import sys
 import types
@@ -92,6 +93,10 @@ def import_dir(path: str, verbose: bool = True):
 
     Import a directory of custom (proprietary) indicators into Pandas TA.
 
+    Danger:
+        This **runs** every Python file in the category sub-directories. Only
+        use it with directories that you trust and that others can not modify.
+
     Parameters:
         path (str): Full path to indicator directory.
         verbose (bool): Output process to STDOUT.
@@ -125,7 +130,7 @@ def import_dir(path: str, verbose: bool = True):
                     sys.path.append(d)
 
                 # (re)load the indicator module
-                module_functions = load_indicator_module(module_name)
+                module_functions = load_indicator_module(module_name, module)
 
                 # figure out which of the modules functions to bind to pandas_ta
                 _callable = module_functions.get(module_name, None)
@@ -154,9 +159,14 @@ def import_dir(path: str, verbose: bool = True):
                     )
 
 
-def load_indicator_module(name: str) -> dict:
+def load_indicator_module(name: str, path: str = None) -> dict:
     """
      Helper function to (re)load an indicator module.
+
+    Parameters:
+        name (str): Name of the module.
+        path (str): File path of the module. If not given, ```name``` is
+            imported from the Python path. Default: ```None```
 
     Returns:
         dict: module functions mapping
@@ -165,13 +175,24 @@ def load_indicator_module(name: str) -> dict:
             "func2_name": func2, # ...
         }```
 
+        Empty if the module can not be loaded.
+
+    Danger:
+        This **runs** the code of the module.
     """
     try:
-        module = importlib.import_module(name)
+        if path is None:
+            module = importlib.reload(importlib.import_module(name))
+        else:
+            # By path so that a module can not be mistaken for another with the
+            # same name, i.e. custom/trend/statistics.py or custom/trend/ta.py
+            spec = importlib.util.spec_from_file_location(
+                f"pandas_ta_custom_{name}", path
+            )
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
     except Exception as ex:
         print(f"[X] An error occurred when attempting to load module {name}: {ex}")
-        sys.exit(1)
+        return {}
 
-    # reload to refresh previously loaded module
-    module = importlib.reload(module)
     return get_module_functions(module)

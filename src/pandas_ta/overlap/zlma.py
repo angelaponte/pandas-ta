@@ -74,11 +74,11 @@ def zlma(
     lag = int(0.5 * (length - 1))
     close_ = 2 * close - close.shift(lag)
 
-    kwargs.update({"close": close_})
-    kwargs.update({"length": length})
+    _kwargs = {k: v for k, v in kwargs.items() if k != "fillna"}
+    _kwargs.update({"close": close_, "length": length})
 
     fn = getattr(sys_modules[__name__], mamode)
-    zlma = fn(**kwargs)
+    zlma = fn(**_kwargs)
 
     if zlma is None or all(isnan(zlma)):
         return  # Emergency Break

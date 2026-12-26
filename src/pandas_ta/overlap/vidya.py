@@ -58,7 +58,7 @@ def vidya(
     m = close.size
     alpha = 2 / (length + 1)
 
-    if Imports["talib"] and mode_tal:
+    if Imports["talib"] and mode_tal and drift == 1:
         from talib import CMO
         cmo_ = 0.01 * CMO(close, length)
     else:

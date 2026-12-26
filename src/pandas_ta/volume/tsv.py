@@ -67,7 +67,7 @@ def tsv(
     # Calculate
     signed_volume = volume * signed_series(close, 1)     # > 0
     signed_volume[signed_volume < 0] = -signed_volume    # < 0
-    signed_volume.apply(zero)                            # ~ 0
+    signed_volume = signed_volume.apply(zero)            # ~ 0
     cvd = signed_volume * close.diff(drift)
 
     tsv = cvd.rolling(length).sum()
@@ -80,7 +80,7 @@ def tsv(
     # Offset
     if offset != 0:
         tsv = tsv.shift(offset)
-        signal_ = signal.shift(offset)
+        signal_ = signal_.shift(offset)
         ratio = ratio.shift(offset)
 
     # Fill

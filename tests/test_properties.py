@@ -1,0 +1,207 @@
+# -*- coding: utf-8 -*-
+"""Rules that every indicator must obey, with TA Lib and without it"""
+from inspect import Parameter, signature
+
+import numpy as np
+from pandas import DataFrame, Series
+import pandas.testing as pdt
+import pytest
+
+import pandas_ta as ta
+from pandas_ta.maps import Category, Imports
+
+from .config import sample_data
+
+OHLCV = ["open", "high", "low", "close", "volume"]
+DATA = sample_data[OHLCV].iloc[-700:].astype(float)
+NAMES = sorted(
+    {name for names in Category.values() for name in names}
+    | {"cdl_doji", "cdl_inside"}
+)
+
+# They use future bars on purpose, see their documentation
+LOOK_AHEAD = ["dpo", "ichimoku", "tos_stdevall", "zigzag"]
+# Their default formula differs from TA Lib's, see their documentation
+DIFFERS_FROM_TALIB = ["stdev", "variance", "vidya", "zscore"]
+# Every value depends on the previous one (or on the whole Series), so they
+# end at a missing bar. With TA Lib this applies to most indicators.
+NEEDS_EVERY_BAR = [
+    "alligator", "ebsw", "fisher", "ha", "ht_trendline", "hwc", "hwma", "jma", "kama", "mama",
+    "reflex", "smma", "ssf", "ssf3", "tos_stdevall", "trendflex", "vidya"
+]
+
+
+@pytest.fixture(params=[True, False], ids=["talib", "native"])
+def talib(request, monkeypatch):
+    """Runs a test with TA Lib and also as if TA Lib is not installed"""
+    monkeypatch.setitem(Imports, "talib", request.param)
+    return request.param
+
+
+def arguments(name: str, df: DataFrame) -> dict:
+    if name in ["long_run", "short_run"]:
+        return {"fast": ta.sma(df.close, 5), "slow": ta.sma(df.close, 20)}
+
+    columns = {x: x.replace("open_", "open") for x in ["open_", *OHLCV]}
+    required = [
+        x for x, p in signature(getattr(ta, name)).parameters.items()
+        if p.default is Parameter.empty
+    ]
+    return {x: df[c].copy() for x, c in columns.items() if x in required}
+
+
+def run(indicator: str, df: DataFrame, **kwargs) -> DataFrame | None:
+    result = getattr(ta, indicator)(**arguments(indicator, df), **kwargs)
+    if indicator == "ichimoku":
+        result = result[0] if result is not None else None
+    return result.to_frame() if isinstance(result, Series) else result
+
+
+def equal(result: DataFrame, expected: DataFrame, **kwargs):
+    # The names can include the arguments
+    pdt.assert_frame_equal(
+        result.astype(float).set_axis(range(result.shape[1]), axis=1),
+        expected.astype(float).set_axis(range(expected.shape[1]), axis=1),
+        check_names=False, check_freq=False, **kwargs
+    )
+
+
+def has(name: str, parameter: str) -> bool:
+    return parameter in signature(getattr(ta, name)).parameters
+
+
+def test_every_indicator_is_listed():
+    # Every module of a category is an indicator that is also in Category
+    # Patterns are listed as cdl_pattern, vp has it's own index
+    helpers = ["cdl_doji", "cdl_inside", "vp"]
+    for category, names in Category.items():
+        files = set(ta.category_files(category)) - set(helpers)
+        assert files == set(names)
+        for name in names:
+            assert callable(getattr(ta, name))
+            assert callable(getattr(DataFrame().ta, name))
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_result(name, talib):
+    if name == "cdl_pattern" and not talib:
+        assert run(name, DATA, name="doji") is not None
+        return
+
+    args = arguments(name, DATA)
+    originals = {k: v.copy() for k, v in args.items()}
+    getattr(ta, name)(**args)
+    for k, v in args.items():
+        pdt.assert_series_equal(v, originals[k])  # Inputs are not modified
+
+    result = run(name, DATA)
+    assert isinstance(result, DataFrame)
+    assert result.columns.is_unique
+    assert result.index[0] >= DATA.index[0]
+    assert result.notna().any().all()
+    assert not np.isinf(result.astype(float).to_numpy()).any()
+
+
+@pytest.mark.parametrize("name", [x for x in NAMES if has(x, "offset")])
+def test_offset_and_fillna(name, talib):
+    base = run(name, DATA)
+    if base.shape[0] != DATA.shape[0]:
+        pytest.skip("Has it's own index")
+    equal(run(name, DATA, offset=2), base.astype(float).shift(2))
+    equal(run(name, DATA, fillna=-7.0), base.astype(float).fillna(-7.0))
+    equal(
+        run(name, DATA, offset=2, fillna=-7.0),
+        base.astype(float).shift(2).fillna(-7.0)
+    )
+
+
+@pytest.mark.parametrize("name", [x for x in NAMES if x not in LOOK_AHEAD])
+def test_no_look_ahead(name, talib):
+    # Later bars must not change earlier results
+    base, n = run(name, DATA), 650
+    equal(run(name, DATA.iloc[:n]), base.loc[:DATA.index[n - 1]])
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_integer_prices(name, talib):
+    df = (100 * DATA).round()
+    equal(run(name, df.astype("int64")), run(name, df))
+
+
+@pytest.mark.parametrize("name", [x for x in NAMES if x not in NEEDS_EVERY_BAR])
+def test_missing_bar(name, monkeypatch):
+    # A single missing bar does not erase all the following results
+    monkeypatch.setitem(Imports, "talib", False)
+    data = sample_data[OHLCV].iloc[-1000:].astype(float)
+    df = data.copy()
+    df.iloc[300] = np.nan
+    base, result = run(name, data), run(name, df)
+    valid = base.iloc[-50:].notna().any()
+    assert result.iloc[-50:].notna().any()[valid].all()
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_short_and_flat_data(name, talib):
+    # Neither of them crashes
+    for n in [0, 1, 2, 3, 5, 14, 30]:
+        run(name, DATA.iloc[:n])
+        getattr(DATA.iloc[:n].copy().ta, name)(append=True)
+
+    flat = DATA.copy()
+    flat[["open", "high", "low", "close"]] = 100.0
+    run(name, flat)
+    run(name, flat.assign(volume=0.0))
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_dataframe_extension(name):
+    if name in ["long_run", "short_run"]:
+        df = DATA.assign(**arguments(name, DATA))
+        result = getattr(df.ta, name)(fast="fast", slow="slow")
+    else:
+        result = getattr(DATA.ta, name)()
+    if isinstance(result, tuple):
+        result = result[0]
+    if isinstance(result, Series):
+        result = result.to_frame()
+    pdt.assert_frame_equal(result, run(name, DATA))
+
+
+@pytest.mark.parametrize(
+    "name", [x for x in NAMES if x not in DIFFERS_FROM_TALIB]
+)
+def test_talib_equals_native(name, monkeypatch):
+    if name == "cdl_pattern":
+        pytest.skip("Most patterns require TA Lib")
+    df = sample_data[OHLCV].iloc[-1500:].astype(float)
+    expected = run(name, df)
+    monkeypatch.setitem(Imports, "talib", False)
+    # The initial values of recursive indicators depend on their seed
+    equal(run(name, df).iloc[800:], expected.iloc[800:], rtol=1e-4, atol=1e-6)
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_dataframe_method_passes_every_argument(name, monkeypatch):
+    # DataFrame methods silently ignore unknown names, so check that every
+    # parameter of the indicator arrives
+    received = {}
+
+    def recorder(*args, **kwargs):
+        received.update(signature(original).bind(*args, **kwargs).arguments)
+        received.update(received.pop("kwargs", {}))
+        return (None, None) if name == "ichimoku" else None
+
+    original = getattr(ta, name)
+    monkeypatch.setattr(ta.core, name, recorder)
+    columns = ["open_", *OHLCV, "kwargs"]
+    if name in ["long_run", "short_run"]:
+        columns += ["fast", "slow"]
+    expected = {
+        x: f"<{x}>" for x in signature(original).parameters if x not in columns
+    }
+    df = DATA.assign(fast=1.0, slow=2.0)
+    if name in ["long_run", "short_run"]:
+        getattr(df.ta, name)(fast="fast", slow="slow", **expected)
+    else:
+        getattr(df.ta, name)(**expected)
+    assert {x: received.get(x) for x in expected} == expected

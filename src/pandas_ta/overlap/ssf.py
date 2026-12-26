@@ -13,7 +13,7 @@ from pandas_ta.utils import v_bool, v_offset, v_pos_default, v_series
 def nb_ssf(x, n, pi, sqrt2):
     m, ratio, result = x.size, sqrt2 / n, copy(x)
     a = exp(-pi * ratio)
-    b = 2 * a * cos(180 * ratio)
+    b = 2 * a * cos(pi * ratio)  # Ehlers's 180 is in degrees
     c = a * a - b + 1
 
     # result[:2] = x[:2]
@@ -59,8 +59,9 @@ def ssf(
     Parameters:
         close (pd.Series): ```close``` Series
         length (int): The period. Default: ```20```
-        everget (bool): Everget's implementation of ssf that uses pi
-            instead of 180 for the b factor of ssf. Default: ```False```
+        everget (bool): Everget's implementation of ssf. The same as the
+            default when ```pi``` and ```sqrt2``` are the same.
+            Default: ```False```
         pi (float): The default is Ehlers's truncated value: ```3.14159```.
             Default: ```3.14159```
         sqrt2 (float): The default is Ehlers's truncated value: ```1.414```.

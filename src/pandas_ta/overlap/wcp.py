@@ -47,7 +47,7 @@ def wcp(
         from talib import WCLPRICE
         wcp = WCLPRICE(high, low, close)
     else:
-        weight = high.to_numpy() + low.to_numpy() + 2 * close.to_numpy()
+        weight = 0.25 * (high.to_numpy() + low.to_numpy() + 2 * close.to_numpy())
         wcp = Series(weight, index=close.index)
 
     # Offset

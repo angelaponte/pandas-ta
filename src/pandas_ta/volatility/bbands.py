@@ -66,6 +66,9 @@ def bbands(
     mode_tal = v_talib(talib)
     offset = v_offset(offset)
 
+    # fillna is only applied to the final result
+    _kwargs = {k: v for k, v in kwargs.items() if k not in ["fillna", "length"]}
+
     # Calculate
     if Imports["talib"] and mode_tal and ddof == 0:
         from talib import BBANDS
@@ -75,7 +78,7 @@ def bbands(
         lower_deviations = lower_std * std_dev
         upper_deviations = upper_std * std_dev
 
-        mid = ma(mamode, close, length=length, talib=mode_tal, **kwargs)
+        mid = ma(mamode, close, length=length, talib=mode_tal, **_kwargs)
         lower = mid - lower_deviations
         upper = mid + upper_deviations
 

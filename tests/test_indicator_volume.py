@@ -6,7 +6,7 @@ import talib as tal
 
 import pandas_ta as ta
 
-from .config import CORRELATION, CORRELATION_THRESHOLD, error_analysis
+from .config import sample_data
 
 
 
@@ -16,16 +16,8 @@ def test_ad(df):
     assert isinstance(result, Series)
     assert result.name == "AD"
 
-    try:
-        expected = tal.AD(df.high, df.low, df.close, df.volume)
-        pdt.assert_series_equal(result, expected, check_names=False)
-    except AssertionError:
-        try:
-            corr = ta.utils.df_error_analysis(result, expected)
-            print(f"{corr=}")
-            assert corr > CORRELATION_THRESHOLD
-        except Exception as ex:
-            error_analysis(result, CORRELATION, ex)
+    expected = tal.AD(df.high, df.low, df.close, df.volume)
+    pdt.assert_series_equal(result, expected, check_names=False)
 
     result = ta.ad(df.high, df.low, df.close, df.volume)
     assert isinstance(result, Series)
@@ -39,24 +31,17 @@ def test_ad_open(df):
 
 
 def test_adosc(df):
-    result = ta.adosc(df.high, df.low, df.close, df.volume, talib=False)
+    # Recursive: the initial values depend on the start, afterwards they converge
+    result = ta.adosc(sample_data.high, sample_data.low, sample_data.close, sample_data.volume, talib=False)
     assert isinstance(result, Series)
     assert result.name == "ADOSC_3_10"
-
-    try:
-        expected = tal.ADOSC(df.high, df.low, df.close, df.volume)
-        pdt.assert_series_equal(result, expected, check_names=False)
-    except AssertionError:
-        try:
-            corr = ta.utils.df_error_analysis(result, expected)
-            print(f"{corr=}")
-            assert corr > CORRELATION_THRESHOLD
-        except Exception as ex:
-            error_analysis(result, CORRELATION, ex)
+    expected = tal.ADOSC(sample_data.high, sample_data.low, sample_data.close, sample_data.volume)
+    pdt.assert_series_equal(
+        result.iloc[300:], expected.iloc[300:], check_names=False
+    )
 
     result = ta.adosc(df.high, df.low, df.close, df.volume)
-    assert isinstance(result, Series)
-    assert result.name == "ADOSC_3_10"
+    pdt.assert_series_equal(result, tal.ADOSC(df.high, df.low, df.close, df.volume), check_names=False)
 
 
 def test_aobv(df):
@@ -94,16 +79,8 @@ def test_mfi(df):
     assert isinstance(result, Series)
     assert result.name == "MFI_14"
 
-    try:
-        expected = tal.MFI(df.high, df.low, df.close, df.volume)
-        pdt.assert_series_equal(result, expected, check_names=False)
-    except AssertionError:
-        try:
-            corr = ta.utils.df_error_analysis(result, expected)
-            print(f"{corr=}")
-            assert corr > CORRELATION_THRESHOLD
-        except Exception as ex:
-            error_analysis(result, CORRELATION, ex)
+    expected = tal.MFI(df.high, df.low, df.close, df.volume)
+    pdt.assert_series_equal(result, expected, check_names=False)
 
     result = ta.mfi(df.high, df.low, df.close, df.volume)
     assert isinstance(result, Series)
@@ -121,16 +98,8 @@ def test_obv(df):
     assert isinstance(result, Series)
     assert result.name == "OBV"
 
-    try:
-        expected = tal.OBV(df.close, df.volume)
-        pdt.assert_series_equal(result, expected, check_names=False)
-    except AssertionError:
-        try:
-            corr = ta.utils.df_error_analysis(result, expected)
-            print(f"{corr=}")
-            assert corr > CORRELATION_THRESHOLD
-        except Exception as ex:
-            error_analysis(result, CORRELATION, ex)
+    expected = tal.OBV(df.close, df.volume)
+    pdt.assert_series_equal(result, expected, check_names=False)
 
     result = ta.obv(df.close, df.volume)
     assert isinstance(result, Series)

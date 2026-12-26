@@ -196,8 +196,7 @@ def cross(
     y = v_series(y)
     offset = v_offset(offset)
 
-    x.apply(zero)
-    y.apply(zero)
+    x, y = x.apply(zero), y.apply(zero)
 
     # Calculate
     if above:
@@ -332,7 +331,7 @@ def signals(
     if xseries_b is None:
         xseries_b = xseries
 
-    if xseries_a is not None and v_series(xseries_a):
+    if v_series(xseries_a) is not None:
         if cross_series:
             xsa = cross(indicator, xseries_a, above=True, offset=offset)
         else:
@@ -340,7 +339,7 @@ def signals(
 
         df[xsa.name] = xsa
 
-    if xseries_b is not None and v_series(xseries_b):
+    if v_series(xseries_b) is not None:
         if cross_series:
             xsb = cross(indicator, xseries_b, above=False, offset=offset)
         else:
@@ -376,8 +375,7 @@ def _above_below(
     y = v_series(y)
     offset = v_offset(offset)
 
-    x.apply(zero)
-    y.apply(zero)
+    x, y = x.apply(zero), y.apply(zero)
 
     # Calculate
     if above:
@@ -470,7 +468,7 @@ def tsignals(
     offset = v_offset(offset)
 
     # Calculate
-    trends = trend.astype(int)
+    trends = trend.astype(float).fillna(0).astype(int)  # nan: no trend
     trades = trends.diff(drift).shift(trade_offset).fillna(0).astype(int)
     entries = (trades > 0).astype(int)
     exits = (trades < 0).abs().astype(int)
@@ -579,6 +577,8 @@ def xsignals(
     if source is None:
         return
 
+    above = v_bool(above, True)
+    long = v_bool(long, True)
     offset = v_offset(offset)
 
     # Calculate
@@ -592,7 +592,8 @@ def xsignals(
 
     # Modify trades to fill gaps for trends
     trades.replace({0: nan}, inplace=True)
-    trades.ffill(limit_area="inside", inplace=True) # or trades.bfill(limit_area="inside", inplace=True)
+    # Includes the last (open) trade. If not, it closes one bar after it's entry
+    trades.ffill(inplace=True)
     trades.fillna(0, inplace=True)
 
     trends = (trades > 0).astype(int)
@@ -604,13 +605,7 @@ def xsignals(
         "trade_offset": trade_offset,
         "offset": offset
     }
-    df = tsignals(trends, **tskwargs)
-
-    # Offset handled by tsignals
-    DataFrame({
-        f"XS_LONG": df.TS_Trends,
-        f"XS_SHORT": 1 - df.TS_Trends
-    })
+    df = tsignals(trends, **tskwargs)  # Also handles offset
 
     # Fill
     if "fillna" in kwargs:

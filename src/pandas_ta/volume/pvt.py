@@ -41,7 +41,7 @@ def pvt(
     offset = v_offset(offset)
 
     # Calculate
-    pv = roc(close=close, length=drift) * volume
+    pv = roc(close=close, length=drift, scalar=1) * volume
     pvt = pv.cumsum()
 
     # Offset

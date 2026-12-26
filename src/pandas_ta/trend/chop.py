@@ -68,7 +68,9 @@ def chop(
     # Calculate
     diff = high.rolling(length).max() - low.rolling(length).min()
 
-    atr_ = atr(high=high, low=low, close=close, length=atr_length)
+    atr_ = atr(
+        high=high, low=low, close=close, length=atr_length, drift=drift
+    )
     atr_sum = atr_.rolling(length).sum()
 
     chop = scalar

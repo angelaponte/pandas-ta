@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-from numpy import floor, isnan, nan, zeros, zeros_like, roll
+from numpy import floor, full, nan, zeros, zeros_like
 from numba import njit
 from pandas import Series, DataFrame
 from pandas_ta._typing import DictLike, Int, IntFloat
@@ -14,17 +14,18 @@ from pandas_ta.utils import (
 # Find high and low pivots using a centered rolling window.
 @njit(cache=True)
 def nb_rolling_hl(np_high, np_low, window_size):
-    idx = zeros_like(np_high)
-    swing = zeros_like(np_high) # where a high = 1 and low = -1
-    value = zeros_like(np_high)
+    # A bar can be a low and a high (i.e. flat prices): up to two per bar
+    m = np_high.size
+    idx = zeros(2 * m)
+    swing = zeros(2 * m) # where a high = 1 and low = -1
+    value = zeros(2 * m)
 
     extremes = 0
     left = int(floor(window_size / 2))
     right = left + 1
     # sample_array = [*[left-window], *[center], *[right-window]]
 
-    m = np_high.size
-    for i in range(left, m - right):
+    for i in range(left, m - right + 1):
         low_center = np_low[i]
         high_center = np_high[i]
         low_window = np_low[i - left: i + right]
@@ -154,12 +155,13 @@ def nb_find_zz(idx, swing, value, deviation):
                 # If the current pivot is lower than the next ZZ bottom in
                 # time, move it to the pivot. As this lower value invalidates
                 # the other one
-                if value[i] < zz_value[zigzags] and zigzags > 1:
-                    current_dev = (zz_value[zigzags - 1] - value[i]) / value[i]
+                if value[i] < zz_value[zigzags]:
                     zz_idx[zigzags] = idx[i]
                     zz_swing[zigzags] = swing[i]
                     zz_value[zigzags] = value[i]
-                    zz_dev[zigzags - 1] = 100 * current_dev
+                    if zigzags > 0:
+                        current_dev = (zz_value[zigzags - 1] - value[i]) / value[i]
+                        zz_dev[zigzags - 1] = 100 * current_dev
             else:
                 # If the deviation between pivot and the next ZZ bottom is
                 # great enough create new ZZ point.
@@ -179,12 +181,13 @@ def nb_find_zz(idx, swing, value, deviation):
                 # If the current pivot is greater than the next ZZ top in time,
                 # move it to the pivot.
                 # As this higher value invalidates the other one
-                if value[i] > zz_value[zigzags] and zigzags > 1:
-                    current_dev = (value[i] - zz_value[zigzags - 1]) / value[i]
+                if value[i] > zz_value[zigzags]:
                     zz_idx[zigzags] = idx[i]
                     zz_swing[zigzags] = swing[i]
                     zz_value[zigzags] = value[i]
-                    zz_dev[zigzags - 1] = 100 * current_dev
+                    if zigzags > 0:
+                        current_dev = (value[i] - zz_value[zigzags - 1]) / value[i]
+                        zz_dev[zigzags - 1] = 100 * current_dev
             else:
                 # If the deviation between pivot and the next ZZ top is great
                 # enough create new ZZ point.
@@ -254,7 +257,7 @@ def zigzag(
         fillna (value): ```pd.DataFrame.fillna(value)```
 
     Returns:
-        (pd.DataFrame): 2 columns
+        (pd.DataFrame): 3 columns
 
     Note: Deviation
         When ```deviation=10```, it shows movements greater than ```10%```.
@@ -282,8 +285,7 @@ def zigzag(
         return
 
     if close is not None:
-        close = v_series(close,_length)
-        np_close = close.values
+        close = v_series(close, _length)
         if close is None:
             return
 
@@ -298,28 +300,15 @@ def zigzag(
     np_high, np_low = high.to_numpy(), low.to_numpy()
     hli, hls, hlv = nb_rolling_hl(np_high, np_low, legs)
 
-    if backtest:
-        zzi, zzs, zzv, zzd = nb_zz_backtest(hli, hls, hlv, deviation)
+    if hli.size == 0:  # No swings
+        swing = value = dev = full(np_high.size, nan)
     else:
-        zzi, zzs, zzv, zzd = nb_find_zz(hli, hls, hlv, deviation)
+        if backtest:
+            zzi, zzs, zzv, zzd = nb_zz_backtest(hli, hls, hlv, deviation)
+        else:
+            zzi, zzs, zzv, zzd = nb_find_zz(hli, hls, hlv, deviation)
 
-    swing, value, dev = nb_map_zz(zzi, zzs, zzv, zzd, np_high.size)
-
-    # Offset
-    if offset != 0:
-        swing = roll(swing, offset)
-        value = roll(value, offset)
-        dev = roll(dev, offset)
-
-        swing[:offset] = nan
-        value[:offset] = nan
-        dev[:offset] = nan
-
-    # Fill
-    if "fillna" in kwargs:
-        swing.fillna(kwargs["fillna"], inplace=True)
-        value.fillna(kwargs["fillna"], inplace=True)
-        dev.fillna(kwargs["fillna"], inplace=True)
+        swing, value, dev = nb_map_zz(zzi, zzs, zzv, zzd, np_high.size)
 
     # Name and Category
     _props = f"_{deviation}%_{legs}"
@@ -329,6 +318,15 @@ def zigzag(
         f"ZIGZAGd{_props}": dev,
     }
     df = DataFrame(data, index=high.index)
+
+    # Offset
+    if offset != 0:
+        df = df.shift(offset)
+
+    # Fill
+    if "fillna" in kwargs:
+        df.fillna(kwargs["fillna"], inplace=True)
+
     df.name = f"ZIGZAG{_props}"
     df.category = "trend"
 

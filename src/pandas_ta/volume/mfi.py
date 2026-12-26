@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 from sys import float_info as sflt
-from numpy import convolve, maximum, nan, ones, roll, where
+from numpy import convolve, maximum, nan, ones, roll, sign
 from pandas import Series
 from pandas_ta._typing import DictLike, Int
 from pandas_ta.maps import Imports
@@ -44,12 +44,6 @@ def mfi(
 
     Returns:
         (pd.Series): 1 column
-
-    Warning:
-        TA-Lib Correlation: ```np.float64(0.9959302104966524)```
-
-    Tip:
-        Corrective contributions welcome!
     """
     # Validate
     length = v_pos_default(length, 14)
@@ -67,14 +61,14 @@ def mfi(
     offset = v_offset(offset)
 
     # Calculate
-    if Imports["talib"] and mode_tal:
+    if Imports["talib"] and mode_tal and drift == 1:
         from talib import MFI
         mfi = MFI(high, low, close, volume, length)
     else:
         m, _ones = close.size, ones(length)
 
         tp = (high.to_numpy() + low.to_numpy() + close.to_numpy()) / 3.0
-        smf = tp * volume.to_numpy() * where(tp > roll(tp, shift=drift), 1, -1)
+        smf = tp * volume.to_numpy() * sign(tp - roll(tp, shift=drift))
 
         pos, neg = maximum(smf, 0), maximum(-smf, 0)
         avg_gain, avg_loss = convolve(pos, _ones)[:m], convolve(neg, _ones)[:m]

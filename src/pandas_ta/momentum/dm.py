@@ -56,7 +56,8 @@ def dm(
     drift = v_drift(drift)
     offset = v_offset(offset)
 
-    if Imports["talib"] and mode_tal and high.size and low.size:
+    if Imports["talib"] and mode_tal and high.size and low.size \
+        and mamode == "rma" and drift == 1:
         from talib import MINUS_DM, PLUS_DM
         pos = PLUS_DM(high, low, length)
         neg = MINUS_DM(high, low, length)

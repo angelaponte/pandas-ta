@@ -13,7 +13,7 @@ from pandas_ta.utils import v_offset, v_pos_default, v_series
 def nb_trendflex(x, n, k, alpha, pi, sqrt2):
     m, ratio = x.size, 2 * sqrt2 / k
     a = exp(-pi * ratio)
-    b = 2 * a * cos(180 * ratio)
+    b = 2 * a * cos(pi * ratio)  # Ehlers's 180 is in degrees
     c = a * a - b + 1
 
     _f = zeros_like(x)
@@ -25,7 +25,7 @@ def nb_trendflex(x, n, k, alpha, pi, sqrt2):
 
     for i in range(n, m):
         _sum = 0
-        for j in range(1, n):
+        for j in range(1, n + 1):
             _sum += _f[i] - _f[i - j]
         _sum /= n
 

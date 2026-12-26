@@ -58,9 +58,9 @@ def cmo(
     offset = v_offset(offset)
 
     # Calculate
-    if Imports["talib"] and mode_tal:
+    if Imports["talib"] and mode_tal and drift == 1:
         from talib import CMO
-        cmo = CMO(close, length)
+        cmo = 0.01 * scalar * CMO(close, length)
     else:
         mom = close.diff(drift)
         positive = mom.copy().clip(lower=0)

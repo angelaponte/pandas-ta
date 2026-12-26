@@ -31,9 +31,10 @@ def stdev(
         (pd.Series): 1 column
 
     Note:
-        * TA Lib does not have a ```ddof``` parameter.
+        * TA Lib does not have a ```ddof``` parameter. It is the same as
+          ```ddof=0``` and used when ```ddof``` is not set.
         * The divisor used in calculations is: ```N - ddof```, where ```N```
-          is the number of elements. To use ```ddof```, set ```talib=False```.
+          is the number of elements.
     """
     # Validate
     length = v_pos_default(length, 30)
@@ -42,17 +43,19 @@ def stdev(
     if close is None:
         return
 
-    ddof = int(ddof) if isinstance(ddof, int) and 0 <= ddof < length else 1
     mode_tal = v_talib(talib)
+    # TA Lib does not have a ddof, it's calculation is the same as: ddof=0
+    use_talib = Imports["talib"] and mode_tal and ddof in [None, 0]
+    ddof = int(ddof) if isinstance(ddof, int) and 0 <= ddof < length else 1
     offset = v_offset(offset)
 
     # Calculate
-    if Imports["talib"] and mode_tal:
+    if use_talib:
         from talib import STDDEV
         stdev = STDDEV(close, length)
     else:
         stdev = variance(
-            close=close, length=length, ddof=ddof, talib=mode_tal
+            close=close, length=length, ddof=ddof, talib=False
         ).apply(sqrt)
 
     # Offset

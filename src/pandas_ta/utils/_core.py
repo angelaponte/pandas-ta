@@ -2,10 +2,11 @@
 import re as re_
 from contextlib import redirect_stdout
 from io import StringIO
+from pathlib import Path
 from sys import float_info as sflt
 from webbrowser import open as webbrowser_open
 
-from numpy import argmax, argmin, float64
+from numpy import argmax, argmin, nan
 from numba import njit
 from pandas import DataFrame, Series
 
@@ -62,12 +63,8 @@ def category_files(category: str) -> list:
     Returns:
         (list): List of filenames of Category
     """
-    files = [
-        x.stem
-        for x in list(Path(f"pandas_ta/{category}/").glob("*.py"))
-        if x.stem != "__init__"
-    ]
-    return files
+    path = Path(__file__).resolve().parent.parent / category
+    return sorted(x.stem for x in path.glob("*.py") if x.stem != "__init__")
 
 
 def help(s: str) -> None | TextIO:
@@ -161,7 +158,7 @@ def pd_rma(x: Series, n: Int) -> Series:
     return x.ewm(alpha=a, min_periods=n).mean()
 
 
-def signed_series(x: Series, initial: Int, lag: Int = None) -> Series:
+def signed_series(x: Series, initial: Int = None, lag: Int = None) -> Series:
     """Signed Series
 
     Returns a Signed Series with or without an initial value
@@ -169,20 +166,18 @@ def signed_series(x: Series, initial: Int, lag: Int = None) -> Series:
     Parameters:
         x (Series): Series of 'x's
         initial (int): Set inital values of the signed Series.
+            Default: ```np.nan```
         lag (int): Difference between adjacent items. Default: ```1```
 
     Return:
         (Series): Signed Series
     """
-    initial = None
-    if initial is not None and not isinstance(lag, str):
-        initial = initial
     x = v_series(x)
     lag = v_pos_default(lag, 1)
     sign = x.diff(lag)
     sign[sign > 0] = 1
     sign[sign < 0] = -1
-    sign.iloc[0] = initial    # sign.iloc[:lag-1]
+    sign.iloc[:lag] = nan if initial is None else initial
     return sign
 
 

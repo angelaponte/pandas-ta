@@ -41,7 +41,7 @@ def midpoint(
     offset = v_offset(offset)
 
     # Calculate
-    if Imports["talib"] and mode_tal:
+    if Imports["talib"] and mode_tal and min_periods == length:
         from talib import MIDPOINT
         midpoint = MIDPOINT(close, length)
     else:

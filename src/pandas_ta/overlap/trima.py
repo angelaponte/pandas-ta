@@ -36,12 +36,6 @@ def trima(
     Note:
         tma = sma(sma(src, ceil(length / 2)), floor(length / 2) + 1)  # Tradingview
         trima = sma(sma(x, n), n)  # Tradingview
-
-    Warning:
-        TA-Lib Correlation: ```np.float64(0.9991752493891967)```
-
-    Tip:
-        Corrective contributions welcome!
     """
     # Validate
     length = v_pos_default(length, 10)
@@ -58,9 +52,9 @@ def trima(
         from talib import TRIMA
         trima = TRIMA(close, length)
     else:
-        half_length = round(0.5 * (length + 1))
+        half_length = (length + 1) // 2
         sma1 = sma(close, length=half_length, talib=mode_tal)
-        trima = sma(sma1, length=half_length, talib=mode_tal)
+        trima = sma(sma1, length=length - half_length + 1, talib=mode_tal)
 
     # Offset
     if offset != 0:

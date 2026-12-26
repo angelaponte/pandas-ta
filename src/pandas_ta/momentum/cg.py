@@ -38,7 +38,8 @@ def cg(
     offset = v_offset(offset)
 
     # Calculate
-    coefficients = range(1, length + 1)
+    # The most recent close has a weight of 1 and the oldest: length
+    coefficients = range(length, 0, -1)
     numerator = close.rolling(length).apply(weights(coefficients), raw=True)
     cg = -numerator / close.rolling(length).sum()
 

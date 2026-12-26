@@ -11,7 +11,7 @@ from pandas_ta.utils import v_offset, v_pos_default, v_series
 def np_reflex(x, n, k, alpha, pi, sqrt2):
     m, ratio = x.size, 2 * sqrt2 / k
     a = exp(-pi * ratio)
-    b = 2 * a * cos(180 * ratio)
+    b = 2 * a * cos(pi * ratio)  # Ehlers's 180 is in degrees
     c = a * a - b + 1
 
     _f = zeros_like(x)

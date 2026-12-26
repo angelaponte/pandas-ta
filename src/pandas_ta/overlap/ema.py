@@ -55,15 +55,20 @@ def ema(
     adjust = kwargs.setdefault("adjust", False)
 
     # Calculate
-    if Imports["talib"] and mode_tal and length > 1:
+    if Imports["talib"] and mode_tal and length > 1 \
+        and presma and not adjust:
         from talib import EMA
         ema = EMA(close, length)
     else:
         if presma:  # TA Lib implementation
+            # Starts with the SMA of the first valid values
             close = close.copy()
-            sma_nth = close.iloc[0:length].mean()
-            close.iloc[:length - 1] = nan
-            close.iloc[length - 1] = sma_nth
+            first = int(close.notna().to_numpy().argmax())
+            start = first + length - 1
+            sma_nth = close.iloc[first:start + 1].mean()
+            close.iloc[:start] = nan
+            if start < close.size:
+                close.iloc[start] = sma_nth
         ema = close.ewm(span=length, adjust=adjust).mean()
 
     # Offset

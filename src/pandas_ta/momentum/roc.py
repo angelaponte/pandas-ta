@@ -61,7 +61,7 @@ def roc(
     # Calculate
     if Imports["talib"] and mode_tal:
         from talib import ROC
-        roc = ROC(close, length)
+        roc = 0.01 * scalar * ROC(close, length)
     else:
         # roc = scalar * mom(close=close, length=length, talib=mode_tal) \
             # / close.shift(length)

@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+from numpy import where
 from pandas import Series
 from pandas_ta.utils._core import non_zero_range
 
@@ -18,10 +19,8 @@ def candle_color(open_: Series, close: Series) -> Series:
     Returns:
         (pd.Series): 1 column
     """
-    color = close.copy().astype(int)
-    color[close >= open_] = 1
-    color[close < open_] = -1
-    return color
+    color = Series(where(close >= open_, 1, -1), index=close.index, name=close.name)
+    return color.where(open_.notna() & close.notna())
 
 
 def high_low_range(high: Series, low: Series) -> Series:

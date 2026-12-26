@@ -48,9 +48,12 @@ def qstick(
     mamode = v_mamode(mamode, "sma")
     offset = v_offset(offset)
 
+    # fillna is only applied to the final result
+    _kwargs = {k: v for k, v in kwargs.items() if k not in ["fillna", "length"]}
+
     # Calculate
     diff = non_zero_range(close, open_)
-    qstick = ma(mamode, diff, length=length, **kwargs)
+    qstick = ma(mamode, diff, length=length, **_kwargs)
 
     # Offset
     if offset != 0:

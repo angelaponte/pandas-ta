@@ -56,9 +56,12 @@ def amat(
     if "length" in kwargs:
         kwargs.pop("length")
 
+    # fillna is only applied to the final result
+    _kwargs = {k: v for k, v in kwargs.items() if k not in ["fillna", "length"]}
+
     # Calculate
-    fast_ma = ma(mamode, close, length=fast, **kwargs)
-    slow_ma = ma(mamode, close, length=slow, **kwargs)
+    fast_ma = ma(mamode, close, length=fast, **_kwargs)
+    slow_ma = ma(mamode, close, length=slow, **_kwargs)
 
     mas_long = long_run(fast_ma, slow_ma, length=lookback)
     mas_short = short_run(fast_ma, slow_ma, length=lookback)

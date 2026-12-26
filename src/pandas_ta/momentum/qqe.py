@@ -94,8 +94,8 @@ def qqe(
     lowerband = rsi_ma - dar
 
     m = close.size
-    long = Series(0, index=close.index)
-    short = Series(0, index=close.index)
+    long = Series(0.0, index=close.index)
+    short = Series(0.0, index=close.index)
     trend = Series(1, index=close.index)
     qqe = Series(rsi_ma.iat[0], index=close.index)
     qqe_long = Series(nan, index=close.index)
@@ -140,8 +140,8 @@ def qqe(
     if offset != 0:
         rsi_ma = rsi_ma.shift(offset)
         qqe = qqe.shift(offset)
-        long = long.shift(offset)
-        short = short.shift(offset)
+        qqe_long = qqe_long.shift(offset)
+        qqe_short = qqe_short.shift(offset)
 
     # Fill
     if "fillna" in kwargs:

@@ -48,12 +48,15 @@ def massi(
     if "length" in kwargs:
         kwargs.pop("length")
 
+    # fillna is only applied to the final result
+    _kwargs = {k: v for k, v in kwargs.items() if k not in ["fillna", "length"]}
+
     # Calculate
     high_low_range = non_zero_range(high, low)
-    hl_ema1 = ema(close=high_low_range, length=fast, **kwargs)
+    hl_ema1 = ema(close=high_low_range, length=fast, **_kwargs)
     if all(isnan(hl_ema1)):
         return  # Emergency Break
-    hl_ema2 = ema(close=hl_ema1, length=fast, **kwargs)
+    hl_ema2 = ema(close=hl_ema1, length=fast, **_kwargs)
     if all(isnan(hl_ema2)):
         return  # Emergency Break
 

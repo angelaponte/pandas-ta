@@ -1,12 +1,11 @@
 # -*- coding: utf-8 -*-
-import numpy as np
 from pandas import DataFrame, Series, read_csv
 import pandas.testing as pdt
 import talib as tal
 
 import pandas_ta as ta
 
-from .config import CORRELATION, CORRELATION_THRESHOLD, error_analysis, sample_data
+from .config import sample_data
 
 
 
@@ -160,25 +159,17 @@ def test_dpo(df):
 
 
 def test_ht_trendline(df):
-    result = ta.ht_trendline(df.close, talib=False)
+    # Recursive: the initial values depend on the start, afterwards they converge
+    result = ta.ht_trendline(sample_data.close, talib=False)
     assert isinstance(result, Series)
     assert result.name == "HT_TL"
-
-    try:
-        expected = tal.HT_TRENDLINE(df.close)
-        corr = ta.utils.df_error_analysis(result, expected)
-        pdt.assert_series_equal(result, expected, check_names=False)
-    except AssertionError:
-        try:
-            corr = ta.utils.df_error_analysis(result, expected)
-            print(f"{corr=}")
-            assert corr > CORRELATION_THRESHOLD
-        except Exception as ex:
-            error_analysis(result, CORRELATION, ex)
+    expected = tal.HT_TRENDLINE(sample_data.close)
+    pdt.assert_series_equal(
+        result.iloc[300:], expected.iloc[300:], check_names=False
+    )
 
     result = ta.ht_trendline(df.close)
-    assert isinstance(result, Series)
-    assert result.name == "HT_TL"
+    pdt.assert_series_equal(result, tal.HT_TRENDLINE(df.close), check_names=False)
 
 
 def test_increasing(df):
@@ -198,29 +189,25 @@ def test_long_run(df):
 
 
 def test_psar(df):
-    result = ta.psar(df.high, df.low, talib=False)
-    assert isinstance(result, DataFrame)
-    assert result.name == "PSAR_0.02_0.2"
-
-    # Combine Long and Short SAR"s into one SAR value
-    psar = result[result.columns[:2]].fillna(0)
-    psar = psar[psar.columns[0]] + psar[psar.columns[1]]
-    psar.iloc[0] = np.nan
-    psar.name = result.name
-
-    # The initial trend differs from TA Lib's, but it should be close
-    expected = tal.SAR(df.high, df.low)
-    assert ta.utils.df_error_analysis(psar, expected) > CORRELATION_THRESHOLD
-
-    # SAR is never inside the range of the prior two bars
     high, low = sample_data.high, sample_data.low
-    result = ta.psar(high, low)
-    long, short = result.iloc[2:, 0], result.iloc[2:, 1]
-    prior_low = low.shift(1).rolling(2).min().iloc[2:]
-    prior_high = high.shift(1).rolling(2).max().iloc[2:]
-    reversal = result.iloc[2:, 3] == 1
-    assert (long.isna() | reversal | (long <= prior_low)).all()
-    assert (short.isna() | reversal | (short >= prior_high)).all()
+    for args, kwargs in [
+        ((0.02, 0.2), {}), ((0.05, 0.1), {"af": 0.05, "max_af": 0.1})
+    ]:
+        result = ta.psar(high, low, **kwargs)
+        assert isinstance(result, DataFrame)
+        long, short = result.iloc[:, 0], result.iloc[:, 1]
+        assert not (long.notna() & short.notna()).any()
+        pdt.assert_series_equal(
+            long.fillna(short), tal.SAR(high, low, *args), check_names=False
+        )
+    assert ta.psar(high, low).name == "PSAR_0.02_0.2"
+
+    # Different initial value and step
+    result = ta.psar(high, low, af0=0.03, af=0.01, max_af=0.1)
+    expected = tal.SAREXT(high, low, 0, 0, *([0.03, 0.01, 0.1] * 2)).abs()
+    pdt.assert_series_equal(
+        result.iloc[:, 0].fillna(result.iloc[:, 1]), expected, check_names=False
+    )
 
 
 def test_qstick(df):
@@ -263,25 +250,23 @@ def test_zigzag(df):
     result = ta.zigzag(df.high, df.low)
     assert isinstance(result, DataFrame)
     assert result.name == "ZIGZAG_5.0%_10"
+    pdt.assert_frame_equal(ta.zigzag(df.high, df.low, df.close), result)
 
-    result = ta.zigzag(df.high, df.low, df.close)
-    assert isinstance(result, DataFrame)
-    assert result.name == "ZIGZAG_5.0%_10"
+    high, low = sample_data.high, sample_data.low
+    result = ta.zigzag(high, low).dropna()
+    swing, value = result.iloc[:, 0], result.iloc[:, 1]
+    assert result.shape[0] > 100
 
-    notna = result.iloc[:,0].notna()
-    high_pivotsdf = result[notna & (result["ZIGZAGs_5.0%_10"]==1)]
-    assert isinstance(high_pivotsdf, DataFrame)
-    assert high_pivotsdf.shape[0] == 1
-
-    low_pivotsdf  = result[notna & (result["ZIGZAGs_5.0%_10"]==-1)]
-    assert isinstance(low_pivotsdf, DataFrame)
-    assert low_pivotsdf.shape[0] == 1
-
-    all_pivotsdf = result[notna]
-    assert isinstance(all_pivotsdf, DataFrame)
-    total_length = low_pivotsdf.shape[0] + high_pivotsdf.shape[0]
-    assert all_pivotsdf.shape[0] == total_length
-
+    # Highs and lows alternate
+    assert (swing.diff().abs().iloc[1:] == 2).all()
+    # Every value is the high (or low) of it's bar
+    is_high = swing == 1
+    pdt.assert_series_equal(value[is_high], high[swing[is_high].index], check_names=False)
+    pdt.assert_series_equal(value[~is_high], low[swing[~is_high].index], check_names=False)
+    # Every swing is larger than the deviation
+    move = 100 * (value / value.shift(1) - 1).abs().iloc[1:]
+    assert (move > 5).all()
+    pdt.assert_series_equal(result.iloc[1:, 2], move, check_names=False)
 
 
 # DataFrame Extension Tests

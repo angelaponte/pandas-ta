@@ -56,6 +56,9 @@ def kama(
     drift = v_drift(drift)
     offset = v_offset(offset)
 
+    # fillna is only applied to the final result
+    _kwargs = {k: v for k, v in kwargs.items() if k not in ["fillna", "length"]}
+
     # Calculate
     def weight(length: int) -> float:
         return 2 / (length + 1)
@@ -71,7 +74,7 @@ def kama(
     sc = x * x
 
     m = close.size
-    ma0 = ma(mamode, close.iloc[:length], length=length, **kwargs).iloc[-1]
+    ma0 = ma(mamode, close.iloc[:length], length=length, **_kwargs).iloc[-1]
     result = [nan for _ in range(0, length - 1)] + [ma0]
     for i in range(length, m):
         result.append(sc.iat[i] * close.iat[i] \

@@ -29,9 +29,10 @@ def variance(
         (pd.Series): 1 column
 
     Note:
-        * TA Lib does not have a ```ddof``` parameter.
+        * TA Lib does not have a ```ddof``` parameter. It is the same as
+          ```ddof=0``` and used when ```ddof``` is not set.
         * The divisor used in calculations is: ```N - ddof```, where ```N```
-          is the number of elements. To use ```ddof```, set ```talib=False```.
+          is the number of elements.
     """
     # Validate
     length = v_lowerbound(length, 1, 30)
@@ -44,12 +45,14 @@ def variance(
     if close is None:
         return
 
-    ddof = int(ddof) if isinstance(ddof, int) and 0 <= ddof < length else 1
     mode_tal = v_talib(talib)
+    # TA Lib does not have a ddof, it's calculation is the same as: ddof=0
+    use_talib = Imports["talib"] and mode_tal and ddof in [None, 0]
+    ddof = int(ddof) if isinstance(ddof, int) and 0 <= ddof < length else 1
     offset = v_offset(offset)
 
     # Calculate
-    if Imports["talib"] and mode_tal:
+    if use_talib and min_periods == length:
         from talib import VAR
         variance = VAR(close, length)
     else:

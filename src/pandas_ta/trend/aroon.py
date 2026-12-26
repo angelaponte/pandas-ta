@@ -58,6 +58,10 @@ def aroon(
         from talib import AROON, AROONOSC
         aroon_down, aroon_up = AROON(high, low, length)
         aroon_osc = AROONOSC(high, low, length)
+        if scalar != 100:
+            aroon_down *= 0.01 * scalar
+            aroon_up *= 0.01 * scalar
+            aroon_osc *= 0.01 * scalar
     else:
         periods_from_hh = high.rolling(length + 1) \
             .apply(recent_maximum_index,raw=True)

@@ -71,7 +71,7 @@ def wma(
     offset = v_offset(offset)
 
     # Calculate
-    if Imports["talib"] and mode_tal:
+    if Imports["talib"] and mode_tal and asc:
         from talib import WMA
         wma = WMA(close, length)
     else:

@@ -117,7 +117,7 @@ def alphatrend(
 
     momo = None
     if volume is None:
-        momo = rsi(close=_src[src], length=length, mamode=mamode, talib=mode_tal)
+        momo = rsi(close=_src[src], length=length, talib=mode_tal)
     else:
         momo = mfi(
             high=high, low=low, close=close, volume=volume,

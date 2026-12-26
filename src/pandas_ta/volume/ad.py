@@ -43,7 +43,7 @@ def ad(
     offset = v_offset(offset)
 
     # Calculate
-    if Imports["talib"] and mode_tal and volume.size:
+    if Imports["talib"] and mode_tal and volume.size and open_ is None:
         from talib import AD
         ad = AD(high, low, close, volume)
     else:
@@ -53,8 +53,9 @@ def ad(
         else:
             ad = 2 * close - (high + low)  # AD with High, Low, Close
 
-        high_low_range = non_zero_range(high, low)
+        high_low_range = high - low
         ad *= volume / high_low_range
+        ad = ad.mask(high_low_range == 0, 0)  # No range, no flow
         ad = ad.cumsum()
 
     # Offset

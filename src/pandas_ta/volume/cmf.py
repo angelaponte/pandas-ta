@@ -60,7 +60,9 @@ def cmf(
     else:
         ad = 2 * close - (high + low)  # AD with High, Low, Close
 
-    ad *= volume / non_zero_range(high, low)
+    high_low_range = high - low
+    ad *= volume / high_low_range
+    ad = ad.mask(high_low_range == 0, 0)  # No range, no flow
     cmf = ad.rolling(length, min_periods=min_periods).sum() \
         / volume.rolling(length, min_periods=min_periods).sum()
 

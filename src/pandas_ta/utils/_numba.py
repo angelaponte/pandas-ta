@@ -65,7 +65,7 @@ def nb_idiff(x, k):
 @njit(cache=True)
 def nb_nonzero_range(x, y):
     diff = x - y
-    if diff.any() == 0:
+    if (diff == 0).any():
         diff += finfo(float64).eps
     return diff
 
@@ -96,7 +96,7 @@ def nb_rolling(x, n, fn = None):
     if fn is None:
         return x
     m = x.size
-    result = zeros_like(x, dtype=float)
+    result = zeros_like(x, dtype=float64)
     if n <= 0:
         return result  # TODO: Handle negative rolling windows
 

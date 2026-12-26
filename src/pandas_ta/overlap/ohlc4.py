@@ -42,9 +42,9 @@ def ohlc4(
     if offset != 0:
         ohlc4 = ohlc4.shift(offset)
 
-        # Fill
-        if "fillna" in kwargs:
-            ohlc4.fillna(kwargs["fillna"], inplace=True)
+    # Fill
+    if "fillna" in kwargs:
+        ohlc4.fillna(kwargs["fillna"], inplace=True)
 
     # Name and Category
     ohlc4.name = "OHLC4"

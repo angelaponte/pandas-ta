@@ -126,6 +126,20 @@ def squeeze(
     squeeze_off = (bbd.l < kch.l) & (bbd.u > kch.u)
     no_squeeze = ~squeeze_on & ~squeeze_off
 
+    if asint:
+        squeeze_on = squeeze_on.astype(int)
+        squeeze_off = squeeze_off.astype(int)
+        no_squeeze = no_squeeze.astype(int)
+
+    if prenan:
+        nanlength = max(bb_length, kc_length) - 2
+        squeeze_on = squeeze_on.astype(float if asint else object)
+        squeeze_on.iloc[:nanlength] = nan
+        squeeze_off = squeeze_off.astype(float if asint else object)
+        squeeze_off.iloc[:nanlength] = nan
+        no_squeeze = no_squeeze.astype(float if asint else object)
+        no_squeeze.iloc[:nanlength] = nan
+
     # Offset
     if offset != 0:
         squeeze = squeeze.shift(offset)
@@ -146,17 +160,6 @@ def squeeze(
     _props += "_LB" if lazybear else ""
     squeeze.name = f"SQZ{_props}"
 
-    if asint:
-        squeeze_on = squeeze_on.astype(int)
-        squeeze_off = squeeze_off.astype(int)
-        no_squeeze = no_squeeze.astype(int)
-
-    if prenan:
-        nanlength = max(bb_length, kc_length) - 2
-        squeeze_on[:nanlength] = nan
-        squeeze_off[:nanlength] = nan
-        no_squeeze[:nanlength] = nan
-
     data = {
         squeeze.name: squeeze,
         f"SQZ_ON": squeeze_on,
@@ -169,16 +172,12 @@ def squeeze(
 
     # More Detail
     if detailed:
-        pos_squeeze = squeeze[squeeze >= 0]
-        neg_squeeze = squeeze[squeeze < 0]
+        # Compared to the prior bar, which may have the opposite sign
+        inc, dec = unsigned_differences(squeeze, asint=True)
+        pos, neg = (squeeze >= 0).astype(int), (squeeze < 0).astype(int)
 
-        pos_inc, pos_dec = unsigned_differences(pos_squeeze, asint=True)
-        neg_inc, neg_dec = unsigned_differences(neg_squeeze, asint=True)
-
-        pos_inc *= squeeze
-        pos_dec *= squeeze
-        neg_dec *= squeeze
-        neg_inc *= squeeze
+        pos_inc, pos_dec = pos * inc * squeeze, pos * dec * squeeze
+        neg_inc, neg_dec = neg * inc * squeeze, neg * dec * squeeze
 
         pos_inc.replace(0, nan, inplace=True)
         pos_dec.replace(0, nan, inplace=True)

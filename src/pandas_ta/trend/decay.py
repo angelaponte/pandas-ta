@@ -62,7 +62,7 @@ def decay(
     # Validate
     close = v_series(close, length)
 
-    if close is None:
+    if close is None or close.size == 0:
         return
 
     length = v_pos_default(length, 1)

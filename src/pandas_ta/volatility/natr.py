@@ -69,9 +69,9 @@ def natr(
     offset = v_offset(offset)
 
     # Calculate
-    if Imports["talib"] and mode_tal:
+    if Imports["talib"] and mode_tal and mamode == "rma" and drift == 1:
         from talib import NATR
-        natr = NATR(high, low, close, length)
+        natr = 0.01 * scalar * NATR(high, low, close, length)
     else:
         # offset and fillna are applied below, not in atr
         atr_kwargs = {k: v for k, v in kwargs.items() if k != "fillna"}

@@ -65,7 +65,9 @@ def kvo(
     offset = v_offset(offset)
 
     # Calculate
-    signed_volume = volume * signed_series(hlc3(high, low, close), -1)
+    signed_volume = volume * signed_series(
+        hlc3(high, low, close), lag=drift
+    )
     sv = signed_volume.loc[signed_volume.first_valid_index():, ]
 
     kvo = ma(mamode, sv, length=fast) - ma(mamode, sv, length=slow)
@@ -94,6 +96,8 @@ def kvo(
 
     data = {kvo.name: kvo, kvo_signal.name: kvo_signal}
     df = DataFrame(data, index=close.index)
+    if "fillna" in kwargs:
+        df = df.fillna(kwargs["fillna"])
     df.name = f"KVO{_props}"
     df.category = kvo.category
 

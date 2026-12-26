@@ -1,14 +1,28 @@
 # -*- coding: utf-8 -*-
+from numpy import full, isnan, nan
+from numba import njit
 from pandas import Series
 from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.utils import v_offset, v_pos_default, v_series
 
 
 
-def _mcgd(x, n, k):
-    d = (k * n * (x[1] / x[0]) ** 4)
-    x[1] = (x[0] + ((x[1] - x[0]) / d))
-    return x[1]
+@njit(cache=True)
+def nb_mcgd(x, n, k):
+    m = x.size
+    result = full(m, nan)
+
+    previous = nan
+    for i in range(m):
+        if isnan(x[i]):
+            continue  # Missing values do not affect the later results
+        if isnan(previous):
+            previous = x[i]
+            continue
+        d = k * n * (x[i] / previous) ** 4
+        previous += (x[i] - previous) / d
+        result[i] = previous
+    return result
 
 
 def mcgd(
@@ -52,10 +66,9 @@ def mcgd(
     offset = v_offset(offset)
 
     # Calculate
-    close = close.copy()
-
-    mcg_ds = close[0:].rolling(2, min_periods=2) \
-        .apply(_mcgd, kwargs={"n": length, "k": c}, raw=True)
+    mcg_ds = Series(
+        nb_mcgd(close.to_numpy(), length, float(c)), index=close.index
+    )
 
     # Offset
     if offset != 0:

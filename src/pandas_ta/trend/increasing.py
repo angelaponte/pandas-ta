@@ -57,13 +57,13 @@ def increasing(
     if strict:
         # Returns value as float64? Have to cast to bool
         increasing = close > close_.shift(drift)
-        for x in range(3, length + 1):
-            increasing &= (close.shift(x - (drift + 1)) > close_.shift(x - drift))
+        for x in range(1, length - 1):
+            increasing &= close.shift(x * drift) > close_.shift((x + 1) * drift)
 
         increasing.fillna(0, inplace=True)
         increasing = increasing.astype(bool)
     else:
-        increasing = close_.diff(length) > 0
+        increasing = close > close_.shift(length)
 
     if asint:
         increasing = increasing.astype(int)

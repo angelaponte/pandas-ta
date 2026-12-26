@@ -67,7 +67,7 @@ def atr(
     offset = v_offset(offset)
 
     # Calculate
-    if Imports["talib"] and mode_tal:
+    if Imports["talib"] and mode_tal and mamode == "rma" and drift == 1:
         from talib import ATR
         atr = ATR(high, low, close, length)
     else:
@@ -79,10 +79,13 @@ def atr(
             return  # Emergency Break
 
         presma = kwargs.pop("presma", True)
-        if presma:
-            sma_nth = tr[0:length].mean()
-            tr[:length - 1] = nan
-            tr.iloc[length - 1] = sma_nth
+        if presma and mamode == "rma":  # The ema has it's own presma
+            # Starts with the SMA of the first valid values
+            first = int(tr.notna().to_numpy().argmax())
+            start = first + length - 1
+            sma_nth = tr.iloc[first:start + 1].mean()
+            tr.iloc[:start] = nan
+            tr.iloc[start] = sma_nth
         atr = ma(mamode, tr, length=length, talib=mode_tal)
 
     if all(isnan(atr)):

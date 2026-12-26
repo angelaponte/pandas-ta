@@ -79,7 +79,7 @@ class Study:
     ta: List = field(default_factory=list)
     cores: Int  = cpu_count()
     description: str = ""
-    created: str = get_time(to_string=True)
+    created: str = field(default_factory=lambda: get_time(to_string=True))
 
 
     def __post_init__(self):

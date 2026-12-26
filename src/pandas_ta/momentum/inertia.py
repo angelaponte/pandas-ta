@@ -83,23 +83,23 @@ def inertia(
         _mode = "r"
         rvi_ = rvi(
                     close, high=high, low=low, length=rvi_length,
-                    scalar=scalar, refined=refined, mamode=mamode
+                    scalar=scalar, refined=refined, mamode=mamode, drift=drift
                 )
     elif thirds:
         _mode = "t"
         rvi_ = rvi(
                     close, high=high, low=low, length=rvi_length,
-                    scalar=scalar, thirds=thirds, mamode=mamode
+                    scalar=scalar, thirds=thirds, mamode=mamode, drift=drift
                 )
     else:
         _mode = ""
-        rvi_ = rvi(close, length=rvi_length, scalar=scalar, mamode=mamode)
+        rvi_ = rvi(close, length=rvi_length, scalar=scalar, mamode=mamode, drift=drift)
 
-    if all(isnan(rvi_)):
+    if rvi_ is None or all(isnan(rvi_)):
         return  # Emergency Break
 
     inertia = linreg(rvi_, length=length)
-    if all(isnan(inertia)):
+    if inertia is None or all(isnan(inertia)):
         return  # Emergency Break
 
     # Offset

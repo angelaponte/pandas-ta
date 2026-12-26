@@ -65,18 +65,21 @@ def tsi(
     drift = v_drift(drift)
     offset = v_offset(offset)
 
+    # fillna is only applied to the final result
+    _kwargs = {k: v for k, v in kwargs.items() if k not in ["fillna", "length"]}
+
     # Calculate
     diff = close.diff(drift)
-    slow_ema = ema(close=diff, length=slow, **kwargs)
+    slow_ema = ema(close=diff, length=slow, **_kwargs)
     if all(isnan(slow_ema)):
         return  # Emergency Break
-    fast_slow_ema = ema(close=slow_ema, length=fast, **kwargs)
+    fast_slow_ema = ema(close=slow_ema, length=fast, **_kwargs)
 
     abs_diff = diff.abs()
-    abs_slow_ema = ema(close=abs_diff, length=slow, **kwargs)
+    abs_slow_ema = ema(close=abs_diff, length=slow, **_kwargs)
     if all(isnan(abs_slow_ema)):
         return  # Emergency Break
-    abs_fast_slow_ema = ema(close=abs_slow_ema, length=fast, **kwargs)
+    abs_fast_slow_ema = ema(close=abs_slow_ema, length=fast, **_kwargs)
 
     tsi = scalar * fast_slow_ema / abs_fast_slow_ema
     if all(isnan(tsi)):

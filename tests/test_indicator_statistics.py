@@ -6,7 +6,6 @@ import talib as tal
 
 import pandas_ta as ta
 
-from .config import CORRELATION, CORRELATION_THRESHOLD, error_analysis
 
 
 
@@ -52,16 +51,8 @@ def test_stdev(df):
     assert isinstance(result, Series)
     assert result.name == "STDEV_30"
 
-    try:
-        expected = tal.STDDEV(df.close, 30)
-        pdt.assert_series_equal(result, expected, check_names=False)
-    except AssertionError:
-        try:
-            corr = ta.utils.df_error_analysis(result, expected)
-            print(f"{corr=}")
-            assert corr > CORRELATION_THRESHOLD
-        except Exception as ex:
-            error_analysis(result, CORRELATION, ex)
+    expected = tal.STDDEV(df.close, 30)
+    pdt.assert_series_equal(result, expected, check_names=False)
 
 
 @mark.parametrize("length,stds,name,columns", [
@@ -81,16 +72,8 @@ def test_variance(df):
     assert isinstance(result, Series)
     assert result.name == "VAR_30"
 
-    try:
-        expected = tal.VAR(df.close, 30)
-        pdt.assert_series_equal(result, expected, check_names=False)
-    except AssertionError:
-        try:
-            corr = ta.utils.df_error_analysis(result, expected)
-            print(f"{corr=}")
-            assert corr > CORRELATION_THRESHOLD
-        except Exception as ex:
-            error_analysis(result, CORRELATION, ex)
+    expected = tal.VAR(df.close, 30)
+    pdt.assert_series_equal(result, expected, check_names=False)
 
     result = ta.variance(df.close)
     assert isinstance(result, Series)

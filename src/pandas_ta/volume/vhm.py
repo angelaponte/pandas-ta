@@ -1,5 +1,4 @@
 # -*- coding: utf-8 -*-
-from statistics import pstdev
 from pandas import Series
 from pandas_ta._typing import DictLike, Int
 from pandas_ta.ma import ma
@@ -58,7 +57,8 @@ def vhm(
 
     # Calculate
     mu = ma(mamode, volume, length=length)
-    vhm = (volume - mu) / pstdev(volume, std_length)
+    std = volume.rolling(std_length).std(ddof=0)
+    vhm = (volume - mu) / std
 
     # Offset
     if offset != 0:

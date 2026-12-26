@@ -57,13 +57,13 @@ def decreasing(
     if strict:
         # Returns value as float64? Have to cast to bool
         decreasing = close < close_.shift(drift)
-        for x in range(3, length + 1):
-            decreasing &= (close.shift(x - (drift + 1)) < close_.shift(x - drift))
+        for x in range(1, length - 1):
+            decreasing &= close.shift(x * drift) < close_.shift((x + 1) * drift)
 
         decreasing.fillna(0, inplace=True)
         decreasing = decreasing.astype(bool)
     else:
-        decreasing = close_.diff(length) < 0
+        decreasing = close < close_.shift(length)
 
     if asint:
         decreasing = decreasing.astype(int)

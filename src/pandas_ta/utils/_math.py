@@ -7,11 +7,9 @@ from sys import float_info as sflt
 
 from numpy import (
     all, append, array, broadcast_to, concatenate, corrcoef, diff, dot, exp,
-    fabs, float64, full, isnan, log, logical_and, nan, nanmean,
+    fabs, float64, full, isnan, log, logical_and, nan, nanmax, nanmean, nanmin,
     nansum, ndarray, newaxis, ones, pad, seterr, sign, sqrt, sum, triu, zeros
 )
-from numpy import max as np_max
-from numpy import min as np_min
 from numpy.lib.stride_tricks import sliding_window_view
 
 from pandas import DataFrame, Series
@@ -27,7 +25,6 @@ from pandas_ta._typing import (
 )
 from pandas_ta.maps import Imports
 from pandas_ta.utils._validate import (
-    v_float,
     v_int,
     v_lowerbound,
     v_offset,
@@ -114,23 +111,30 @@ def consecutive_streak(x: Array) -> Array:
         for that bar.
 
         1. Computes the difference between consecutive values.
-        2. Assigns 1 for each positive change, -1 for each negative
-           change -1 and 0 for no change.
+        2. Counts consecutive increases up (1, 2, 3, ...) and consecutive
+           decreases down (-1, -2, -3, ...). No change resets it to 0.
 
     Note: Streaks
         * Positive: Consecutive bars of value increases
         * Negative: Consecutive bars of value decreases
-        * Zero: When direction of the value change reverses
+        * Zero: When the value does not change
 
     Example:
         ```py
         prices = np.array([100, 101, 102, 100, 100, 101, 102, 103])
         result = consecutive_streak(prices)
-        expected_result = np.array([0, 1, 1, -1, 0, 1, 1, 1])
+        expected_result = np.array([0, 1, 2, -1, 0, 1, 2, 3])
         np.array_equal(result, expected_result)
         ```
     """
-    return concatenate(([0], sign(diff(x))))
+    signs = concatenate(([0.0], sign(diff(x))))
+    result = zeros(signs.size)
+    for i in range(1, signs.size):
+        if signs[i] > 0:
+            result[i] = max(result[i - 1], 0) + 1
+        elif signs[i] < 0:
+            result[i] = min(result[i - 1], 0) - 1
+    return result
 
 
 
@@ -153,7 +157,8 @@ def cube(
     Parameters:
         src (pd.Series): Source
         pwr (float): The transform power. Default: ```3```
-        signal_offset (int): Signal offset. Default: ```-1```
+        signal_offset (int): Bars the signal lags. Negative values look
+            ahead. Default: ```1```
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
@@ -172,7 +177,7 @@ def cube(
     # Validate
     src = v_series(src)
     pwr = v_lowerbound(pwr, 3.0, 3.0, strict=False)
-    signal_offset = v_int(signal_offset, -1, 0)
+    signal_offset = v_int(signal_offset, 1, 0)
     offset = v_offset(offset)
 
     # Calculate
@@ -185,7 +190,6 @@ def cube(
         ct = ct.shift(offset)
         ct_signal = ct_signal.shift(offset)
     if signal_offset != 0:
-        ct = ct.shift(signal_offset)
         ct_signal = ct_signal.shift(signal_offset)
 
     if all(isnan(ct)) and all(isnan(ct_signal)):
@@ -264,7 +268,7 @@ def fibonacci(n: Int = 2, weighted: bool = False) -> Array:
 
     result = zeros(n)
     for i in range(0, n):
-        result[i] = float(phi ** (i + 1) - psi ** (i + 1)) / sqrt5
+        result[i] = round((phi ** (i + 1) - psi ** (i + 1)) / sqrt5)
 
     if weighted:
         return result / result.sum()
@@ -285,7 +289,7 @@ def geometric_mean(x: Series) -> Float:
     """
     n = x.size
     if n < 1:
-        return x.iloc[0]
+        return 0
 
     has_zeros = 0 in x.to_numpy()
     if has_zeros:
@@ -353,7 +357,8 @@ def ifisher(
     Parameters:
         x (pd.Series): Normalized to range ```[-1, 1]```
         amp (float): Amplifier. Default: ```1```
-        signal_offset (int): Signal line offset. Default: ```-1```
+        signal_offset (int): Bars the signal line lags. Negative values look
+            ahead. Default: ```1```
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
@@ -365,6 +370,9 @@ def ifisher(
     Note:
         * Normalized input, ```x```, with range ```[-1, 1]```
         * Data range of ```[-0.5, 0.5]``` would not have a significant impact
+        * Values outside of ```[-1, 1]``` are remapped with the minimum and
+          maximum of **all** of ```x```, which includes future values. To
+          avoid that when backtesting, normalize ```x``` first.
 
     Example: Preparation Examples
         Or use _ta.remap()_ function to prep
@@ -376,14 +384,15 @@ def ifisher(
     # Validate
     x = v_series(x)
     amp = v_scalar(amp, 1.0)
-    signal_offset = v_int(signal_offset, -1, 0)
+    signal_offset = v_int(signal_offset, 1, 0)
     offset = v_offset(offset)
 
     # Calculate
     np_x = x.to_numpy()
-    is_remapped = logical_and(np_x >= -1, np_x <= 1)
+    # Ignore the initial nan values of an oscillator
+    is_remapped = logical_and(np_x >= -1, np_x <= 1) | isnan(np_x)
     if not all(is_remapped):
-        _np_max, _np_min = np_max(np_x), np_min(np_x)
+        _np_max, _np_min = nanmax(np_x), nanmin(np_x)
         x_map = remap(x,
             from_min=_np_min, from_max=_np_max,
             to_min=-1, to_max=1
@@ -392,7 +401,8 @@ def ifisher(
             return  # Emergency Break
         np_x = x_map.to_numpy()
 
-    amped = exp(amp * np_x)
+    # Inverse Fisher Transform: tanh(x) = (e^2x - 1) / (e^2x + 1)
+    amped = exp(2 * amp * np_x)
     result = (amped - 1) / (amped + 1)
 
     inv_fisher = Series(result, index=x.index)
@@ -404,8 +414,7 @@ def ifisher(
         signal = signal.shift(offset)
 
     if signal_offset != 0:
-        inv_fisher = inv_fisher.shift(offset)
-        signal = signal.shift(offset)
+        signal = signal.shift(signal_offset)
 
     # Fill
     if "fillna" in kwargs:
@@ -519,7 +528,7 @@ def percent_rank(x: Series, length: int) -> Series:
 
     Example:
         ```py
-        x = Series([100, 80, 75, 123, 140, 80, 70, 40, 100, 120]).to_numpy()
+        x = Series([100, 80, 75, 123, 140, 80, 70, 40, 100, 120])
         result = percent_rank(x, 3)
         expected_result = Series([np.nan, np.nan, np.nan, 66.666667, 66.666667, 0.0, 33.333333, 0.0, 100.0, 66.666667])
         np.allclose(result, expected_result, rtol=1e-6, equal_nan=True)
@@ -557,8 +566,8 @@ def remap(
         x (pd.Series): Series of 'x's
         from_min (IntFloat): Input minimum. Default: ```0.0```
         from_max (IntFloat): Input maximum. Default: ```100.0```
-        to_min (IntFloat): Output minimum. Default: ```0.0```
-        to_max (IntFloat): Output maximum. Default: ```100.0```
+        to_min (IntFloat): Output minimum. Default: ```-1.0```
+        to_max (IntFloat): Output maximum. Default: ```1.0```
         offset (Int): Post shift. Default: ```0```
 
     Other Parameters:
@@ -569,10 +578,10 @@ def remap(
     """
     # Validate
     x = v_series(x)
-    from_min = v_float(from_min, 0.0, 0.0)
-    from_max = v_float(from_max, 100.0, 0.0)
-    to_min = v_float(to_min, -1.0, 0.0)
-    to_max = v_float(to_max, 1.0, 0.0)
+    from_min = v_scalar(from_min, 0.0)
+    from_max = v_scalar(from_max, 100.0)
+    to_min = v_scalar(to_min, -1.0)
+    to_max = v_scalar(to_max, 1.0)
     offset = v_offset(offset)
 
     # Calculate
@@ -617,10 +626,8 @@ def strided_window(x: Array, length: Int) -> Array:
     Warning:
         Use if necessary, otherwise avoid when possible!
     """
-    from numpy.lib.stride_tricks import as_strided
-    strides = x.strides + (x.strides[-1],)
-    shape = x.shape[:-1] + (x.shape[-1] - length + 1, length)
-    return as_strided(x, shape=shape, strides=strides, writeable=False)
+    # Unlike as_strided, this can not read outside of x
+    return sliding_window_view(x, length, axis=-1)
 
 
 
@@ -655,11 +662,11 @@ def sum_signed_rolling_deltas(
         open_ = Series([95, 83,  71, 132, 129, 145, 133, 101, 68, 96])
         close = Series([100, 110, 140,  80,  90,  60,  50,  40, 90, 110])
 
-        result = sum_signed_rolling_deltas(close, open_, 4, exclusive=True)
+        result = sum_signed_rolling_deltas(open_, close, 4, exclusive=True)
         expected_result = Series([np.nan, np.nan, np.nan, np.nan, 0.0, -4.0, -4.0, -4.0, -4.0, 0.0])
         np.allclose(result, expected_result, rtol=1e-6, equal_nan=True)
 
-        result = sum_signed_rolling_deltas(close, open_, 4, exclusive=False)
+        result = sum_signed_rolling_deltas(open_, close, 4, exclusive=False)
         expected_result = Series([np.nan, np.nan, np.nan, -1.0, 1.0, -3.0, -3.0, -3.0, -3.0, 1.0])
         np.allclose(result, expected_result, rtol=1e-6, equal_nan=True)
         ```
@@ -710,7 +717,7 @@ def symmetric_triangle(
     """
     n = int(fabs(n)) if n is not None else 2
 
-    triangle = None
+    triangle = [1] if n == 1 else None
     if n == 2:
         triangle = [1, 1]
 

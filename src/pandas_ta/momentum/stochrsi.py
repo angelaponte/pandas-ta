@@ -70,7 +70,7 @@ def stochrsi(
     #     rsi_ = RSI(close, length)
     # else:
 
-    rsi_ = rsi(close, length=rsi_length)
+    rsi_ = rsi(close, length=rsi_length, talib=mode_tal)
     lowest_rsi = rsi_.rolling(length).min()
     highest_rsi = rsi_.rolling(length).max()
 

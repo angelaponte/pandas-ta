@@ -5,7 +5,6 @@ import talib as tal
 
 import pandas_ta as ta
 
-from .config import CORRELATION, CORRELATION_THRESHOLD, error_analysis
 
 
 
@@ -15,16 +14,8 @@ def test_cdl_doji(df):
     assert isinstance(result, Series)
     assert result.name == "CDL_DOJI_10_0.1"
 
-    try:
-        expected = tal.CDLDOJI(df.open, df.high, df.low, df.close)
-        pdt.assert_series_equal(result, expected, check_names=False, check_dtype=False)
-    except AssertionError:
-        try:
-            corr = ta.utils.df_error_analysis(result, expected)
-            print(f"{corr=}")
-            assert corr > CORRELATION_THRESHOLD
-        except Exception as ex:
-            error_analysis(result, CORRELATION, ex)
+    expected = tal.CDLDOJI(df.open, df.high, df.low, df.close)
+    pdt.assert_series_equal(result, expected, check_names=False, check_dtype=False)
 
 
 def test_cdl_inside(df):

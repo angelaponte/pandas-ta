@@ -17,7 +17,7 @@ from pandas_ta.utils import (
 # Fast SMA Options: https://github.com/numba/numba/issues/4119
 @njit(cache=True)
 def nb_sma(x, n):
-    result = convolve(ones(n) / n, x)[n - 1:1 - n]
+    result = convolve(ones(n) / n, x)[n - 1:x.size]
     return nb_prepend(result, n - 1)
 
 
@@ -62,9 +62,12 @@ def sma(
     offset = v_offset(offset)
 
     # Calculate
-    if Imports["talib"] and mode_tal and length > 1:
+    if Imports["talib"] and mode_tal and length > 1 \
+        and min_periods == length:
         from talib import SMA
         sma = SMA(close, length)
+    elif min_periods != length:
+        sma = close.rolling(length, min_periods=min_periods).mean()
     else:
         np_close = close.to_numpy()
         sma = nb_sma(np_close, length)

@@ -1,7 +1,11 @@
 # -*- coding: utf-8 -*-
 from functools import partial
 from pandas import DataFrame, Series, isnull
-from pandas.api.types import is_datetime64_any_dtype
+from pandas.api.types import (
+    is_bool_dtype,
+    is_datetime64_any_dtype,
+    is_numeric_dtype
+)
 from pandas_ta._typing import (
     Float,
     Int,
@@ -60,9 +64,9 @@ def v_datetime_ordered(df: SeriesFrame) -> bool:
     if df.shape[0] < 2:
         return False
     if is_datetime64_any_dtype(df.index):
-        np_dt_index = df.index.to_numpy()
-        if np_dt_index[0] < np_dt_index[-1]:
-            return True
+        return bool(
+            df.index.is_monotonic_increasing and df.index[0] < df.index[-1]
+        )
     return False
 
 
@@ -161,6 +165,12 @@ def v_series(series: Series, length: Optional[IntFloat] = 0) -> Optional[Series]
     """Returns None if the series does not meet the required minimum length."""
     if series is not None and isinstance(series, Series):
         if series.size >= v_pos_default(length, 0):
+            # Integer prices would truncate results and TA Lib only accepts
+            # float64 values
+            if is_numeric_dtype(series) and not is_bool_dtype(series) \
+                and series.dtype != "float64":
+                name, series = series.name, series.astype("float64")
+                series.name = name
             return series
     return None
 
@@ -186,5 +196,7 @@ def v_upperbound(
     var: IntFloat, bound: IntFloat = 0,
     default: IntFloat = 0, strict: bool = True
 ) -> IntFloat:
+    """Returns the default if var(iable) not less(equal) than bound."""
+    # The complement of "strictly greater than" is "less than or equal to"
     return partial(v_lowerbound, complement=True)\
-        (var=var, bound=bound, default=default, strict=strict)
+        (var=var, bound=bound, default=default, strict=not strict)

@@ -4,7 +4,6 @@ from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.overlap import ema
 from pandas_ta.utils import (
-    non_zero_range,
     v_offset,
     v_pos_default,
     v_series
@@ -14,7 +13,7 @@ from pandas_ta.utils import (
 
 def schaff_tc(close: Series, seed: Series, tc_length: int, factor: IntFloat):
     lowest_xmacd = seed.rolling(tc_length).min()
-    xmacd_range = non_zero_range(seed.rolling(tc_length).max(), lowest_xmacd)
+    xmacd_range = seed.rolling(tc_length).max() - lowest_xmacd
     m = len(seed)
 
     # Initialize lists
@@ -23,7 +22,7 @@ def schaff_tc(close: Series, seed: Series, tc_length: int, factor: IntFloat):
 
     for i in range(1, m):
         # %Fast K of MACD
-        if lowest_xmacd.iloc[i] > 0:
+        if xmacd_range.iloc[i] > 0:
             stoch1[i] = 100 * ((seed.iloc[i] - lowest_xmacd.iloc[i]) / xmacd_range.iloc[i])
         else:
             stoch1[i] = stoch1[i - 1]
@@ -40,8 +39,7 @@ def schaff_tc(close: Series, seed: Series, tc_length: int, factor: IntFloat):
             lowest_pf = min(pf[i - tc_length + 1:i + 1])
             highest_pf = max(pf[i - tc_length + 1:i + 1])
 
-        # Ensure non-zero range
-        pf_range = highest_pf - lowest_pf if highest_pf - lowest_pf > 0 else 1
+        pf_range = highest_pf - lowest_pf
 
         # % of Fast K of PF
         if pf_range > 0:

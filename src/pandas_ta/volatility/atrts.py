@@ -4,7 +4,6 @@ from numba import njit
 from pandas import Series
 from pandas_ta._typing import Array, DictLike, Int, IntFloat
 from pandas_ta.ma import ma as _ma
-from pandas_ta.maps import Imports
 from pandas_ta.utils import (
     v_drift,
     v_mamode,
@@ -35,11 +34,12 @@ def nb_atrts(x, ma, atr_, length, ma_length):
         pr = result[i - 1]
         if up[i]:
             result[i] = x[i] - atr_[i]
-            if result[i] < pr:
+            # Only trail within the same trend, a new trend has a new stop
+            if up[i - 1] and result[i] < pr:
                 result[i] = pr
         if dn[i]:
             result[i] = x[i] + atr_[i]
-            if result[i] > pr:
+            if dn[i - 1] and result[i] > pr:
                 result[i] = pr
 
     long, short = result * up, result * dn
@@ -99,17 +99,12 @@ def atrts(
     offset = v_offset(offset)
 
     # Calculate
-    if Imports["talib"] and mode_tal:
-        from talib import ATR
-        atr_ = ATR(high, low, close, length)
-    else:
-        atr_ = atr(
-            high=high, low=low, close=close, length=length,
-            mamode=mamode, drift=drift, talib=mode_tal,
-            offset=offset, **kwargs
-        )
-
-    if all(isnan(atr_)):
+    # mamode is for the trend's moving average, the ATR is always Wilder's
+    atr_ = atr(
+        high=high, low=low, close=close, length=length,
+        drift=drift, talib=mode_tal
+    )
+    if atr_ is None or all(isnan(atr_)):
         return  # Emergency Break
 
     atr_ *= k

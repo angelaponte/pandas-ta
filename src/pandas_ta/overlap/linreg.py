@@ -49,12 +49,6 @@ def linreg(
 
     Returns:
         (pd.Series): 1 column
-
-    Warning:
-        TA-Lib Correlation: ```np.float64(0.9985638477660118)```
-
-    Tip:
-        Corrective contributions welcome!
     """
     # Validate
     length = v_pos_default(length, 14)
@@ -85,7 +79,9 @@ def linreg(
         elif intercept:
             linreg = LINEARREG_INTERCEPT(close, timeperiod=length)
         elif angle:
-            linreg = LINEARREG_ANGLE(close, timeperiod=length)
+            linreg = LINEARREG_ANGLE(close, timeperiod=length)  # degrees
+            if not degrees:
+                linreg *= pi / 180
         else:
             linreg = LINEARREG(close, timeperiod=length)
     else:
@@ -106,7 +102,7 @@ def linreg(
                 return m
             b = (y_sum * x2_sum - x_sum * xy_sum) / divisor
             if intercept:
-                return b
+                return m + b  # x starts at 1: value of the first bar
 
             if angle:
                 theta = arctan(m)
@@ -122,7 +118,7 @@ def linreg(
                     rd = sflt.epsilon
                 return rn / rd
 
-            return m * length + b if not tsf else m * (length - 1) + b
+            return m * length + b if not tsf else m * (length + 1) + b
 
         if np_version >= "1.20.0":
             from numpy.lib.stride_tricks import sliding_window_view

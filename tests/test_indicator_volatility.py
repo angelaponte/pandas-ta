@@ -1,11 +1,12 @@
 # -*- coding: utf-8 -*-
 from pandas import DataFrame, Series
 import pandas.testing as pdt
+import pytest
 import talib as tal
 
 import pandas_ta as ta
 
-from .config import CORRELATION, CORRELATION_THRESHOLD, error_analysis
+from .config import sample_data
 
 
 
@@ -23,24 +24,17 @@ def test_accbands(df):
 
 
 def test_atr(df):
-    result = ta.atr(df.high, df.low, df.close, talib=False, prenan=True)
+    # Recursive: the initial values depend on the start, afterwards they converge
+    result = ta.atr(sample_data.high, sample_data.low, sample_data.close, talib=False)
     assert isinstance(result, Series)
     assert result.name == "ATRr_14"
+    expected = tal.ATR(sample_data.high, sample_data.low, sample_data.close)
+    pdt.assert_series_equal(
+        result.iloc[300:], expected.iloc[300:], check_names=False
+    )
 
-    try:
-        expected = tal.ATR(df.high, df.low, df.close)
-        pdt.assert_series_equal(result, expected, check_names=False)
-    except AssertionError:
-        try:
-            corr = ta.utils.df_error_analysis(result, expected)
-            print(f"{corr=}")
-            assert corr > CORRELATION_THRESHOLD
-        except Exception as ex:
-            error_analysis(result, CORRELATION, ex)
-
-    result = ta.atr(df.high, df.low, df.close, df.volume)
-    assert isinstance(result, Series)
-    assert result.name == "ATRr_14"
+    result = ta.atr(df.high, df.low, df.close)
+    pdt.assert_series_equal(result, tal.ATR(df.high, df.low, df.close), check_names=False)
 
 
 def test_atrts(df):
@@ -168,24 +162,15 @@ def test_thermo(df):
 
 
 def test_true_range(df):
-    result = ta.true_range(df.high, df.low, df.close, talib=False)
-    assert isinstance(result, Series)
-    assert result.name == "TRUERANGE_1"
+    expected = tal.TRANGE(df.high, df.low, df.close)
+    for talib in (True, False):
+        result = ta.true_range(df.high, df.low, df.close, talib=talib)
+        assert isinstance(result, Series)
+        assert result.name == "TRUERANGE_1"
+        pdt.assert_series_equal(result.iloc[1:], expected.iloc[1:], check_names=False)
 
-    try:
-        expected = tal.TRANGE(df.high, df.low, df.close)
-        pdt.assert_series_equal(result, expected, check_names=False)
-    except AssertionError:
-        try:
-            corr = ta.utils.df_error_analysis(result, expected)
-            print(f"{corr=}")
-            assert corr > CORRELATION_THRESHOLD
-        except Exception as ex:
-            error_analysis(result, CORRELATION, ex)
-
-    result = ta.true_range(df.high, df.low, df.close)
-    assert isinstance(result, Series)
-    assert result.name == "TRUERANGE_1"
+    # Without a previous close, it is the range of the first bar
+    assert result.iloc[0] == pytest.approx(df.high.iloc[0] - df.low.iloc[0])
 
 
 def test_ui(df):

@@ -67,6 +67,10 @@ def nb_ht_trendline(x):
         period[i] = 0.2 * period[i] + 0.8 * period[i - 1]
         smp[i] = 0.33 * period[i] + 0.67 * smp[i - 1]
 
+        if isnan(smp[i]):  # There is no period after a missing value
+            i_trend[i] = result[i] = nan
+            continue
+
         dc_period = int(smp[i] + 0.5)
         dcp_avg = 0
         for k in range(dc_period):
@@ -142,7 +146,7 @@ def ht_trendline(
 
     # Offset
     if offset != 0:
-        trend_line = tl.shift(offset)
+        tl = tl.shift(offset)
 
     # Fill
     if "fillna" in kwargs:

@@ -1,5 +1,4 @@
 # -*- coding: utf-8 -*-
-from sys import platform as sys_platform
 
 import numpy as np
 from pandas import DataFrame, Series
@@ -136,7 +135,7 @@ def test_cross_below():
 
 def test_cube(df):
     result = ta.cube(Series([100, 50, 0, 25, 0, 60]))
-    assert result.name == "CUBE_3.0_-1"
+    assert result.name == "CUBE_3.0_1"
 
 
 

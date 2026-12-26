@@ -34,12 +34,6 @@ def t3(
 
     Returns:
         (pd.Series): 1 column
-
-    Warning:
-        TA-Lib Correlation: ```np.float64(0.9999994265973177)```
-
-    Tip:
-        Corrective contributions welcome!
     """
     # Validate
     length = v_pos_default(length, 10)
@@ -52,6 +46,9 @@ def t3(
     mode_tal = v_talib(talib)
     offset = v_offset(offset)
 
+    # fillna is only applied to the final result
+    _kwargs = {k: v for k, v in kwargs.items() if k not in ["fillna", "length"]}
+
     # Calculate
     if Imports["talib"] and mode_tal:
         from talib import T3
@@ -62,12 +59,12 @@ def t3(
         c3 = -6 * a**2 - 3 * a - 3 * a**3
         c4 = a**3 + 3 * a**2 + 3 * a + 1
 
-        e1 = ema(close=close, length=length, talib=mode_tal, **kwargs)
-        e2 = ema(close=e1, length=length, talib=mode_tal, **kwargs)
-        e3 = ema(close=e2, length=length, talib=mode_tal, **kwargs)
-        e4 = ema(close=e3, length=length, talib=mode_tal, **kwargs)
-        e5 = ema(close=e4, length=length, talib=mode_tal, **kwargs)
-        e6 = ema(close=e5, length=length, talib=mode_tal, **kwargs)
+        e1 = ema(close=close, length=length, talib=mode_tal, **_kwargs)
+        e2 = ema(close=e1, length=length, talib=mode_tal, **_kwargs)
+        e3 = ema(close=e2, length=length, talib=mode_tal, **_kwargs)
+        e4 = ema(close=e3, length=length, talib=mode_tal, **_kwargs)
+        e5 = ema(close=e4, length=length, talib=mode_tal, **_kwargs)
+        e6 = ema(close=e5, length=length, talib=mode_tal, **_kwargs)
         t3 = c1 * e6 + c2 * e5 + c3 * e4 + c4 * e3
 
     # Offset

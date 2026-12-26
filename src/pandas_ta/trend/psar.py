@@ -24,8 +24,8 @@ def psar(
         high (pd.Series): ```high``` Series
         low (pd.Series): ```low``` Series
         close (pd.Series): Optional ```close``` Series
-        af0 (float): Initial Acceleration Factor. Default: ```0.02```
-        af (float): Acceleration Factor. Default: ```0.02```
+        af0 (float): Initial Acceleration Factor. Default: ```af```
+        af (float): Step of the Acceleration Factor. Default: ```0.02```
         max_af (float): Maximum Acceleration Factor. Default: ```0.2```
         offset (int): Post shift. Default: ```0```
 
@@ -34,12 +34,6 @@ def psar(
 
     Returns:
         (pd.DataFrame): 4 columns
-
-    Warning:
-        TA-Lib Correlation: ```np.float64(0.9999282713869655)```
-
-    Tip:
-        Corrective contributions welcome!
     """
     # Validate
     _length = 1
@@ -54,61 +48,61 @@ def psar(
     # Numpy arrays offer some performance improvements
     high, low = high.to_numpy(), low.to_numpy()
 
-    paf = v_pos_default(af, 0.02) # paf is used to keep af from parameters
-    af0 = v_pos_default(af0, paf)
-    af = af0
-
+    af = v_pos_default(af, 0.02)  # Step
+    af0 = v_pos_default(af0, af)  # Initial value
     max_af = v_pos_default(max_af, 0.2)
     offset = v_offset(offset)
 
     # Set up
     m = high.size
-    sar = zeros(m)
     long = full(m, nan)
     short = full(m, nan)
     reversal = zeros(m, dtype=int)
-    _af = zeros(m)
-    _af[:2] = af0
+    _af = full(m, float(af0))
     falling = _falling(orig_high.iloc[:2], orig_low.iloc[:2])
-    ep = low[0] if falling else high[0]
+
+    # SAR and extreme point of the second bar, the first one with a trend
+    sar = high[0] if falling else low[0]
+    ep = (low if falling else high)[min(1, m - 1)]
     if close is not None:
         close = v_series(close)
-        sar[0] = close.iloc[0]
-    else:
-        sar[0] = high[0] if falling else low[0]
+        sar = close.iloc[0]
+    factor = af0
 
     # Calculate
     for i in range(1, m):
-        sar[i] = sar[i - 1] + af * (ep - sar[i - 1])
+        # Wilder: Reverse when the price reaches the SAR of this bar
+        reverse = high[i] >= sar if falling else low[i] <= sar
 
-        if falling:
-            reverse = high[i] > sar[i]
-            if low[i] < ep:
-                ep = low[i]
-                af = min(af + af0, max_af)
-            # SAR can not be inside the range of the prior two bars
-            sar[i] = max(high[i - 1], high[max(i - 2, 0)], sar[i])
-        else:
-            reverse = low[i] < sar[i]
-            if high[i] > ep:
-                ep = high[i]
-                af = min(af + af0, max_af)
-            sar[i] = min(low[i - 1], low[max(i - 2, 0)], sar[i])
+        # The SAR is not inside the range of this and the prior bar when it
+        # reverses, nor when it's the SAR of the next bar. As TA Lib, without
+        # the first bar.
+        prior = max(i - 1, 1)
+        highest = max(high[prior], high[i])
+        lowest = min(low[prior], low[i])
 
         if reverse:
-            sar[i] = ep
-            af = af0
             falling = not falling
+            sar = max(ep, highest) if falling else min(ep, lowest)
             ep = low[i] if falling else high[i]
+            factor = af0
+        elif falling and low[i] < ep:
+            ep, factor = low[i], min(factor + af, max_af)
+        elif not falling and high[i] > ep:
+            ep, factor = high[i], min(factor + af, max_af)
 
         # Separate long/short SAR based on falling
         if falling:
-            short[i] = sar[i]
+            short[i] = sar
         else:
-            long[i] = sar[i]
+            long[i] = sar
 
-        _af[i] = af
+        _af[i] = factor
         reversal[i] = int(reverse)
+
+        # SAR of the next bar
+        sar += factor * (ep - sar)
+        sar = max(sar, highest) if falling else min(sar, lowest)
 
     _af = Series(_af, index=orig_high.index)
     long = Series(long, index=orig_high.index)

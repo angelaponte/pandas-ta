@@ -5,6 +5,7 @@ from pandas_ta.maps import Imports
 from pandas_ta.overlap import ema
 from pandas_ta.utils import (
     signals,
+    v_bool,
     v_offset,
     v_pos_default,
     v_series,
@@ -102,6 +103,8 @@ def macd(
         signalma.name: signalma
     }
     df = DataFrame(data, index=close.index)
+    if "fillna" in kwargs:
+        df = df.fillna(kwargs["fillna"])
     df.name = f"MACD{_asmode}{_props}"
     df.category = macd.category
 
@@ -109,33 +112,29 @@ def macd(
     if not signal_indicators:
         return df
     else:
+        # The same options for both the histogram and macd
+        options = {
+            "xa": kwargs.pop("xa", 0),
+            "xb": kwargs.pop("xb", None),
+            "xseries": kwargs.pop("xseries", None),
+            "xseries_a": kwargs.pop("xseries_a", None),
+            "xseries_b": kwargs.pop("xseries_b", None),
+            "cross_series": kwargs.pop("cross_series", True),
+            "offset": offset,
+        }
+        cross_values = kwargs.pop("cross_values", None)
         signalsdf = concat(
             [
                 df,
                 signals(
                     indicator=histogram,
-                    xa=kwargs.pop("xa", 0),
-                    xb=kwargs.pop("xb", None),
-                    xseries=kwargs.pop("xseries", None),
-                    xseries_a=kwargs.pop("xseries_a", None),
-                    xseries_b=kwargs.pop("xseries_b", None),
-                    cross_values=kwargs.pop("cross_values", True),
-                    cross_series=kwargs.pop("cross_series", True),
-                    offset=offset,
+                    cross_values=v_bool(cross_values, True), **options
                 ),
                 signals(
                     indicator=macd,
-                    xa=kwargs.pop("xa", 0),
-                    xb=kwargs.pop("xb", None),
-                    xseries=kwargs.pop("xseries", None),
-                    xseries_a=kwargs.pop("xseries_a", None),
-                    xseries_b=kwargs.pop("xseries_b", None),
-                    cross_values=kwargs.pop("cross_values", False),
-                    cross_series=kwargs.pop("cross_series", True),
-                    offset=offset,
+                    cross_values=v_bool(cross_values, False), **options
                 ),
             ],
             axis=1,
         )
-
         return signalsdf

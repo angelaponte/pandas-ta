@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
-from pandas import DataFrame, Series, concat
+from pandas import DataFrame, Series
 import pandas.testing as pdt
 from pytest import mark
 import talib as tal
 
 import pandas_ta as ta
 
-from .config import CORRELATION, CORRELATION_THRESHOLD, error_analysis, sample_data
+from .config import sample_data
 
 
 
@@ -41,16 +41,8 @@ def test_bop(df):
     assert isinstance(result, Series)
     assert result.name == "BOP"
 
-    try:
-        expected = tal.BOP(df.open, df.high, df.low, df.close)
-        pdt.assert_series_equal(result, expected, check_names=False)
-    except AssertionError:
-        try:
-            corr = ta.utils.df_error_analysis(result, expected)
-            assert corr > CORRELATION_THRESHOLD
-            print(f"{corr=}")
-        except Exception as ex:
-            error_analysis(result, CORRELATION, ex)
+    expected = tal.BOP(df.open, df.high, df.low, df.close)
+    pdt.assert_series_equal(result, expected, check_names=False)
 
     result = ta.bop(df.open, df.high, df.low, df.close)
     assert isinstance(result, Series)
@@ -89,24 +81,16 @@ def test_cg(df):
 
 
 def test_cmo(df):
-    result = ta.cmo(df.close, talib=False)
-    assert isinstance(result, Series)
-    assert result.name == "CMO_14"
-
-    try:
-        expected = tal.CMO(df.close)
-        pdt.assert_series_equal(result, expected, check_names=False)
-    except AssertionError:
-        try:
-            corr = ta.utils.df_error_analysis(result, expected)
-            assert corr > CORRELATION_THRESHOLD
-            print(f"{corr=}")
-        except Exception as ex:
-            error_analysis(result, CORRELATION, ex)
-
     result = ta.cmo(df.close)
     assert isinstance(result, Series)
     assert result.name == "CMO_14"
+    pdt.assert_series_equal(result, tal.CMO(df.close), check_names=False)
+
+    # Chande's CMO is a rolling sum, TA Lib uses Wilder's smoothing instead
+    result = ta.cmo(df.close, talib=False)
+    diff = df.close.diff()
+    expected = 100 * diff.rolling(14).sum() / diff.abs().rolling(14).sum()
+    pdt.assert_series_equal(result, expected, check_names=False)
 
 
 def test_coppock(df):
@@ -229,16 +213,8 @@ def test_mom(df):
     assert isinstance(result, Series)
     assert result.name == "MOM_10"
 
-    try:
-        expected = tal.MOM(df.close)
-        pdt.assert_series_equal(result, expected, check_names=False)
-    except AssertionError:
-        try:
-            corr = ta.utils.df_error_analysis(result, expected)
-            print(f"{corr=}")
-            assert corr > CORRELATION_THRESHOLD
-        except Exception as ex:
-            error_analysis(result, CORRELATION, ex)
+    expected = tal.MOM(df.close)
+    pdt.assert_series_equal(result, expected, check_names=False)
 
     result = ta.mom(df.close)
     assert isinstance(result, Series)
@@ -281,16 +257,8 @@ def test_roc(df):
     assert isinstance(result, Series)
     assert result.name == "ROC_10"
 
-    try:
-        expected = tal.ROC(df.close)
-        pdt.assert_series_equal(result, expected, check_names=False)
-    except AssertionError:
-        try:
-            corr = ta.utils.df_error_analysis(result, expected)
-            print(f"{corr=}")
-            assert corr > CORRELATION_THRESHOLD
-        except Exception as ex:
-            error_analysis(result, CORRELATION, ex)
+    expected = tal.ROC(df.close)
+    pdt.assert_series_equal(result, expected, check_names=False)
 
     result = ta.roc(df.close)
     assert isinstance(result, Series)
@@ -298,24 +266,17 @@ def test_roc(df):
 
 
 def test_rsi(df):
-    result = ta.rsi(df.close, talib=False)
+    # Recursive: the initial values depend on the start, afterwards they converge
+    result = ta.rsi(sample_data.close, talib=False)
     assert isinstance(result, Series)
     assert result.name == "RSI_14"
-
-    try:
-        expected = tal.RSI(df.close)
-        pdt.assert_series_equal(result, expected, check_names=False)
-    except AssertionError:
-        try:
-            corr = ta.utils.df_error_analysis(result, expected)
-            print(f"{corr=}")
-            assert corr > CORRELATION_THRESHOLD
-        except Exception as ex:
-            error_analysis(result, CORRELATION, ex)
+    expected = tal.RSI(sample_data.close)
+    pdt.assert_series_equal(
+        result.iloc[300:], expected.iloc[300:], check_names=False
+    )
 
     result = ta.rsi(df.close)
-    assert isinstance(result, Series)
-    assert result.name == "RSI_14"
+    pdt.assert_series_equal(result, tal.RSI(df.close), check_names=False)
 
 
 def test_rsx(df):
@@ -479,25 +440,15 @@ def test_stochf(df):
 
 
 def test_stochrsi(df):
-    # TV Correlation
-    result = ta.stochrsi(df.close, talib=False)
-    assert isinstance(result, DataFrame)
-    assert result.name == "STOCHRSI_14_14_3_3"
-
-    try:
-        expected = tal.STOCHRSI(df.close, 14, 14, 3, 0)
-        expecteddf = DataFrame({
-            "STOCHRSIk_14_14_0_3": expected[0],
-            "STOCHRSId_14_14_3_0": expected[1]
-        })
-        pdt.assert_frame_equal(result, expecteddf)
-    except AssertionError:
-        try:
-            corr = ta.utils.df_error_analysis(result.iloc[:, 0], expecteddf.iloc[:, 1])
-            print(f"{corr=}")
-            assert corr > CORRELATION_THRESHOLD
-        except Exception as ex:
-            error_analysis(result.iloc[:, 0], CORRELATION, ex, newline=False)
+    # TA Lib's %D is the %K with the default smoothing of 3
+    _, expected = tal.STOCHRSI(sample_data.close, 14, 14, 3, 0)
+    for talib in (True, False):
+        result = ta.stochrsi(sample_data.close, talib=talib)
+        assert isinstance(result, DataFrame)
+        assert result.name == "STOCHRSI_14_14_3_3"
+        k, d = result.iloc[:, 0], result.iloc[:, 1]
+        pdt.assert_series_equal(k.iloc[600:], expected.iloc[600:], check_names=False)
+        pdt.assert_series_equal(d, k.rolling(3).mean(), check_names=False)
 
 
 def test_tmo(df):
@@ -505,7 +456,7 @@ def test_tmo(df):
     assert isinstance(result, DataFrame)
     assert result.name == "TMO_14_5_3"
 
-    result = ta.tmo(df.open, df.close, compute_momentum=True)
+    result = ta.tmo(df.open, df.close, momentum=True)
     assert isinstance(result, DataFrame)
     assert result.name == "TMO_14_5_3"
 
@@ -523,24 +474,13 @@ def test_tsi(df):
 
 
 def test_uo(df):
-    result = ta.uo(df.high, df.low, df.close, talib=False)
-    assert isinstance(result, Series)
-    assert result.name == "UO_7_14_28"
-
-    try:
-        expected = tal.ULTOSC(df.high, df.low, df.close)
-        pdt.assert_series_equal(result, expected, check_names=False)
-    except AssertionError:
-        try:
-            corr = ta.utils.df_error_analysis(result, expected)
-            print(f"{corr=}")
-            assert corr > CORRELATION_THRESHOLD
-        except Exception as ex:
-            error_analysis(result, CORRELATION, ex)
-
-    result = ta.uo(df.high, df.low, df.close)
-    assert isinstance(result, Series)
-    assert result.name == "UO_7_14_28"
+    expected = tal.ULTOSC(df.high, df.low, df.close)
+    for talib in (True, False):
+        result = ta.uo(df.high, df.low, df.close, talib=talib)
+        assert isinstance(result, Series)
+        assert result.name == "UO_7_14_28"
+        # TA Lib starts one bar later since it's first bar has no true range
+        pdt.assert_series_equal(result.iloc[28:], expected.iloc[28:], check_names=False)
 
 
 def test_willr(df):
@@ -548,16 +488,8 @@ def test_willr(df):
     assert isinstance(result, Series)
     assert result.name == "WILLR_14"
 
-    try:
-        expected = tal.WILLR(df.high, df.low, df.close)
-        pdt.assert_series_equal(result, expected, check_names=False)
-    except AssertionError:
-        try:
-            corr = ta.utils.df_error_analysis(result, expected)
-            print(f"{corr=}")
-            assert corr > CORRELATION_THRESHOLD
-        except Exception as ex:
-            error_analysis(result, CORRELATION, ex)
+    expected = tal.WILLR(df.high, df.low, df.close)
+    pdt.assert_series_equal(result, expected, check_names=False)
 
     result = ta.willr(df.high, df.low, df.close)
     assert isinstance(result, Series)
@@ -614,11 +546,6 @@ def test_ext_cmo(df):
 def test_ext_coppock(df):
     df.ta.coppock(append=True)
     assert df.columns[-1] == "COPC_11_14_10"
-
-
-def test_ext_crsi(df):
-    df.ta.crsi(append=True)
-    assert df.columns[-1] == "CRSI_3_2_100"
 
 
 def test_ext_crsi(df):

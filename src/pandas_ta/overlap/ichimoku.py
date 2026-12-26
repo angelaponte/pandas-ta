@@ -84,6 +84,8 @@ def ichimoku(
     if "fillna" in kwargs:
         span_a.fillna(kwargs["fillna"], inplace=True)
         span_b.fillna(kwargs["fillna"], inplace=True)
+        tenkan_sen.fillna(kwargs["fillna"], inplace=True)
+        kijun_sen.fillna(kwargs["fillna"], inplace=True)
         chikou_span.fillna(kwargs["fillna"], inplace=True)
 
     # Name and Category
@@ -94,7 +96,7 @@ def ichimoku(
     chikou_span.name = f"ICS_{kijun}"
 
     chikou_span.category = kijun_sen.category = tenkan_sen.category = "overlap"
-    span_b.category = span_a.category = chikou_span
+    span_b.category = span_a.category = "overlap"
 
     # Prepare Ichimoku DataFrame
     data = {
@@ -117,9 +119,13 @@ def ichimoku(
         spandf = DataFrame(index=ext_index, columns=[span_a.name, span_b.name])
         _span_a.index = _span_b.index = ext_index
     else:
-        df_freq = close.index.value_counts().mode()[0]
-        tdelta = Timedelta(df_freq, unit="d")
-        new_dt = date_range(start=last + tdelta, periods=kijun, freq="B")
+        tdelta = close.index.to_series().diff().median()
+        if tdelta < Timedelta(days=1):  # Intraday
+            new_dt = date_range(start=last + tdelta, periods=kijun, freq=tdelta)
+        else:
+            new_dt = date_range(
+                start=last + Timedelta(days=1), periods=kijun, freq="B"
+            )
         spandf = DataFrame(index=new_dt, columns=[span_a.name, span_b.name])
         _span_a.index = _span_b.index = new_dt
 

@@ -47,7 +47,9 @@ def fwma(
     offset = v_offset(offset)
 
     # Calculate
-    fibs = fibonacci(n=length, weighted=True)
+    fibs = fibonacci(n=length, weighted=True)[-length:]
+    if not asc:
+        fibs = fibs[::-1]
     fwma = close.rolling(length, min_periods=length) \
         .apply(weights(fibs), raw=True)
 

@@ -47,9 +47,8 @@ def nb_exhc(x, n, cap, lb, ub, show_all):
         dn = where(dn == 0, 0, dn)
         up = where(up == 0, 0, up)
     else:
-        between_lu = (dn >= lb) & (dn <= ub)
-        dn = where(between_lu, dn, 0)
-        up = where(between_lu, up, 0)
+        dn = where((dn >= lb) & (dn <= ub), dn, 0)
+        up = where((up >= lb) & (up <= ub), up, 0)
 
     return dn, up
 
@@ -76,6 +75,9 @@ def exhc(
         asint (bool): Returns as ```Int```. Default: ```False```
         nozeros (bool): Replace zeros with ```np.nan```. Default: ```False```
         offset (int): Post shift. Default: ```0```
+
+    Other Parameters:
+        fillna (value): ```pd.DataFrame.fillna(value)```
 
     Returns:
         (pd.DataFrame): 2 columns
@@ -119,5 +121,9 @@ def exhc(
      # Offset
     if offset != 0:
         df = df.shift(offset)
+
+    # Fill
+    if "fillna" in kwargs:
+        df.fillna(kwargs["fillna"], inplace=True)
 
     return df

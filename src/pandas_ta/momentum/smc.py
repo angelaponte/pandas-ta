@@ -42,6 +42,9 @@ def smc(
         talib (bool): If installed, use TA Lib. Default: ```True```
         offset (int): Post shift. Default: ```0```
 
+    Other Parameters:
+        fillna (value): ```pd.DataFrame.fillna(value)```
+
     Returns:
         (pd.DataFrame): 7 columns
     """
@@ -108,8 +111,8 @@ def smc(
         df = df.shift(offset)
 
     # Fill
-    df.ffill(inplace=True)
-    df.bfill(inplace=True)
+    if "fillna" in kwargs:
+        df.fillna(kwargs["fillna"], inplace=True)
 
     # Name and Category
     df.name = f"SMC{_props}"

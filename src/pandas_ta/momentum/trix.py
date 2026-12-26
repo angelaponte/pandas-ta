@@ -54,16 +54,19 @@ def trix(
     drift = v_drift(drift)
     offset = v_offset(offset)
 
+    # fillna is only applied to the final result
+    _kwargs = {k: v for k, v in kwargs.items() if k not in ["fillna", "length"]}
+
     # Calculate
-    ema1 = ema(close=close, length=length, **kwargs)
+    ema1 = ema(close=close, length=length, **_kwargs)
     if all(isnan(ema1)):
         return  # Emergency Break
 
-    ema2 = ema(close=ema1, length=length, **kwargs)
+    ema2 = ema(close=ema1, length=length, **_kwargs)
     if all(isnan(ema2)):
         return  # Emergency Break
 
-    ema3 = ema(close=ema2, length=length, **kwargs)
+    ema3 = ema(close=ema2, length=length, **_kwargs)
     if all(isnan(ema3)):
         return  # Emergency Break
 

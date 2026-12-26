@@ -75,7 +75,7 @@ def chandelier_exit(
     # Calculate
     atr_ = atr(
         high=high, low=low, close=close, length=atr_length,
-        mamode=mamode, talib=mode_tal, drift=drift, offset=offset
+        mamode=mamode, talib=mode_tal, drift=drift
     )
     if atr_ is None or all(isnan(atr_)):
         return

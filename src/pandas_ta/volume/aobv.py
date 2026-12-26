@@ -70,10 +70,13 @@ def aobv(
     if "length" in kwargs:
         kwargs.pop("length")
 
+    # fillna is only applied to the final result
+    _kwargs = {k: v for k, v in kwargs.items() if k not in ["fillna", "length"]}
+
     # Calculate
-    obv_ = obv(close=close, volume=volume, **kwargs)
-    maf = ma(mamode, obv_, length=fast, **kwargs)
-    mas = ma(mamode, obv_, length=slow, **kwargs)
+    obv_ = obv(close=close, volume=volume, **_kwargs)
+    maf = ma(mamode, obv_, length=fast, **_kwargs)
+    mas = ma(mamode, obv_, length=slow, **_kwargs)
 
     obv_long = long_run(maf, mas, length=run_length)
     obv_short = short_run(maf, mas, length=run_length)
@@ -86,14 +89,6 @@ def aobv(
         obv_long = obv_long.shift(offset)
         obv_short = obv_short.shift(offset)
 
-    # Fill
-    if "fillna" in kwargs:
-        obv_.fillna(kwargs["fillna"], inplace=True)
-        maf.fillna(kwargs["fillna"], inplace=True)
-        mas.fillna(kwargs["fillna"], inplace=True)
-        obv_long.fillna(kwargs["fillna"], inplace=True)
-        obv_short.fillna(kwargs["fillna"], inplace=True)
-
     _mode = mamode.lower()[0] if len(mamode) else ""
     data = {
         obv_.name: obv_,
@@ -105,6 +100,10 @@ def aobv(
         f"AOBV_SR_{run_length}": obv_short
     }
     df = DataFrame(data, index=close.index)
+
+    # Fill
+    if "fillna" in kwargs:
+        df = df.fillna(kwargs["fillna"])
 
     # Name and Category
     df.name = f"AOBV{_mode}_{fast}_{slow}_{min_lookback}_{max_lookback}_{run_length}"

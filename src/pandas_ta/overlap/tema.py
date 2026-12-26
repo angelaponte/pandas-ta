@@ -31,12 +31,6 @@ def tema(
 
     Returns:
         (pd.Series): 1 column
-
-    Warning:
-        TA-Lib Correlation: ```np.float64(0.9999355450605516)```
-
-    Tip:
-        Corrective contributions welcome!
     """
     # Validate
     length = v_pos_default(length, 10)
@@ -48,14 +42,17 @@ def tema(
     mode_tal = v_talib(talib)
     offset = v_offset(offset)
 
+    # fillna is only applied to the final result
+    _kwargs = {k: v for k, v in kwargs.items() if k not in ["fillna", "length"]}
+
     # Calculate
     if Imports["talib"] and mode_tal:
         from talib import TEMA
         tema = TEMA(close, length)
     else:
-        ema1 = ema(close=close, length=length, talib=mode_tal, **kwargs)
-        ema2 = ema(close=ema1, length=length, talib=mode_tal, **kwargs)
-        ema3 = ema(close=ema2, length=length, talib=mode_tal, **kwargs)
+        ema1 = ema(close=close, length=length, talib=mode_tal, **_kwargs)
+        ema2 = ema(close=ema1, length=length, talib=mode_tal, **_kwargs)
+        ema3 = ema(close=ema2, length=length, talib=mode_tal, **_kwargs)
         tema = 3 * (ema1 - ema2) + ema3
 
     # Offset

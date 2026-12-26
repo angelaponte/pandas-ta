@@ -40,8 +40,11 @@ def bias(
     mamode = v_mamode(mamode, "sma")
     offset = v_offset(offset)
 
+    # fillna is only applied to the final result
+    _kwargs = {k: v for k, v in kwargs.items() if k not in ["fillna", "length"]}
+
     # Calculate
-    bma = ma(mamode, close, length=length, **kwargs)
+    bma = ma(mamode, close, length=length, **_kwargs)
     bias = (close / bma) - 1
 
     # Offset

@@ -115,6 +115,8 @@ def stoch(
         stoch_h.name: stoch_h
     }
     df = DataFrame(data, index=close.index)
+    if "fillna" in kwargs:
+        df = df.fillna(kwargs["fillna"])
     df.name = f"{_name}{_props}"
     df.category = stoch_k.category
 

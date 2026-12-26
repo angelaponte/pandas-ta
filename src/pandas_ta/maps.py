@@ -19,7 +19,7 @@ Category: Dict[str, ListStr] = {
     "cycle": ["ebsw", "reflex"],
     "momentum": [
         "ao", "apo", "bias", "bop", "brar", "cci", "cfo", "cg", "cmo",
-        "coppock", "crsi", "cti", "er", "eri", "exhc", "fisher",
+        "coppock", "crsi", "cti", "dm", "er", "eri", "exhc", "fisher",
         "inertia", "kdj", "kst", "macd", "mom", "pgo", "ppo", "psl", "qqe",
         "roc", "rsi", "rsx", "rvgi", "slope", "smc", "smi", "squeeze",
         "squeeze_pro", "stc", "stoch", "stochf", "stochrsi", "tmo", "trix",
@@ -32,7 +32,7 @@ Category: Dict[str, ListStr] = {
         "sinwma", "sma", "smma", "ssf", "ssf3", "supertrend", "swma", "t3",
         "tema", "trima", "vidya", "wcp", "wma", "zlma"
     ],
-    "performance": ["log_return", "percent_return"],
+    "performance": ["drawdown", "log_return", "percent_return"],
     "statistics": [
         "entropy", "kurtosis", "mad", "median", "quantile", "skew", "stdev",
         "tos_stdevall", "variance", "zscore"
@@ -41,7 +41,7 @@ Category: Dict[str, ListStr] = {
         "adx", "alphatrend", "amat", "aroon", "chop", "cksp", "decay",
         "decreasing", "dpo", "ht_trendline", "increasing",
         "long_run", "psar", "qstick", "rwi", "short_run", "trendflex",
-        "vhf", "vortex", "zigzag"
+        "ttm_trend", "vhf", "vortex", "zigzag"
     ],
     "volatility": [
         "aberration", "accbands", "atr", "atrts", "bbands", "chandelier_exit",

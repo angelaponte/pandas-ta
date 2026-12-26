@@ -66,7 +66,8 @@ def uo(
     offset = v_offset(offset)
 
     # Calculate
-    if Imports["talib"] and mode_tal:
+    if Imports["talib"] and mode_tal and drift == 1 \
+        and (fast_w, medium_w, slow_w) == (4.0, 2.0, 1.0):
         from talib import ULTOSC
         uo = ULTOSC(high, low, close, fast, medium, slow)
     else:
