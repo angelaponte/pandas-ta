@@ -33,7 +33,7 @@ def entropy(
     """
     # Validate
     length = v_pos_default(length, 10)
-    close = v_series(close, 2 * length - 1)
+    close = v_series(close, length)
 
     if close is None:
         return
@@ -42,8 +42,14 @@ def entropy(
     offset = v_offset(offset)
 
     # Calculate
-    p = close / close.rolling(length).sum()
-    entropy = (-p * log(p) / log(base)).rolling(length).sum()
+    # Every close is divided by the total of its own window, so that each
+    # window's shares, p, add up to 1. With S the window's total:
+    # -sum(p * log(p)) = log(S) - sum(close * log(close)) / S
+    total = close.rolling(length).sum()
+    # 0 * log(0) = 0
+    c_log_c = close * log(close.where(close != 0, 1.0))
+    entropy = log(total) - c_log_c.rolling(length).sum() / total
+    entropy /= log(base)
 
     # Offset
     if offset != 0:

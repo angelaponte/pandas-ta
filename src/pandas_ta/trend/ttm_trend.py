@@ -13,7 +13,8 @@ def ttm_trend(
     """TTM Trend
 
     This indicator, by John Carter, labels bars green, ```1```, or
-    red ```-1```, when above or below the average value.
+    red ```-1```, when above or below the average price, ```hl2```, of the
+    previous ```length``` bars.
 
     Sources:
         * John Carter, book “Mastering the Trade”
@@ -38,9 +39,9 @@ def ttm_trend(
     """
     # Validate
     length = v_pos_default(length, 6)
-    high = v_series(high, length)
-    low = v_series(low, length)
-    close = v_series(close, length)
+    high = v_series(high, length + 1)
+    low = v_series(low, length + 1)
+    close = v_series(close, length + 1)
 
     if high is None or low is None or close is None:
         return
@@ -48,10 +49,10 @@ def ttm_trend(
     offset = v_offset(offset)
 
     # Calculate
-    trend_avg = hl2(high, low)
-    for i in range(1, length):
+    # The average of the previous bars, without the current bar
+    trend_avg = hl2(high.shift(1), low.shift(1))
+    for i in range(2, length + 1):
         trend_avg = trend_avg + hl2(high.shift(i), low.shift(i))
-
     trend_avg = trend_avg / length
 
     tm_trend = (close > trend_avg).astype(int)

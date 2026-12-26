@@ -47,13 +47,15 @@ def kama(
     length = v_pos_default(length, 10)
     fast = v_pos_default(fast, 2)
     slow = v_pos_default(slow, 30)
-    close = v_series(close, max(fast, slow, length))
+    drift = v_drift(drift)
+    # The first bar with an efficiency ratio
+    start = length + drift - 1
+    close = v_series(close, max(fast, slow, start))
 
     if close is None:
         return
 
     mamode = v_mamode(mamode, "sma")
-    drift = v_drift(drift)
     offset = v_offset(offset)
 
     # fillna is only applied to the final result
@@ -74,9 +76,9 @@ def kama(
     sc = x * x
 
     m = close.size
-    ma0 = ma(mamode, close.iloc[:length], length=length, **_kwargs).iloc[-1]
-    result = [nan for _ in range(0, length - 1)] + [ma0]
-    for i in range(length, m):
+    ma0 = ma(mamode, close.iloc[drift - 1:start], length=length, **_kwargs).iloc[-1]
+    result = [nan for _ in range(0, start - 1)] + [ma0]
+    for i in range(start, m):
         result.append(sc.iat[i] * close.iat[i] \
             + (1 - sc.iat[i]) * result[i - 1])
 

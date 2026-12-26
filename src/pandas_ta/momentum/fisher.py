@@ -3,7 +3,7 @@ from numpy import isnan, log, nan
 from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int
 from pandas_ta.overlap import hl2
-from pandas_ta.utils import high_low_range, v_offset, v_pos_default, v_series
+from pandas_ta.utils import v_offset, v_pos_default, v_series
 
 
 
@@ -49,10 +49,12 @@ def fisher(
     highest_hl2 = hl2_.rolling(length).max()
     lowest_hl2 = hl2_.rolling(length).min()
 
-    hlr = high_low_range(highest_hl2, lowest_hl2)
-    hlr[hlr < 0.001] = 0.001
-
-    position = ((hl2_ - lowest_hl2) / hlr) - 0.5
+    # A range is flat relative to its price, so that the result is the same
+    # for low and high prices. A flat window is in the middle of its range.
+    hlr = highest_hl2 - lowest_hl2
+    flat = hlr <= 1e-12 * highest_hl2.abs()
+    position = ((hl2_ - lowest_hl2) / hlr.mask(flat, 1.0)) - 0.5
+    position = position.mask(flat, 0.0)
 
     v = 0
     m = high.size

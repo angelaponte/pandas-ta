@@ -126,9 +126,12 @@ def vwap(n_std=None):
     return concat(out)
 
 
-def entropy():
-    p = C / C.rolling(10).sum()
-    return (-p * np.log2(p)).rolling(10).sum()
+def entropy(n=10, base=2):
+    """Shannon's entropy, the shares of every window add up to 1"""
+    def shannon(window):
+        shares = [x / sum(window) for x in window]
+        return -sum(p * log(p, base) for p in shares if p > 0)
+    return C.rolling(n).apply(shannon, raw=True)
 
 
 def gaussian(n=9, sigma=6, offset=0.85):
@@ -225,6 +228,7 @@ CASES = [
     ], 0),
     ("efi", (C, V), {}, lambda: [ema(DIFF * V, 13)], 0),
     ("entropy", (C,), {}, lambda: [entropy()], 0),
+    ("entropy", (C,), {"length": 5, "base": 10}, lambda: [entropy(5, 10)], 0),
     ("eom", HLCV, {}, lambda: [sma(HL2.diff() * (H - L) / (V / 1e8), 14)], 0),
     ("er", (C,), {}, lambda: [
         C.diff(10).abs() / DIFF.abs().rolling(10).sum()
@@ -378,8 +382,11 @@ CASES = [
     ("exhc", (C,), {}, lambda: exhaustion(13), 0),
     ("hwma", (C,), {}, lambda: [holt_winters()], 0),
     ("ttm_trend", HLC_, {}, lambda: [
-        (C > sma(HL2, 6)).map({True: 1, False: -1})
+        # John Carter's average is that of the previous bars
+        (C > sma(HL2, 6).shift(1)).map({True: 1, False: -1})
     ], 0),
+    ("kama", (C,), {"drift": 3}, lambda: [adaptive(10, 3)], 0),
+    ("vidya", (C,), {"drift": 3}, lambda: [variable_index(14, 3)], 0),
     ("smc", OHLC, {}, lambda: smart_money(), 0),
     ("qqe", (C,), {}, lambda: [None, ema(rsi(C, 14), 5), None, None], 0),
 ]
@@ -583,9 +590,31 @@ def atr_trailing_stop():
     return Series(result, C.index)
 
 
+def adaptive(n, drift):
+    efficiency = C.diff(n).abs() / C.diff(drift).abs().rolling(n).sum()
+    factor = (efficiency * (2 / 3 - 2 / 31) + 2 / 31) ** 2
+    first = factor.index.get_loc(factor.first_valid_index())
+    value = C.iloc[first - n:first].mean()
+    result = [np.nan] * (first - 1) + [value]
+    for x, k in zip(C.iloc[first:], factor.iloc[first:]):
+        value += k * (x - value)
+        result.append(value)
+    return Series(result, C.index)
+
+
+def variable_index(n, drift):
+    change = C.diff(drift)
+    cmo = change.rolling(n).sum() / change.abs().rolling(n).sum()
+    value, result = 0, []
+    for x, k in zip(C, cmo.abs() * 2 / (n + 1)):
+        value = value if np.isnan(k) else value + k * (x - value)
+        result.append(np.nan if np.isnan(k) else value)
+    return Series(result, C.index)
+
+
 def fisher(n=9):
     high, low = HL2.rolling(n).max(), HL2.rolling(n).min()
-    position = (HL2 - low) / (high - low).clip(lower=0.001) - 0.5
+    position = (HL2 - low) / (high - low) - 0.5
     value, result = 0, [np.nan] * (n - 1) + [0]
     for x in position.iloc[n:]:
         value = 0.66 * x + 0.67 * value
@@ -935,3 +964,30 @@ def test_zigzag_backtest(legs, deviation):
     # Later bars do not change earlier results
     for n in [300, 555, 801]:
         pdt.assert_frame_equal(ta.zigzag(H[:n], L[:n], **kwargs), result[:n])
+
+
+def test_entropy_limit():
+    # Equal shares have the highest possible entropy
+    assert ta.entropy(C, 10).max() <= np.log2(10) + 1e-9
+    result = ta.entropy(Series([7.0] * 20), 8)
+    np.testing.assert_allclose(result.iloc[7:], 3.0)
+    # Only one share, 0 * log(0) = 0
+    np.testing.assert_allclose(
+        ta.entropy(Series([0.0, 0.0, 5.0]), 3).iloc[-1], 0, atol=1e-12
+    )
+
+
+def test_fisher_flat_prices():
+    # Neither high nor low in its range, whatever the price is
+    for price in [0.0001, 128.1, 60000.0]:
+        flat = Series([price] * 40)
+        result = ta.fisher(flat, flat).iloc[:, 0].dropna()
+        assert result.size == 32 and (result == 0).all()
+
+
+def test_dm_and_adx_keep_their_columns():
+    data = df.copy()
+    data.ta.adx(append=True)
+    data.ta.dm(append=True)
+    pdt.assert_series_equal(data["DMP_14"], ta.adx(H, L, C)["DMP_14"])
+    pdt.assert_series_equal(data["PLUS_DM_14"], ta.dm(H, L)["PLUS_DM_14"])

@@ -120,8 +120,8 @@ def test_dm(df):
     high, low = sample_data.high, sample_data.low
     result = ta.dm(high, low, talib=False)
     expecteddf = DataFrame({
-        "DMP_14": tal.PLUS_DM(high, low),
-        "DMN_14": tal.MINUS_DM(high, low)
+        "PLUS_DM_14": tal.PLUS_DM(high, low),
+        "MINUS_DM_14": tal.MINUS_DM(high, low)
     })
     pdt.assert_frame_equal(result.iloc[300:], expecteddf.iloc[300:])
 
@@ -560,7 +560,7 @@ def test_ext_cti(df):
 
 def test_ext_dm(df):
     df.ta.dm(append=True)
-    assert list(df.columns[-2:]) == ["DMP_14", "DMN_14"]
+    assert list(df.columns[-2:]) == ["PLUS_DM_14", "MINUS_DM_14"]
 
 
 def test_ext_er(df):

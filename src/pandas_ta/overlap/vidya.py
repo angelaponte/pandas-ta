@@ -45,13 +45,13 @@ def vidya(
     """
     # Validate
     length = v_pos_default(length, 14)
-    close = v_series(close, length + 1)
+    drift = v_drift(drift)
+    close = v_series(close, length + drift)
 
     if close is None:
         return
 
     mode_tal = v_talib(talib)
-    drift = v_drift(drift)
     offset = v_offset(offset)
 
     # Calculate
@@ -66,7 +66,8 @@ def vidya(
     abs_cmo = cmo_.abs().astype(float)
 
     vidya = Series(0.0, index=close.index)
-    for i in range(length, m):
+    # Starts at the first bar with a CMO
+    for i in range(length + drift - 1, m):
         vidya.iloc[i] = alpha * abs_cmo.iloc[i] * close.iloc[i] + \
             vidya.iloc[i - 1] * (1 - alpha * abs_cmo.iloc[i])
     vidya.replace({0: nan}, inplace=True)

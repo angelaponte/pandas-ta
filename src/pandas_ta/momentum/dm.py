@@ -42,6 +42,10 @@ def dm(
 
     Returns:
         (pd.DataFrame): 2 columns
+
+    Note:
+        ```adx``` has the Directional Indicators, +DI and -DI, in the columns
+        ```DMP``` and ```DMN```.
     """
     # Validate
     length = v_pos_default(length, 14)
@@ -91,7 +95,7 @@ def dm(
 
     # Name and Category
     _props = f"_{length}"
-    data = {f"DMP{_props}": pos, f"DMN{_props}": neg}
+    data = {f"PLUS_DM{_props}": pos, f"MINUS_DM{_props}": neg}
     df = DataFrame(data, index=high.index)
     df.name = f"DM{_props}"
     df.category = "momentum"

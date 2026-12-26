@@ -205,3 +205,49 @@ def test_dataframe_method_passes_every_argument(name, monkeypatch):
     else:
         getattr(df.ta, name)(**expected)
     assert {x: received.get(x) for x in expected} == expected
+
+
+@pytest.mark.parametrize("scale", [2.0 ** -14, 2.0 ** 14])
+@pytest.mark.parametrize("name", [
+    # Decreases by a fixed amount per bar
+    x for x in NAMES if x != "decay"
+])
+def test_does_not_depend_on_the_price_unit(name, scale, talib):
+    # A price in another currency has the same signals. A column is either a
+    # ratio, a price, or a price squared (variance).
+    df = DATA.copy()
+    df[OHLCV[:4]] *= scale
+    expected, result = run(name, DATA), run(name, df)
+    if expected is None:
+        assert name == "cdl_pattern" and not talib
+        pytest.skip("Requires TA Lib")
+
+    for i in range(expected.shape[1]):
+        x = expected.iloc[:, i].to_numpy(dtype=float)
+        y = result.iloc[:, i].to_numpy(dtype=float)
+        # Pandas 2 rounds the kurtosis less precisely
+        limit = 1e-6 * np.nanmax(np.abs(x), initial=0)
+        assert any(
+            np.allclose(y * k, x, rtol=1e-6, atol=limit, equal_nan=True)
+            for k in [1, 1 / scale, scale, 1 / scale ** 2]
+        ), expected.columns[i]
+
+
+@pytest.mark.parametrize("name", [x for x in NAMES if has(x, "drift")])
+def test_larger_drift_has_values(name, talib):
+    # The longest warm up only gets a few bars longer
+    expected = run(name, DATA).notna().any(axis=1).sum()
+    assert run(name, DATA, drift=3).notna().any(axis=1).sum() >= expected - 10
+
+
+def test_indicators_do_not_overwrite_columns(talib):
+    # Only identical columns can have the same name
+    columns = {}
+    for name in NAMES:
+        result = run(name, DATA)
+        for column in [] if result is None else result:
+            x = result[column].astype(float)
+            if column in columns:
+                other, y = columns[column]
+                assert x.equals(y), f"{column}: {other} and {name}"
+            columns[column] = name, x
