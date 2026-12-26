@@ -6,7 +6,7 @@ import talib as tal
 
 import pandas_ta as ta
 
-from .config import CORRELATION, CORRELATION_THRESHOLD, error_analysis
+from .config import CORRELATION, CORRELATION_THRESHOLD, error_analysis, sample_data
 
 
 
@@ -231,16 +231,19 @@ def test_psar(df):
     psar.iloc[0] = np.nan
     psar.name = result.name
 
-    try:
-        expected = tal.SAR(df.high, df.low)
-        pdt.assert_series_equal(psar, expected, check_names=False)
-    except AssertionError:
-        try:
-            corr = ta.utils.df_error_analysis(psar, expected)
-            print(f"{corr=}")
-            assert corr > CORRELATION_THRESHOLD
-        except Exception as ex:
-            error_analysis(result, CORRELATION, ex)
+    # The initial trend differs from TA Lib's, but it should be close
+    expected = tal.SAR(df.high, df.low)
+    assert ta.utils.df_error_analysis(psar, expected) > CORRELATION_THRESHOLD
+
+    # SAR is never inside the range of the prior two bars
+    high, low = sample_data.high, sample_data.low
+    result = ta.psar(high, low)
+    long, short = result.iloc[2:, 0], result.iloc[2:, 1]
+    prior_low = low.shift(1).rolling(2).min().iloc[2:]
+    prior_high = high.shift(1).rolling(2).max().iloc[2:]
+    reversal = result.iloc[2:, 3] == 1
+    assert (long.isna() | reversal | (long <= prior_low)).all()
+    assert (short.isna() | reversal | (short >= prior_high)).all()
 
 
 def test_qstick(df):

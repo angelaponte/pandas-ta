@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-from numpy import arctan, isnan, nan, zeros_like
+from numpy import arctan, degrees, isnan, nan, zeros_like
 from numba import njit
 from pandas import DataFrame, Series
 from pandas_ta._typing import Array, DictLike, Int, IntFloat
@@ -50,14 +50,14 @@ def nb_mama(x, fastlimit, slowlimit, prenan):
 
         # Homodyne Discriminator
         re[i] = i2[i] * i2[i - 1] + q2[i] * q2[i - 1]
-        im[i] = i2[i] * q2[i - 1] + q2[i] * i2[i - 1]
+        im[i] = i2[i] * q2[i - 1] - q2[i] * i2[i - 1]
 
         # Smooth Re & Im
         re[i] = p_w * re[i] + (1 - p_w) * re[i - 1]
         im[i] = p_w * im[i] + (1 - p_w) * im[i - 1]
 
         if im[i] != 0.0 and re[i] != 0.0:
-            period[i] = 360 / arctan(im[i] / re[i])
+            period[i] = 360 / degrees(arctan(im[i] / re[i]))
         else:
             period[i] = 0
 
@@ -74,7 +74,7 @@ def nb_mama(x, fastlimit, slowlimit, prenan):
         smp[i] = smp_w * period[i] + smp_w_c * smp[i - 1]
 
         if i1[i] != 0.0:
-            phase[i] = arctan(q1[i] / i1[i])
+            phase[i] = degrees(arctan(q1[i] / i1[i]))
 
         dphase = phase[i - 1] - phase[i]
         if dphase < 1:

@@ -6,7 +6,7 @@ import talib as tal
 
 import pandas_ta as ta
 
-from .config import CORRELATION, CORRELATION_THRESHOLD, error_analysis
+from .config import CORRELATION, CORRELATION_THRESHOLD, error_analysis, sample_data
 
 
 
@@ -22,16 +22,8 @@ def test_apo(df):
     assert isinstance(result, Series)
     assert result.name == "APO_12_26"
 
-    try:
-        expected = tal.APO(df.close)
-        pdt.assert_series_equal(result, expected, check_names=False)
-    except AssertionError:
-        try:
-            corr = ta.utils.df_error_analysis(result, expected)
-            assert corr > CORRELATION_THRESHOLD
-            print(f"{corr=}")
-        except Exception as ex:
-            error_analysis(result, CORRELATION, ex)
+    expected = tal.APO(df.close, 12, 26, 0)  # SMA, same as apo's default
+    pdt.assert_series_equal(result, expected, check_names=False)
 
     result = ta.apo(df.close)
     assert isinstance(result, Series)
@@ -140,25 +132,14 @@ def test_dm(df):
     assert isinstance(result, DataFrame)
     assert result.name == "DM_14"
 
-    try:
-        expected_pos = tal.PLUS_DM(df.high, df.low)
-        expected_neg = tal.MINUS_DM(df.high, df.low)
-        expecteddf = DataFrame({"DMP_14": expected_pos, "DMN_14": expected_neg})
-        pdt.assert_frame_equal(result, expecteddf)
-    except AssertionError:
-        try:
-            dmp_corr = ta.utils.df_error_analysis(result.iloc[:, 0], expecteddf.iloc[:, 0])
-            assert dmp_corr > CORRELATION_THRESHOLD
-            print(f"{dmp_corr=}")
-        except Exception as ex:
-            error_analysis(result, CORRELATION, ex)
-
-        try:
-            dmn_corr = ta.utils.df_error_analysis(result.iloc[:, 1], expecteddf.iloc[:, 1])
-            assert dmn_corr > CORRELATION_THRESHOLD
-            print(f"{dmn_corr=}")
-        except Exception as ex:
-            error_analysis(result, CORRELATION, ex)
+    # Initial values differ, so compare after they have converged
+    high, low = sample_data.high, sample_data.low
+    result = ta.dm(high, low, talib=False)
+    expecteddf = DataFrame({
+        "DMP_14": tal.PLUS_DM(high, low),
+        "DMN_14": tal.MINUS_DM(high, low)
+    })
+    pdt.assert_frame_equal(result.iloc[300:], expecteddf.iloc[300:])
 
     result = ta.dm(df.high, df.low)
     assert isinstance(result, DataFrame)

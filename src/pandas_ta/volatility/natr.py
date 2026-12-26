@@ -35,7 +35,7 @@ def natr(
         close (pd.Series): ```close``` Series
         length (int): The period. Default: ```20```
         scalar (float): Scalar. Default: ```100```
-        mamode (str): See ```help(ta.ma)```. Default: ```"ema"```
+        mamode (str): See ```help(ta.ma)```. Default: ```"rma"```
         talib (bool): If installed, use TA Lib. Default: ```True```
         prenan (bool): Sets initial values to ```np.nan``` based
             on ```drift```. Default: ```False```
@@ -47,11 +47,9 @@ def natr(
     Returns:
         (pd.Series): 1 column
 
-    Warning:
-        TA-Lib Correlation: ```np.float64(0.9506743353852364)```
-
-    Tip:
-        Corrective contributions welcome!
+    Note:
+        Matches TA-Lib when ```prenan=True```. Otherwise only the initial
+        values differ.
     """
     # Validate
     length = v_pos_default(length, 14)
@@ -64,7 +62,7 @@ def natr(
         return
 
     scalar = v_scalar(scalar, 100)
-    mamode = v_mamode(mamode, "ema")
+    mamode = v_mamode(mamode, "rma")
     mode_tal = v_talib(talib)
     prenan = v_bool(prenan, False)
     drift = v_drift(drift)
@@ -75,11 +73,13 @@ def natr(
         from talib import NATR
         natr = NATR(high, low, close, length)
     else:
+        # offset and fillna are applied below, not in atr
+        atr_kwargs = {k: v for k, v in kwargs.items() if k != "fillna"}
         natr = (scalar / close) * \
         atr(
             high=high, low=low, close=close, length=length,
             mamode=mamode, drift=drift, talib=mode_tal,
-            prenan=prenan, offset=offset, **kwargs
+            prenan=prenan, **atr_kwargs
         )
 
     # Offset

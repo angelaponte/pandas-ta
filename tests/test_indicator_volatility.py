@@ -144,16 +144,13 @@ def test_natr(df):
     assert isinstance(result, Series)
     assert result.name == "NATR_14"
 
-    try:
-        expected = tal.NATR(df.high, df.low, df.close)
-        pdt.assert_series_equal(result, expected, check_names=False)
-    except AssertionError:
-        try:
-            corr = ta.utils.df_error_analysis(result, expected)
-            print(f"{corr=}")
-            assert corr > CORRELATION_THRESHOLD
-        except Exception as ex:
-            error_analysis(result, CORRELATION, ex)
+    # TA Lib's first value is one bar later
+    expected = tal.NATR(df.high, df.low, df.close)
+    pdt.assert_series_equal(result.iloc[14:], expected.iloc[14:], check_names=False)
+
+    # offset and fillna are only applied once
+    shifted = ta.natr(df.high, df.low, df.close, talib=False, prenan=True, offset=2, fillna=5)
+    pdt.assert_series_equal(shifted, result.shift(2).fillna(5), check_names=False)
 
     result = ta.natr(df.high, df.low, df.close, df.volume)
     assert isinstance(result, Series)

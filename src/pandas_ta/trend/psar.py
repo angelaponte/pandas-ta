@@ -36,7 +36,7 @@ def psar(
         (pd.DataFrame): 4 columns
 
     Warning:
-        TA-Lib Correlation: ```np.float64(0.9837617513753181)```
+        TA-Lib Correlation: ```np.float64(0.9999282713869655)```
 
     Tip:
         Corrective contributions welcome!
@@ -86,13 +86,14 @@ def psar(
             if low[i] < ep:
                 ep = low[i]
                 af = min(af + af0, max_af)
-            sar[i] = max(high[i - 1], sar[i])
+            # SAR can not be inside the range of the prior two bars
+            sar[i] = max(high[i - 1], high[max(i - 2, 0)], sar[i])
         else:
             reverse = low[i] < sar[i]
             if high[i] > ep:
                 ep = high[i]
                 af = min(af + af0, max_af)
-            sar[i] = min(low[i - 1], sar[i])
+            sar[i] = min(low[i - 1], low[max(i - 2, 0)], sar[i])
 
         if reverse:
             sar[i] = ep

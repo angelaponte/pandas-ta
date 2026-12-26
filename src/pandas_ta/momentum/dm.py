@@ -70,9 +70,13 @@ def dm(
         pos_ = pos_.apply(zero)
         neg_ = neg_.apply(zero)
 
-        # Not the same values as TA Lib's -+DM (Good First Issue)
+        # Wilder's (and TA Lib's) DM is a smoothed sum, not an average. The
+        # initial values differ from TA Lib since they are not seeded with a sum
         pos = ma(mamode, pos_, length=length, talib=mode_tal)
         neg = ma(mamode, neg_, length=length, talib=mode_tal)
+        if pos is None or neg is None:
+            return  # Emergency Break
+        pos, neg = length * pos, length * neg
 
     # Offset
     if offset != 0:

@@ -7,7 +7,7 @@ import talib as tal
 
 import pandas_ta as ta
 
-from .config import CORRELATION, CORRELATION_THRESHOLD, error_analysis
+from .config import CORRELATION, CORRELATION_THRESHOLD, error_analysis, sample_data
 
 
 
@@ -271,27 +271,14 @@ def test_mama(df):
     assert isinstance(result, DataFrame)
     assert result.name == "MAMA_0.5_0.05"
 
-    try:
-        expected = tal.MAMA(df.close)
-        expecteddf = DataFrame({
-            "MAMA_0.5_0.05": expected[0],
-            "FAMA_0.5_0.05": expected[1]
-        })
-        pdt.assert_frame_equal(result, expecteddf)
-    except AssertionError:
-        try:
-            mama_corr = ta.utils.df_error_analysis(result.iloc[:, 0], expecteddf.iloc[:, 0])
-            assert mama_corr > CORRELATION_THRESHOLD
-            print(f"{mama_corr=}")
-        except Exception as ex:
-            error_analysis(result.iloc[:, 0], CORRELATION, ex)
-
-        try:
-            fama_corr = ta.utils.df_error_analysis(result.iloc[:, 1], expecteddf.iloc[:, 1])
-            assert fama_corr > CORRELATION_THRESHOLD
-            print(f"{fama_corr=}")
-        except Exception as ex:
-            error_analysis(result.iloc[:, 1], CORRELATION, ex)
+    # Initial values differ, so compare after they have converged
+    result = ta.mama(sample_data.close, talib=False)
+    expected = tal.MAMA(sample_data.close)
+    expecteddf = DataFrame({
+        "MAMA_0.5_0.05": expected[0],
+        "FAMA_0.5_0.05": expected[1]
+    })
+    pdt.assert_frame_equal(result.iloc[300:], expecteddf.iloc[300:])
 
     result = ta.mama(df.close)
     assert isinstance(result, DataFrame)
