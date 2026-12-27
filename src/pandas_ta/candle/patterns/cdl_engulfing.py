@@ -1,33 +1,31 @@
 # -*- coding: utf-8 -*-
 import numpy as np
-from numba import njit
+from numpy import where
 from pandas import Series
 from pandas_ta._typing import Any, DictLike, Int, IntFloat
 from pandas_ta.candle.patterns._math import (
     CandleArrays,
+    candles_ago,
     run_pattern,
 )
 
 
 
-@njit(cache=True)
-def _detect_nb(color, open_, close, out, start_idx):
-    for i in range(start_idx, len(out)):
-        bullish = (
-            color[i] == 1
-            and color[i - 1] == -1
-            and ((close[i] >= open_[i - 1] and open_[i] < close[i - 1]) or (close[i] > open_[i - 1] and open_[i] <= close[i - 1]))
-        )
-        bearish = (
-            color[i] == -1
-            and color[i - 1] == 1
-            and ((open_[i] >= close[i - 1] and close[i] < open_[i - 1]) or (open_[i] > close[i - 1] and close[i] <= open_[i - 1]))
-        )
-        if bullish or bearish:
-            if open_[i] != close[i - 1] and close[i] != open_[i - 1]:
-                out[i] = color[i] * 100
-            else:
-                out[i] = color[i] * 80
+def _signals(color, open_, close, out, start_idx):
+    ago = candles_ago(start_idx, len(out))
+    O, C, O1, C1 = open_[ago(0)], close[ago(0)], open_[ago(1)], close[ago(1)]
+    bullish = (
+        (color[ago(0)] == 1)
+        & (color[ago(1)] == -1)
+        & (((C >= O1) & (O < C1)) | ((C > O1) & (O <= C1)))
+    )
+    bearish = (
+        (color[ago(0)] == -1)
+        & (color[ago(1)] == 1)
+        & (((O >= C1) & (C < O1)) | ((O > C1) & (C <= O1)))
+    )
+    size = where((O != C1) & (C != O1), 100, 80)
+    out[ago(0)] = where(bullish | bearish, color[ago(0)] * size, 0)
 
 
 def _detect(ca: CandleArrays, out: np.ndarray, **kwargs: Any) -> None:
@@ -36,7 +34,7 @@ def _detect(ca: CandleArrays, out: np.ndarray, **kwargs: Any) -> None:
     if start_idx >= len(out):
         return
 
-    _detect_nb(ca.color, ca.open, ca.close, out, start_idx)
+    _signals(ca.color, ca.open, ca.close, out, start_idx)
 
 
 def cdl_engulfing(

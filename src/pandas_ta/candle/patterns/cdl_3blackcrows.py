@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 import numpy as np
-from numba import njit
+from numpy import where
 from pandas import Series
 from pandas_ta._typing import Any, DictLike, Int, IntFloat
 from pandas_ta.candle.patterns._math import (
@@ -8,42 +8,42 @@ from pandas_ta.candle.patterns._math import (
     CandleSetting,
     candle_average,
     candle_avg_period,
+    candles_ago,
     run_pattern,
 )
 
 
 
-@njit(cache=True)
-def _detect_nb(color, lower_shadow, O_, H, C, svs_2, svs_1, svs_0, out, start_idx):
-    for i in range(start_idx, len(out)):
-        if (
-            # Prior candle (i-3) is white
-            color[i - 3] == 1
-            # 1st black
-            and color[i - 2] == -1
-            # very short lower shadow
-            and lower_shadow[i - 2] < svs_2[i]
-            # 2nd black
-            and color[i - 1] == -1
-            # very short lower shadow
-            and lower_shadow[i - 1] < svs_1[i]
-            # 3rd black
-            and color[i] == -1
-            # very short lower shadow
-            and lower_shadow[i] < svs_0[i]
-            # 2nd black opens within 1st black's real body
-            and O_[i - 1] < O_[i - 2]
-            and O_[i - 1] > C[i - 2]
-            # 3rd black opens within 2nd black's real body
-            and O_[i] < O_[i - 1]
-            and O_[i] > C[i - 1]
-            # 1st black closes under prior candle's high
-            and H[i - 3] > C[i - 2]
-            # Three declining closes
-            and C[i - 2] > C[i - 1]
-            and C[i - 1] > C[i]
-        ):
-            out[i] = -100
+def _signals(color, lower_shadow, O_, H, C, svs_2, svs_1, svs_0, out, start_idx):
+    ago = candles_ago(start_idx, len(out))
+    found = (
+        # Prior candle (i-3) is white
+        (color[ago(3)] == 1)
+        # 1st black
+        & (color[ago(2)] == -1)
+        # very short lower shadow
+        & (lower_shadow[ago(2)] < svs_2[ago(0)])
+        # 2nd black
+        & (color[ago(1)] == -1)
+        # very short lower shadow
+        & (lower_shadow[ago(1)] < svs_1[ago(0)])
+        # 3rd black
+        & (color[ago(0)] == -1)
+        # very short lower shadow
+        & (lower_shadow[ago(0)] < svs_0[ago(0)])
+        # 2nd black opens within 1st black's real body
+        & (O_[ago(1)] < O_[ago(2)])
+        & (O_[ago(1)] > C[ago(2)])
+        # 3rd black opens within 2nd black's real body
+        & (O_[ago(0)] < O_[ago(1)])
+        & (O_[ago(0)] > C[ago(1)])
+        # 1st black closes under prior candle's high
+        & (H[ago(3)] > C[ago(2)])
+        # Three declining closes
+        & (C[ago(2)] > C[ago(1)])
+        & (C[ago(1)] > C[ago(0)])
+    )
+    out[ago(0)] = where(found, -100, 0)
 
 
 def _detect(ca: CandleArrays, out: np.ndarray, **kwargs: Any) -> None:
@@ -52,7 +52,7 @@ def _detect(ca: CandleArrays, out: np.ndarray, **kwargs: Any) -> None:
     if start_idx >= len(out):
         return
 
-    _detect_nb(
+    _signals(
         ca.color,
         ca.lower_shadow,
         ca.open,

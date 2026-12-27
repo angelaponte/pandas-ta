@@ -1,18 +1,14 @@
 # -*- coding: utf-8 -*-
-from numpy import roll, where
-from numba import njit
+from numpy import zeros
 from pandas import Series
 from pandas_ta._typing import Array, DictLike, Int, IntFloat
 from pandas_ta.utils import v_bool, v_offset, v_offset, v_scalar, v_series
 
 
 
-@njit(cache=True)
 def np_cdl_inside(high, low):
-    hdiff = where(high - roll(high, 1) < 0, 1, 0)
-    ldiff = where(low - roll(low, 1) > 0, 1, 0)
-    inside = hdiff & ldiff
-    inside[:1] = 0  # Without a previous bar
+    inside = zeros(high.size, dtype=bool)  # The first has no previous bar
+    inside[1:] = (high[1:] < high[:-1]) & (low[1:] > low[:-1])
     return inside
 
 

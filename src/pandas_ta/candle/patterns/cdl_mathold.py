@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 import numpy as np
-from numba import njit
+from numpy import maximum, minimum, where
 from pandas import Series
 from pandas_ta._typing import Any, DictLike, Int, IntFloat
 from pandas_ta.candle.patterns._math import (
@@ -8,42 +8,42 @@ from pandas_ta.candle.patterns._math import (
     CandleSetting,
     candle_average,
     candle_avg_period,
+    candles_ago,
     run_pattern,
 )
 from pandas_ta.utils import v_lowerbound
 
 
 
-@njit(cache=True)
-def _detect_nb(real_body, color, O_, H, C, body_hi, body_lo, body_long_4, body_short_3, body_short_2, body_short_1, out, start_idx, penetration):
-    for i in range(start_idx, len(out)):
-        if (
-            # 1st long, then 3 small
-            real_body[i - 4] > body_long_4[i]
-            and real_body[i - 3] < body_short_3[i]
-            and real_body[i - 2] < body_short_2[i]
-            and real_body[i - 1] < body_short_1[i]
-            # white, black, ?, ?, white
-            and color[i - 4] == 1
-            and color[i - 3] == -1
-            and color[i] == 1
-            # upside gap 1st to 2nd
-            and body_lo[i - 3] > body_hi[i - 4]
-            # 3rd to 4th hold within 1st: part of real body within 1st body
-            and min(O_[i - 2], C[i - 2]) < C[i - 4]
-            and min(O_[i - 1], C[i - 1]) < C[i - 4]
-            # reaction days penetrate first body less than penetration %
-            and min(O_[i - 2], C[i - 2]) > C[i - 4] - real_body[i - 4] * penetration
-            and min(O_[i - 1], C[i - 1]) > C[i - 4] - real_body[i - 4] * penetration
-            # 2nd to 4th are falling
-            and max(C[i - 2], O_[i - 2]) < O_[i - 3]
-            and max(C[i - 1], O_[i - 1]) < max(C[i - 2], O_[i - 2])
-            # 5th opens above the prior close
-            and O_[i] > C[i - 1]
-            # 5th closes above the highest high of the reaction days
-            and C[i] > max(max(H[i - 3], H[i - 2]), H[i - 1])
-        ):
-            out[i] = 100  # Always bullish
+def _signals(real_body, color, O_, H, C, body_hi, body_lo, body_long_4, body_short_3, body_short_2, body_short_1, out, start_idx, penetration):
+    ago = candles_ago(start_idx, len(out))
+    found = (
+        # 1st long, then 3 small
+        (real_body[ago(4)] > body_long_4[ago(0)])
+        & (real_body[ago(3)] < body_short_3[ago(0)])
+        & (real_body[ago(2)] < body_short_2[ago(0)])
+        & (real_body[ago(1)] < body_short_1[ago(0)])
+        # white, black, ?, ?, white
+        & (color[ago(4)] == 1)
+        & (color[ago(3)] == -1)
+        & (color[ago(0)] == 1)
+        # upside gap 1st to 2nd
+        & (body_lo[ago(3)] > body_hi[ago(4)])
+        # 3rd to 4th hold within 1st: part of real body within 1st body
+        & (minimum(O_[ago(2)], C[ago(2)]) < C[ago(4)])
+        & (minimum(O_[ago(1)], C[ago(1)]) < C[ago(4)])
+        # reaction days penetrate first body less than penetration %
+        & (minimum(O_[ago(2)], C[ago(2)]) > C[ago(4)] - real_body[ago(4)] * penetration)
+        & (minimum(O_[ago(1)], C[ago(1)]) > C[ago(4)] - real_body[ago(4)] * penetration)
+        # 2nd to 4th are falling
+        & (maximum(C[ago(2)], O_[ago(2)]) < O_[ago(3)])
+        & (maximum(C[ago(1)], O_[ago(1)]) < maximum(C[ago(2)], O_[ago(2)]))
+        # 5th opens above the prior close
+        & (O_[ago(0)] > C[ago(1)])
+        # 5th closes above the highest high of the reaction days
+        & (C[ago(0)] > maximum(maximum(H[ago(3)], H[ago(2)]), H[ago(1)]))
+    )
+    out[ago(0)] = where(found, 100, 0)  # Always bullish
 
 
 def _detect(ca: CandleArrays, out: np.ndarray, **kwargs: Any) -> None:
@@ -54,7 +54,7 @@ def _detect(ca: CandleArrays, out: np.ndarray, **kwargs: Any) -> None:
     if start_idx >= len(out):
         return
 
-    _detect_nb(
+    _signals(
         ca.real_body,
         ca.color,
         ca.open,

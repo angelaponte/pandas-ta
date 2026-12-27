@@ -1,24 +1,14 @@
 # -*- coding: utf-8 -*-
-from numpy import convolve, ones
-from numba import njit
 from pandas import Series
 from pandas_ta._typing import Array, DictLike, Int
 from pandas_ta.maps import Imports
 from pandas_ta.utils import (
-    nb_prepend,
     v_offset,
     v_pos_default,
     v_series,
     v_talib
 )
-
-
-
-# Fast SMA Options: https://github.com/numba/numba/issues/4119
-@njit(cache=True)
-def nb_sma(x, n):
-    result = convolve(ones(n) / n, x)[n - 1:x.size]
-    return nb_prepend(result, n - 1)
+from pandas_ta.utils._windows import nb_rolling_mean
 
 
 def sma(
@@ -70,7 +60,7 @@ def sma(
         sma = close.rolling(length, min_periods=min_periods).mean()
     else:
         np_close = close.to_numpy()
-        sma = nb_sma(np_close, length)
+        sma = nb_rolling_mean(np_close, length, False)
         sma = Series(sma, index=close.index)
 
     # Offset

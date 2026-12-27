@@ -1,21 +1,21 @@
 # -*- coding: utf-8 -*-
-from numba import njit
+from numpy import where
 from pandas import Series
 from pandas_ta._typing import Any, DictLike, Int, IntFloat
 from pandas_ta.candle.patterns._math import (
     CandleSetting,
     candle_average,
     candle_avg_period,
+    candles_ago,
     run_pattern,
 )
 
 
 
-@njit(cache=True)
-def _detect_nb(color, close, equal_1, out, start_idx):
-    for i in range(start_idx, len(out)):
-        if color[i - 1] == -1 and color[i] == -1 and close[i] <= close[i - 1] + equal_1[i] and close[i] >= close[i - 1] - equal_1[i]:
-            out[i] = 100
+def _signals(color, close, equal_1, out, start_idx):
+    ago = candles_ago(start_idx, len(out))
+    found = (color[ago(1)] == -1) & (color[ago(0)] == -1) & (close[ago(0)] <= close[ago(1)] + equal_1[ago(0)]) & (close[ago(0)] >= close[ago(1)] - equal_1[ago(0)])
+    out[ago(0)] = where(found, 100, 0)
 
 
 def _detect(ca, out, **kwargs):
@@ -23,7 +23,7 @@ def _detect(ca, out, **kwargs):
     if start_idx >= len(out):
         return
 
-    _detect_nb(ca.color, ca.close, candle_average(ca, CandleSetting.Equal, 1, start_idx), out, start_idx)
+    _signals(ca.color, ca.close, candle_average(ca, CandleSetting.Equal, 1, start_idx), out, start_idx)
 
 
 def cdl_matchinglow(

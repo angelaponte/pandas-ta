@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-from numpy import isnan, nan, uintc, zeros_like
+from numpy import full, isnan, nan
 from numba import njit
 from pandas import Series
 from pandas_ta._typing import Array, DictLike, Int, IntFloat
@@ -17,35 +17,20 @@ from pandas_ta.volatility import atr
 
 
 @njit(cache=True)
-def nb_atrts(x, ma, atr_, length, ma_length):
+def nb_atrts(x, ma, atr_, start):
+    """Below the price in an uptrend, else above it"""
     m = x.size
-    k = max(length, ma_length)
-
-    result = x.copy()
-    up = zeros_like(x, dtype=uintc)
-    dn = zeros_like(x, dtype=uintc)
-
-    expn = x > ma
-    up[expn], dn[~expn] = 1, 1
-    up[:k], dn[:k] = 0, 0
-    result[:k] = nan
-
-    for i in range(k, m):
-        pr = result[i - 1]
-        if up[i]:
-            result[i] = x[i] - atr_[i]
-            # Only trail within the same trend, a new trend has a new stop
-            if up[i - 1] and result[i] < pr:
-                result[i] = pr
-        if dn[i]:
-            result[i] = x[i] + atr_[i]
-            if dn[i - 1] and result[i] > pr:
-                result[i] = pr
-
-    long, short = result * up, result * dn
-    long[long == 0], short[short == 0] = nan, nan
-
-    return result, long, short
+    result = full(m, nan)
+    for i in range(start, m):
+        up = x[i] > ma[i]
+        stop = x[i] - atr_[i] if up else x[i] + atr_[i]
+        # Only trail within the same trend, a new trend has a new stop
+        if i > start and up == (x[i - 1] > ma[i - 1]):
+            prior = result[i - 1]
+            if (stop < prior) if up else (stop > prior):
+                stop = prior
+        result[i] = stop
+    return result
 
 
 def atrts(
@@ -113,7 +98,7 @@ def atrts(
         return  # Not enough data
 
     np_close, np_ma, np_atr = close.to_numpy(), ma_.to_numpy(), atr_.to_numpy()
-    np_atrts_, _, _ = nb_atrts(np_close, np_ma, np_atr, length, ma_length)
+    np_atrts_ = nb_atrts(np_close, np_ma, np_atr, max(length, ma_length))
 
     percent = kwargs.pop("percent", False)
     if percent:

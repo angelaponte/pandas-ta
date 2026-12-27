@@ -6,11 +6,12 @@ from pandas import DataFrame, Series
 
 
 @njit(cache=True)
-def nb_hilbert(x, start):
+def nb_hilbert(x, start, with_phase):
     """The dominant cycle of ```x``` with John Ehlers's Hilbert Transform
 
     The transform starts at bar ```start```, like in the C code of TA Lib.
     Columns: period, phase, inphase, quadrature, sine, lead and trendmode.
+    Only the results that need the phase take a loop over each cycle.
     """
     a, b, m = 0.0962, 0.5769, x.size
     result = full((m, 7), nan)
@@ -19,6 +20,14 @@ def nb_hilbert(x, start):
     i1, q1, i2, q2 = zeros(m), zeros(m), zeros(m), zeros(m)
     ji, jq, re, im = zeros(m), zeros(m), zeros(m), zeros(m)
     period, smooth, average = zeros(m), zeros(m), zeros(m)
+
+    # A cycle has at most 50 bars, so there are few different angles
+    sines, cosines = zeros((51, 51)), zeros((51, 51))
+    if with_phase:
+        for bars in range(1, 51):
+            for j in range(bars):
+                sines[bars, j] = sin(2 * pi * j / bars)
+                cosines[bars, j] = cos(2 * pi * j / bars)
 
     days, phase, sine, lead = 0, 0.0, 0.0, 0.0
     for i in range(max(start, 6), m):
@@ -51,13 +60,15 @@ def nb_hilbert(x, start):
 
         result[i, 0] = smooth[i]
         result[i, 2], result[i, 3] = i1[i], q1[i]
+        if not with_phase:
+            continue
 
         # Phase of the dominant cycle
         bars = int(smooth[i] + 0.5)
         real = imaginary = total = 0.0
         for j in range(min(bars, i + 1)):
-            real += sin(2 * pi * j / bars) * price[i - j]
-            imaginary += cos(2 * pi * j / bars) * price[i - j]
+            real += sines[bars, j] * price[i - j]
+            imaginary += cosines[bars, j] * price[i - j]
             total += x[i - j]
 
         previous = phase
@@ -105,7 +116,7 @@ def hilbert(close: Series, phase: bool) -> DataFrame:
     first = int(close.notna().to_numpy().argmax()) if close.size else 0
 
     result = full((close.size, 7), nan)
-    result[first:] = nb_hilbert(np_close[first:], 37 if phase else 12)
+    result[first:] = nb_hilbert(np_close[first:], 37 if phase else 12, phase)
     result[:first + (63 if phase else 32)] = nan
     return DataFrame(result, index=close.index, columns=[
         "period", "phase", "inphase", "quadrature", "sine", "lead", "trendmode"

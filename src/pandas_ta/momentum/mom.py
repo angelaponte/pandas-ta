@@ -1,5 +1,4 @@
 # -*- coding: utf-8 -*-
-from numba import njit
 from pandas import Series
 from pandas_ta._typing import Array, DictLike, Int
 from pandas_ta.maps import Imports
@@ -13,7 +12,6 @@ from pandas_ta.utils import (
 
 
 
-@njit(cache=True)
 def nb_mom(x, n):
     return nb_idiff(x, n)
 

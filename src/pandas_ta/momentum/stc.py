@@ -25,9 +25,11 @@ def nb_schaff_tc(seed, lowest, seed_range, n, factor):
 
         # The min and max so far, if there are not enough elements for a full
         # window
-        window = pf[max(0, i - n + 1):i + 1]
-        lowest_pf = window.min()
-        pf_range = window.max() - lowest_pf
+        lowest_pf = highest_pf = pf[i]
+        for j in range(max(0, i - n + 1), i):
+            lowest_pf = min(lowest_pf, pf[j])
+            highest_pf = max(highest_pf, pf[j])
+        pf_range = highest_pf - lowest_pf
 
         # % of Fast K of PF
         if pf_range > 0:

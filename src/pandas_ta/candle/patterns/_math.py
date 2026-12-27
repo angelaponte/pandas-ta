@@ -117,6 +117,17 @@ def candle_avg_period(setting: CandleSetting) -> int:
     return CANDLE_DEFAULTS[setting][1]
 
 
+def candles_ago(start: int, stop: int) -> Callable:
+    """The candles ```start``` until ```stop```, and the ones before each one:
+
+        ago = candles_ago(start, stop)
+        close[ago(0)] > close[ago(2)]
+
+    compares each close with the one of two candles before.
+    """
+    return lambda candles: slice(start - candles, stop - candles)
+
+
 # Candle averages (TA_CANDLEAVERAGE with its rolling period total)
 
 
@@ -172,10 +183,26 @@ def period_average(arr: np.ndarray, period: int, factor: float, divisor: float, 
     return out
 
 
+class Candles:
+    """The candles without missing values, and which ones of the original ones
+    they are. All of the patterns use the same."""
+
+    __slots__ = ("arrays", "finite", "size")
+
+    def __init__(self, open_: Series, high: Series, low: Series, close: Series):
+        arrays = [x.to_numpy(dtype=float) for x in (open_, high, low, close)]
+        self.finite = np.isfinite(np.vstack(arrays)).all(axis=0)
+        self.size = int(self.finite.sum())
+        if self.size < self.finite.size:
+            arrays = [x[self.finite] for x in arrays]
+        self.arrays = CandleArrays(*arrays)
+
+
 def run_pattern(
     open_: Series, high: Series, low: Series, close: Series,
     detect: Callable, name: str,
-    scalar: IntFloat = None, offset: Int = None, **kwargs: DictLike
+    scalar: IntFloat = None, offset: Int = None, candles: Candles = None,
+    **kwargs: DictLike
 ) -> Series:
     """Validates, runs ```detect``` and finishes the result of a pattern.
 
@@ -186,6 +213,7 @@ def run_pattern(
         detect (Callable): ```detect(candles, out, **kwargs)``` sets the
             pattern signals of ```out``` to ```100```, ```-100``` ...
         name (str): Column name, like ```CDL_HAMMER```.
+        candles (Candles): The same candles, if they are used more than once.
     """
     # Validate
     open_ = v_series(open_, 1)
@@ -200,14 +228,14 @@ def run_pattern(
     offset = v_offset(offset)
 
     # Calculate
-    arrays = [x.to_numpy(dtype=float) for x in (open_, high, low, close)]
-    result = np.zeros(close.size)
+    if candles is None:
+        candles = Candles(open_, high, low, close)
 
-    finite = np.isfinite(np.vstack(arrays)).all(axis=0)
-    if finite.any():
-        found = np.zeros(int(finite.sum()))
-        detect(CandleArrays(*(x[finite] for x in arrays)), found, **kwargs)
-        result[finite] = 0.01 * scalar * found
+    result = np.zeros(close.size)
+    if candles.size > 0:
+        found = np.zeros(candles.size)
+        detect(candles.arrays, found, **kwargs)
+        result[candles.finite] = 0.01 * scalar * found
 
     result = Series(result, index=close.index)
 

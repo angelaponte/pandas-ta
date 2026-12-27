@@ -1,25 +1,25 @@
 # -*- coding: utf-8 -*-
-from numba import njit
+from numpy import maximum, minimum, where
 from pandas import Series
 from pandas_ta._typing import Any, DictLike, Int, IntFloat
 from pandas_ta.candle.patterns._math import (
     CandleSetting,
     candle_average,
     candle_avg_period,
+    candles_ago,
     run_pattern,
 )
 
 
 
-@njit(cache=True)
-def _detect_nb(real_body, open_, close, body_hi, body_lo, body_doji_2, out, start_idx):
-    for i in range(start_idx, len(out)):
-        # TA-Lib checks all three candles against the average before the 1st
-        if real_body[i - 2] <= body_doji_2[i] and real_body[i - 1] <= body_doji_2[i] and real_body[i] <= body_doji_2[i]:
-            if body_lo[i - 1] > body_hi[i - 2] and body_hi[i] < max(open_[i - 1], close[i - 1]):
-                out[i] = -100
-            if body_hi[i - 1] < body_lo[i - 2] and min(open_[i], close[i]) > body_lo[i - 1]:
-                out[i] = 100
+def _signals(real_body, open_, close, body_hi, body_lo, body_doji_2, out, start_idx):
+    ago = candles_ago(start_idx, len(out))
+    # TA-Lib checks all three candles against the average before the 1st
+    doji = body_doji_2[ago(0)]
+    found = (real_body[ago(2)] <= doji) & (real_body[ago(1)] <= doji) & (real_body[ago(0)] <= doji)
+    bearish = (body_lo[ago(1)] > body_hi[ago(2)]) & (body_hi[ago(0)] < maximum(open_[ago(1)], close[ago(1)]))
+    bullish = (body_hi[ago(1)] < body_lo[ago(2)]) & (minimum(open_[ago(0)], close[ago(0)]) > body_lo[ago(1)])
+    out[ago(0)] = where(found & bullish, 100, where(found & bearish, -100, 0))
 
 
 def _detect(ca, out, **kwargs):
@@ -27,7 +27,7 @@ def _detect(ca, out, **kwargs):
     if start_idx >= len(out):
         return
 
-    _detect_nb(
+    _signals(
         ca.real_body,
         ca.open,
         ca.close,

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 import numpy as np
-from numba import njit
+from numpy import where
 from pandas import Series
 from pandas_ta._typing import Any, DictLike, Int, IntFloat
 from pandas_ta.candle.patterns._math import (
@@ -8,16 +8,16 @@ from pandas_ta.candle.patterns._math import (
     CandleSetting,
     candle_average,
     candle_avg_period,
+    candles_ago,
     run_pattern,
 )
 
 
 
-@njit(cache=True)
-def _detect_nb(real_body, upper_shadow, lower_shadow, color, body_short, shadow_short, out, start_idx):
-    for i in range(start_idx, len(out)):
-        if real_body[i] < body_short[i] and upper_shadow[i] < shadow_short[i] and lower_shadow[i] < shadow_short[i]:
-            out[i] = color[i] * 100
+def _signals(real_body, upper_shadow, lower_shadow, color, body_short, shadow_short, out, start_idx):
+    ago = candles_ago(start_idx, len(out))
+    found = (real_body[ago(0)] < body_short[ago(0)]) & (upper_shadow[ago(0)] < shadow_short[ago(0)]) & (lower_shadow[ago(0)] < shadow_short[ago(0)])
+    out[ago(0)] = where(found, color[ago(0)] * 100, 0)
 
 
 def _detect(ca: CandleArrays, out: np.ndarray, **kwargs: Any) -> None:
@@ -25,7 +25,7 @@ def _detect(ca: CandleArrays, out: np.ndarray, **kwargs: Any) -> None:
     if start_idx >= len(out):
         return
 
-    _detect_nb(
+    _signals(
         ca.real_body,
         ca.upper_shadow,
         ca.lower_shadow,

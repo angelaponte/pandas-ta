@@ -23,8 +23,8 @@ class Study:
     Parameters:
         name (str): Name.
         ta (list of dicts): i.e [{"kind": "ema", "length", 50}]
-        cores (int): The number cores to use for multiprocessing.
-            Default: ```cpu_count()```
+        cores (int): The number of processes. ```0``` does not use
+            multiprocessing. Default: ```None```, the one of ```df.ta.cores```
         description (str): Description of what the Study. Default: ```""```
         created (str): DateTime String at creation.
             Default: Automatically generated.
@@ -48,7 +48,6 @@ class Study:
         DemoStudy = ta.Study(
             name="Demo Study",
             description="Example Study Group",
-            cores=0,  # Usually faster than multiprocessing
             ta = [
                 {"kind": "sma", "length": 200},
                 {"kind": "sma", "close": "volume", "length": 50},
@@ -68,14 +67,12 @@ class Study:
         * Case-insensitive "All" is reserved.
 
     Warning: Multiprocessing
-        **Not recommended** for:
-
-        * Small sets of indicators
-        * Indicator chains
+        It is slower for the indicators of the library, and does not work with
+        indicator chains. It can be useful for your own slow indicators.
     """
     name: str
     ta: List = field(default_factory=list)
-    cores: Int  = cpu_count()
+    cores: Int = None
     description: str = ""
     created: str = field(default_factory=lambda: get_time(to_string=True))
 

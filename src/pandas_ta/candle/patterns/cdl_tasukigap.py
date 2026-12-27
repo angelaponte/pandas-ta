@@ -1,39 +1,39 @@
 # -*- coding: utf-8 -*-
-from numba import njit
+from numpy import where
 from pandas import Series
 from pandas_ta._typing import Any, DictLike, Int, IntFloat
 from pandas_ta.candle.patterns._math import (
     CandleSetting,
     candle_average,
     candle_avg_period,
+    candles_ago,
     run_pattern,
 )
 
 
 
-@njit(cache=True)
-def _detect_nb(color, real_body, open_, close, body_hi, body_lo, near_1, out, start_idx):
-    for i in range(start_idx, len(out)):
-        if (
-            body_lo[i - 1] > body_hi[i - 2]
-            and color[i - 1] == 1
-            and color[i] == -1
-            and open_[i] < close[i - 1]
-            and open_[i] > open_[i - 1]
-            and close[i] < open_[i - 1]
-            and close[i] > body_hi[i - 2]
-            and abs(real_body[i - 1] - real_body[i]) < near_1[i]
-        ) or (
-            body_hi[i - 1] < body_lo[i - 2]
-            and color[i - 1] == -1
-            and color[i] == 1
-            and open_[i] < open_[i - 1]
-            and open_[i] > close[i - 1]
-            and close[i] > open_[i - 1]
-            and close[i] < body_lo[i - 2]
-            and abs(real_body[i - 1] - real_body[i]) < near_1[i]
-        ):
-            out[i] = color[i - 1] * 100
+def _signals(color, real_body, open_, close, body_hi, body_lo, near_1, out, start_idx):
+    ago = candles_ago(start_idx, len(out))
+    found = (
+        (body_lo[ago(1)] > body_hi[ago(2)])
+        & (color[ago(1)] == 1)
+        & (color[ago(0)] == -1)
+        & (open_[ago(0)] < close[ago(1)])
+        & (open_[ago(0)] > open_[ago(1)])
+        & (close[ago(0)] < open_[ago(1)])
+        & (close[ago(0)] > body_hi[ago(2)])
+        & (abs(real_body[ago(1)] - real_body[ago(0)]) < near_1[ago(0)])
+    ) | (
+        (body_hi[ago(1)] < body_lo[ago(2)])
+        & (color[ago(1)] == -1)
+        & (color[ago(0)] == 1)
+        & (open_[ago(0)] < open_[ago(1)])
+        & (open_[ago(0)] > close[ago(1)])
+        & (close[ago(0)] > open_[ago(1)])
+        & (close[ago(0)] < body_lo[ago(2)])
+        & (abs(real_body[ago(1)] - real_body[ago(0)]) < near_1[ago(0)])
+    )
+    out[ago(0)] = where(found, color[ago(1)] * 100, 0)
 
 
 def _detect(ca, out, **kwargs):
@@ -41,7 +41,7 @@ def _detect(ca, out, **kwargs):
     if start_idx >= len(out):
         return
 
-    _detect_nb(
+    _signals(
         ca.color,
         ca.real_body,
         ca.open,

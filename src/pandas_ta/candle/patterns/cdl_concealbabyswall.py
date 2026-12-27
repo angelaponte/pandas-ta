@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 import numpy as np
-from numba import njit
+from numpy import where
 from pandas import Series
 from pandas_ta._typing import Any, DictLike, Int, IntFloat
 from pandas_ta.candle.patterns._math import (
@@ -8,37 +8,37 @@ from pandas_ta.candle.patterns._math import (
     CandleSetting,
     candle_average,
     candle_avg_period,
+    candles_ago,
     run_pattern,
 )
 
 
 
-@njit(cache=True)
-def _detect_nb(color, lower_shadow, upper_shadow, H, L, C, body_hi, body_lo, svs_3, svs_2, svs_1, out, start_idx):
-    for i in range(start_idx, len(out)):
-        if (
-            # All four candles are black
-            color[i - 3] == -1
-            and color[i - 2] == -1
-            and color[i - 1] == -1
-            and color[i] == -1
-            # 1st: marubozu (very short shadows)
-            and lower_shadow[i - 3] < svs_3[i]
-            and upper_shadow[i - 3] < svs_3[i]
-            # 2nd: marubozu (very short shadows)
-            and lower_shadow[i - 2] < svs_2[i]
-            and upper_shadow[i - 2] < svs_2[i]
-            # 3rd: opens gapping down
-            and body_hi[i - 1] < body_lo[i - 2]
-            # 3rd: HAS an upper shadow
-            and upper_shadow[i - 1] > svs_1[i]
-            # 3rd upper shadow extends into the prior body
-            and H[i - 1] > C[i - 2]
-            # 4th: engulfs the 3rd including the shadows
-            and H[i] > H[i - 1]
-            and L[i] < L[i - 1]
-        ):
-            out[i] = 100  # Always bullish
+def _signals(color, lower_shadow, upper_shadow, H, L, C, body_hi, body_lo, svs_3, svs_2, svs_1, out, start_idx):
+    ago = candles_ago(start_idx, len(out))
+    found = (
+        # All four candles are black
+        (color[ago(3)] == -1)
+        & (color[ago(2)] == -1)
+        & (color[ago(1)] == -1)
+        & (color[ago(0)] == -1)
+        # 1st: marubozu (very short shadows)
+        & (lower_shadow[ago(3)] < svs_3[ago(0)])
+        & (upper_shadow[ago(3)] < svs_3[ago(0)])
+        # 2nd: marubozu (very short shadows)
+        & (lower_shadow[ago(2)] < svs_2[ago(0)])
+        & (upper_shadow[ago(2)] < svs_2[ago(0)])
+        # 3rd: opens gapping down
+        & (body_hi[ago(1)] < body_lo[ago(2)])
+        # 3rd: HAS an upper shadow
+        & (upper_shadow[ago(1)] > svs_1[ago(0)])
+        # 3rd upper shadow extends into the prior body
+        & (H[ago(1)] > C[ago(2)])
+        # 4th: engulfs the 3rd including the shadows
+        & (H[ago(0)] > H[ago(1)])
+        & (L[ago(0)] < L[ago(1)])
+    )
+    out[ago(0)] = where(found, 100, 0)  # Always bullish
 
 
 def _detect(ca: CandleArrays, out: np.ndarray, **kwargs: Any) -> None:
@@ -47,7 +47,7 @@ def _detect(ca: CandleArrays, out: np.ndarray, **kwargs: Any) -> None:
     if start_idx >= len(out):
         return
 
-    _detect_nb(
+    _signals(
         ca.color,
         ca.lower_shadow,
         ca.upper_shadow,

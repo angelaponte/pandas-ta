@@ -1,24 +1,25 @@
 # -*- coding: utf-8 -*-
-from numba import njit
+from numpy import maximum, where
 from pandas import Series
 from pandas_ta._typing import Any, DictLike, Int, IntFloat
 from pandas_ta.candle.patterns._math import (
     CandleSetting,
     candle_average,
     candle_avg_period,
+    candles_ago,
     run_pattern,
 )
 
 
 
-@njit(cache=True)
-def _detect_nb(real_body, color, body_hi, body_lo, close, open_, body_long_1, body_doji, out, start_idx):
-    for i in range(start_idx, len(out)):
-        if real_body[i - 1] > body_long_1[i] and real_body[i] <= body_doji[i]:
-            if body_hi[i] < max(close[i - 1], open_[i - 1]) and body_lo[i] > body_lo[i - 1]:
-                out[i] = -color[i - 1] * 100
-            elif body_hi[i] <= max(close[i - 1], open_[i - 1]) and body_lo[i] >= body_lo[i - 1]:
-                out[i] = -color[i - 1] * 80
+def _signals(real_body, color, body_hi, body_lo, close, open_, body_long_1, body_doji, out, start_idx):
+    ago = candles_ago(start_idx, len(out))
+    found = (real_body[ago(1)] > body_long_1[ago(0)]) & (real_body[ago(0)] <= body_doji[ago(0)])
+    prior_hi = maximum(close[ago(1)], open_[ago(1)])
+    inside = (body_hi[ago(0)] < prior_hi) & (body_lo[ago(0)] > body_lo[ago(1)])
+    # With an equal end of the real bodies it is 80
+    inside_or_equal = (body_hi[ago(0)] <= prior_hi) & (body_lo[ago(0)] >= body_lo[ago(1)])
+    out[ago(0)] = where(found & inside_or_equal, -color[ago(1)] * where(inside, 100, 80), 0)
 
 
 def _detect(ca, out, **kwargs):
@@ -26,7 +27,7 @@ def _detect(ca, out, **kwargs):
     if start_idx >= len(out):
         return
 
-    _detect_nb(
+    _signals(
         ca.real_body,
         ca.color,
         ca.body_high,

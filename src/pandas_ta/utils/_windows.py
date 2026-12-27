@@ -70,6 +70,49 @@ def nb_rolling_extreme(x, n, largest):
 
 
 @njit(cache=True)
+def nb_rolling_mean(x, n, weighted):
+    """Mean of each window. If ```weighted```, the oldest value of the window
+    has a weight of ```1``` and the most recent one of ```n```.
+
+    It adds the values from the start of the window until ```b```, a multiple
+    of ```n```, and the ones from ```b``` until its end. See
+    ```nb_rolling_linreg()```. The values are relative to the one of ```b```,
+    so the mean of equal values is exactly that value.
+    """
+    m = x.size
+    result = full(m, nan)
+    right, right_weighted = empty(n), empty(n)
+    weights = 0.5 * n * (n + 1) if weighted else n
+    for b in range(0, m, n):
+        base = x[b] if isfinite(x[b]) else 0.0
+        s = sw = 0.0
+        for k in range(min(n, m - b)):
+            v = x[b + k] - base
+            s += v
+            if k > 0:  # 0 * inf is not a number
+                sw += k * v
+            right[k], right_weighted[k] = s, sw
+
+        # The window starts at b - k. A value at b - j has a weight of
+        # k - j + 1, so that each new value adds the sum to the weighted sum.
+        s = sw = 0.0
+        for k in range(min(n, b + 1)):
+            if k > 0:
+                s += x[b - k] - base
+                sw += s
+            end = b - k + n - 1
+            if end >= m:
+                continue
+            r = n - 1 - k
+            if weighted:
+                total = sw + right_weighted[r] + (k + 1) * right[r]
+            else:
+                total = s + right[r]
+            result[end] = base + total / weights
+    return result
+
+
+@njit(cache=True)
 def nb_rolling_mad(x, n, min_periods):
     """Mean absolute deviation from the mean. The first windows are shorter if
     ```min_periods``` is less than ```n```."""

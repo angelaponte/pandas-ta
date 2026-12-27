@@ -1,11 +1,9 @@
 # -*- coding: utf-8 -*-
-from numba import njit
+from numpy import errstate, full, nan
 from pandas import Series
 from pandas_ta._typing import Array, DictLike, Int, IntFloat
 from pandas_ta.maps import Imports
 from pandas_ta.utils import (
-    nb_idiff,
-    nb_shift,
     v_offset,
     v_pos_default,
     v_scalar,
@@ -16,9 +14,11 @@ from .mom import mom
 
 
 
-@njit(cache=True)
-def nb_roc(x, n, k):
-    return k * nb_idiff(x, n) / nb_shift(x, n)
+def np_roc(x, n, k):
+    result = full(x.size, nan)
+    with errstate(divide="ignore", invalid="ignore"):  # Prices of 0
+        result[n:] = k * (x[n:] - x[:-n]) / x[:-n]
+    return result
 
 
 def roc(
@@ -66,7 +66,7 @@ def roc(
         # roc = scalar * mom(close=close, length=length, talib=mode_tal) \
             # / close.shift(length)
         np_close = close.to_numpy()
-        _roc = nb_roc(np_close, length, scalar)
+        _roc = np_roc(np_close, length, scalar)
         roc = Series(_roc, index=close.index)
 
     # Offset

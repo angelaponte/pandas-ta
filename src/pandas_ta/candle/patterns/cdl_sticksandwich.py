@@ -1,28 +1,28 @@
 # -*- coding: utf-8 -*-
-from numba import njit
+from numpy import where
 from pandas import Series
 from pandas_ta._typing import Any, DictLike, Int, IntFloat
 from pandas_ta.candle.patterns._math import (
     CandleSetting,
     candle_average,
     candle_avg_period,
+    candles_ago,
     run_pattern,
 )
 
 
 
-@njit(cache=True)
-def _detect_nb(color, low, close, equal_2, out, start_idx):
-    for i in range(start_idx, len(out)):
-        if (
-            color[i - 2] == -1
-            and color[i - 1] == 1
-            and color[i] == -1
-            and low[i - 1] > close[i - 2]
-            and close[i] <= close[i - 2] + equal_2[i]
-            and close[i] >= close[i - 2] - equal_2[i]
-        ):
-            out[i] = 100
+def _signals(color, low, close, equal_2, out, start_idx):
+    ago = candles_ago(start_idx, len(out))
+    found = (
+        (color[ago(2)] == -1)
+        & (color[ago(1)] == 1)
+        & (color[ago(0)] == -1)
+        & (low[ago(1)] > close[ago(2)])
+        & (close[ago(0)] <= close[ago(2)] + equal_2[ago(0)])
+        & (close[ago(0)] >= close[ago(2)] - equal_2[ago(0)])
+    )
+    out[ago(0)] = where(found, 100, 0)
 
 
 def _detect(ca, out, **kwargs):
@@ -30,7 +30,7 @@ def _detect(ca, out, **kwargs):
     if start_idx >= len(out):
         return
 
-    _detect_nb(ca.color, ca.low, ca.close, candle_average(ca, CandleSetting.Equal, 2, start_idx), out, start_idx)
+    _signals(ca.color, ca.low, ca.close, candle_average(ca, CandleSetting.Equal, 2, start_idx), out, start_idx)
 
 
 def cdl_sticksandwich(

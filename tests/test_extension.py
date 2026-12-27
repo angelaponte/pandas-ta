@@ -311,14 +311,54 @@ def test_load_indicator_module(tmp_path):
 
 def test_settings_are_kept_per_dataframe(data):
     other = data.copy()
-    data.ta.cores, data.ta.exchange = 0, "LSE"
+    data.ta.cores, data.ta.exchange = 1, "LSE"
     # A later use of the extension, also when it's another object
-    assert (data.ta.cores, data.ta.exchange) == (0, "LSE")
-    assert (ta.AnalysisIndicators(data).cores) == 0
-    assert other.ta.cores > 0 and other.ta.exchange == "NYSE"
+    assert (data.ta.cores, data.ta.exchange) == (1, "LSE")
+    assert ta.AnalysisIndicators(data).cores == 1
+    assert other.ta.cores == 0 and other.ta.exchange == "NYSE"
     before = data.ta.last_run()
     data.ta("sma")
     assert "LSE" in data.ta.last_run() and "NYSE" in before
+
+
+@pytest.mark.parametrize("selected,study,argument,processes", [
+    (None, None, None, 0),  # The default does not use multiprocessing
+    (2, None, None, 2),
+    (None, 2, None, 2),
+    (None, None, 2, 2),
+    (0, 2, None, 0),  # The lowest one of the Study and the others
+    (1, 2, None, 1),
+    (None, 0, 2, 0),
+    (None, 2, 1, 1),
+    (2, None, 0, 0),
+    (0, None, 2, 2),
+])
+def test_number_of_processes(
+    data, monkeypatch, selected, study, argument, processes
+):
+    used = []
+
+    class NoPool:
+        def __init__(self, cores):
+            used.append(cores)
+            raise InterruptedError
+
+    monkeypatch.setattr("pandas_ta.core.Pool", NoPool)
+    monkeypatch.setattr("pandas_ta.core.cpu_count", lambda: 8)
+    if selected is not None:
+        data.ta.cores = selected
+    kwargs = {} if argument is None else {"cores": argument}
+    mine = ta.Study("A", ta=[{"kind": "sma"}], cores=study)
+    if processes:
+        with pytest.raises(InterruptedError):
+            data.ta.study(mine, **kwargs)
+        assert used == [processes]
+    else:
+        data.ta.study(mine, **kwargs)
+        assert "SMA_10" in data and used == []
+    if study is None and not processes:
+        data.ta.study("cycle", **kwargs)
+        assert used == []
 
 
 def test_study_does_not_change_the_cores(data):

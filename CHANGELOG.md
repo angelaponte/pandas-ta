@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.5.6 - 2026-12-27
+
+Studies run in one process by default, long averages are faster, and there is less to compile.
+
+### Changed
+
+* **`df.ta.study()` runs in one process by default.** It used all of the CPUs, but since 0.5.5 that is slower: copying the data to other processes takes more time than the indicators. Select a number of processes with `study(cores=4)`, `df.ta.cores = 4` or `ta.Study(cores=4)`, for example for your own indicators if they are slow. On Windows and macOS, a script with a study no longer needs `if __name__ == "__main__":`, unless you select more processes.
+* The average of equal prices is exactly that price in `sma` and `wma` without TA Lib. It could have a rounding error, which matters when it is compared with the price: `hilo` could reverse when the price was equal to its average. Other results do not change, except for rounding (relative differences below 1e-9).
+
+### Performance
+
+* `sma` and `wma` without TA Lib, and what uses them, like `vwma` and `hma`, take the same time for every `length`.
+* `cdl_pattern` prepares the candles once for all of the patterns.
+* `ht_dcperiod`, `ht_dcphase`, `ht_phasor`, `ht_sine` and `ht_trendmode` do not calculate the same angles for each bar.
+* The first use of all of the functions after an installation takes less than half of the time. Most candle patterns, `cdl_inside`, `pivots` and `roc` do not need to be compiled anymore, and `atrts` and `exhc` are simpler.
+
 ## 0.5.5 - 2026-12-27
 
 Faster calculations that use less memory. Results do not change, except for rounding (relative differences below 1e-9) and the cases below.

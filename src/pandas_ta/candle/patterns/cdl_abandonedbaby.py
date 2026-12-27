@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 import numpy as np
-from numba import njit
+from numpy import where
 from pandas import Series
 from pandas_ta._typing import Any, DictLike, Int, IntFloat
 from pandas_ta.candle.patterns._math import (
@@ -8,49 +8,48 @@ from pandas_ta.candle.patterns._math import (
     CandleSetting,
     candle_average,
     candle_avg_period,
+    candles_ago,
     run_pattern,
 )
 from pandas_ta.utils import v_lowerbound
 
 
 
-@njit(cache=True)
-def _detect_nb(real_body, color, close, hi, lo, body_long_2, body_doji_1, body_short_0, out, start_idx, penetration):
-    for i in range(start_idx, len(out)):
-        # Pattern detection
-        if (
-            # 1st: long real body
-            real_body[i - 2] > body_long_2[i]
-            # 2nd: doji
-            and real_body[i - 1] <= body_doji_1[i]
-            # 3rd: longer than short
-            and real_body[i] > body_short_0[i]
-            and (
-                (
-                    # Bullish 1st white, bearish 3rd black
-                    color[i - 2] == 1
-                    and color[i] == -1
-                    # 3rd closes well within 1st rb
-                    and close[i] < close[i - 2] - real_body[i - 2] * penetration
-                    # upside candle gap between 1st and 2nd
-                    and lo[i - 1] > hi[i - 2]
-                    # downside candle gap between 2nd and 3rd
-                    and hi[i] < lo[i - 1]
-                )
-                or (
-                    # Bearish 1st black, bullish 3rd white
-                    color[i - 2] == -1
-                    and color[i] == 1
-                    # 3rd closes well within 1st rb
-                    and close[i] > close[i - 2] + real_body[i - 2] * penetration
-                    # downside candle gap between 1st and 2nd
-                    and hi[i - 1] < lo[i - 2]
-                    # upside candle gap between 2nd and 3rd
-                    and lo[i] > hi[i - 1]
-                )
+def _signals(real_body, color, close, hi, lo, body_long_2, body_doji_1, body_short_0, out, start_idx, penetration):
+    ago = candles_ago(start_idx, len(out))
+    found = (
+        # 1st: long real body
+        (real_body[ago(2)] > body_long_2[ago(0)])
+        # 2nd: doji
+        & (real_body[ago(1)] <= body_doji_1[ago(0)])
+        # 3rd: longer than short
+        & (real_body[ago(0)] > body_short_0[ago(0)])
+        & (
+            (
+                # Bullish 1st white, bearish 3rd black
+                (color[ago(2)] == 1)
+                & (color[ago(0)] == -1)
+                # 3rd closes well within 1st rb
+                & (close[ago(0)] < close[ago(2)] - real_body[ago(2)] * penetration)
+                # upside candle gap between 1st and 2nd
+                & (lo[ago(1)] > hi[ago(2)])
+                # downside candle gap between 2nd and 3rd
+                & (hi[ago(0)] < lo[ago(1)])
             )
-        ):
-            out[i] = color[i] * 100
+            | (
+                # Bearish 1st black, bullish 3rd white
+                (color[ago(2)] == -1)
+                & (color[ago(0)] == 1)
+                # 3rd closes well within 1st rb
+                & (close[ago(0)] > close[ago(2)] + real_body[ago(2)] * penetration)
+                # downside candle gap between 1st and 2nd
+                & (hi[ago(1)] < lo[ago(2)])
+                # upside candle gap between 2nd and 3rd
+                & (lo[ago(0)] > hi[ago(1)])
+            )
+        )
+    )
+    out[ago(0)] = where(found, color[ago(0)] * 100, 0)
 
 
 def _detect(ca: CandleArrays, out: np.ndarray, **kwargs: Any) -> None:
@@ -61,7 +60,7 @@ def _detect(ca: CandleArrays, out: np.ndarray, **kwargs: Any) -> None:
     if start_idx >= len(out):
         return
 
-    _detect_nb(
+    _signals(
         ca.real_body,
         ca.color,
         ca.close,

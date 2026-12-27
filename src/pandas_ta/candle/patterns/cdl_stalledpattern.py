@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 import numpy as np
-from numba import njit
+from numpy import where
 from pandas import Series
 from pandas_ta._typing import Any, DictLike, Int, IntFloat
 from pandas_ta.candle.patterns._math import (
@@ -8,40 +8,40 @@ from pandas_ta.candle.patterns._math import (
     CandleSetting,
     candle_average,
     candle_avg_period,
+    candles_ago,
     run_pattern,
 )
 
 
 
-@njit(cache=True)
-def _detect_nb(color, real_body, upper_shadow, O_, C, body_long_2, body_long_1, body_short, svs_1, near_2, near_1, out, start_idx):
-    for i in range(start_idx, len(out)):
-        if (
-            # 1st white
-            color[i - 2] == 1
-            # 2nd white
-            and color[i - 1] == 1
-            # 3rd white
-            and color[i] == 1
-            # Consecutive higher closes
-            and C[i] > C[i - 1]
-            and C[i - 1] > C[i - 2]
-            # 1st: long real body
-            and real_body[i - 2] > body_long_2[i]
-            # 2nd: long real body
-            and real_body[i - 1] > body_long_1[i]
-            # 2nd: very short upper shadow
-            and upper_shadow[i - 1] < svs_1[i]
-            # 2nd opens within/near 1st real body: opens above 1st open
-            and O_[i - 1] > O_[i - 2]
-            # 2nd opens at or below 1st close + Near average
-            and O_[i - 1] <= C[i - 2] + near_2[i]
-            # 3rd: small real body
-            and real_body[i] < body_short[i]
-            # 3rd rides on the shoulder of 2nd real body
-            and O_[i] >= C[i - 1] - real_body[i] - near_1[i]
-        ):
-            out[i] = -100
+def _signals(color, real_body, upper_shadow, O_, C, body_long_2, body_long_1, body_short, svs_1, near_2, near_1, out, start_idx):
+    ago = candles_ago(start_idx, len(out))
+    found = (
+        # 1st white
+        (color[ago(2)] == 1)
+        # 2nd white
+        & (color[ago(1)] == 1)
+        # 3rd white
+        & (color[ago(0)] == 1)
+        # Consecutive higher closes
+        & (C[ago(0)] > C[ago(1)])
+        & (C[ago(1)] > C[ago(2)])
+        # 1st: long real body
+        & (real_body[ago(2)] > body_long_2[ago(0)])
+        # 2nd: long real body
+        & (real_body[ago(1)] > body_long_1[ago(0)])
+        # 2nd: very short upper shadow
+        & (upper_shadow[ago(1)] < svs_1[ago(0)])
+        # 2nd opens within/near 1st real body: opens above 1st open
+        & (O_[ago(1)] > O_[ago(2)])
+        # 2nd opens at or below 1st close + Near average
+        & (O_[ago(1)] <= C[ago(2)] + near_2[ago(0)])
+        # 3rd: small real body
+        & (real_body[ago(0)] < body_short[ago(0)])
+        # 3rd rides on the shoulder of 2nd real body
+        & (O_[ago(0)] >= C[ago(1)] - real_body[ago(0)] - near_1[ago(0)])
+    )
+    out[ago(0)] = where(found, -100, 0)
 
 
 def _detect(ca: CandleArrays, out: np.ndarray, **kwargs: Any) -> None:
@@ -52,7 +52,7 @@ def _detect(ca: CandleArrays, out: np.ndarray, **kwargs: Any) -> None:
     if start_idx >= len(out):
         return
 
-    _detect_nb(
+    _signals(
         ca.color,
         ca.real_body,
         ca.upper_shadow,

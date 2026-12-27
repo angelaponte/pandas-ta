@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 import numpy as np
-from numba import njit
+from numpy import maximum, minimum, where
 from pandas import Series
 from pandas_ta._typing import Any, DictLike, Int, IntFloat
 from pandas_ta.candle.patterns._math import (
@@ -8,52 +8,52 @@ from pandas_ta.candle.patterns._math import (
     CandleSetting,
     candle_average,
     candle_avg_period,
+    candles_ago,
     run_pattern,
 )
 
 
 
-@njit(cache=True)
-def _detect_nb(color, O_, C, near_3, near_2, out, start_idx):
-    for i in range(start_idx, len(out)):
-        if (
-            # Three candles with same color
-            color[i - 3] == color[i - 2]
-            and color[i - 2] == color[i - 1]
-            # 4th opposite color
-            and color[i] == -color[i - 1]
-            # 2nd opens within/near 1st real body
-            and O_[i - 2] >= min(O_[i - 3], C[i - 3]) - near_3[i]
-            and O_[i - 2] <= max(O_[i - 3], C[i - 3]) + near_3[i]
-            # 3rd opens within/near 2nd real body
-            and O_[i - 1] >= min(O_[i - 2], C[i - 2]) - near_2[i]
-            and O_[i - 1] <= max(O_[i - 2], C[i - 2]) + near_2[i]
-            and (
-                (
-                    # If three white
-                    color[i - 1] == 1
-                    # Consecutive higher closes
-                    and C[i - 1] > C[i - 2]
-                    and C[i - 2] > C[i - 3]
-                    # 4th opens above prior close
-                    and O_[i] > C[i - 1]
-                    # 4th closes below 1st open
-                    and C[i] < O_[i - 3]
-                )
-                or (
-                    # If three black
-                    color[i - 1] == -1
-                    # Consecutive lower closes
-                    and C[i - 1] < C[i - 2]
-                    and C[i - 2] < C[i - 3]
-                    # 4th opens below prior close
-                    and O_[i] < C[i - 1]
-                    # 4th closes above 1st open
-                    and C[i] > O_[i - 3]
-                )
+def _signals(color, O_, C, near_3, near_2, out, start_idx):
+    ago = candles_ago(start_idx, len(out))
+    found = (
+        # Three candles with same color
+        (color[ago(3)] == color[ago(2)])
+        & (color[ago(2)] == color[ago(1)])
+        # 4th opposite color
+        & (color[ago(0)] == -color[ago(1)])
+        # 2nd opens within/near 1st real body
+        & (O_[ago(2)] >= minimum(O_[ago(3)], C[ago(3)]) - near_3[ago(0)])
+        & (O_[ago(2)] <= maximum(O_[ago(3)], C[ago(3)]) + near_3[ago(0)])
+        # 3rd opens within/near 2nd real body
+        & (O_[ago(1)] >= minimum(O_[ago(2)], C[ago(2)]) - near_2[ago(0)])
+        & (O_[ago(1)] <= maximum(O_[ago(2)], C[ago(2)]) + near_2[ago(0)])
+        & (
+            (
+                # If three white
+                (color[ago(1)] == 1)
+                # Consecutive higher closes
+                & (C[ago(1)] > C[ago(2)])
+                & (C[ago(2)] > C[ago(3)])
+                # 4th opens above prior close
+                & (O_[ago(0)] > C[ago(1)])
+                # 4th closes below 1st open
+                & (C[ago(0)] < O_[ago(3)])
             )
-        ):
-            out[i] = color[i - 1] * 100
+            | (
+                # If three black
+                (color[ago(1)] == -1)
+                # Consecutive lower closes
+                & (C[ago(1)] < C[ago(2)])
+                & (C[ago(2)] < C[ago(3)])
+                # 4th opens below prior close
+                & (O_[ago(0)] < C[ago(1)])
+                # 4th closes above 1st open
+                & (C[ago(0)] > O_[ago(3)])
+            )
+        )
+    )
+    out[ago(0)] = where(found, color[ago(1)] * 100, 0)
 
 
 def _detect(ca: CandleArrays, out: np.ndarray, **kwargs: Any) -> None:
@@ -62,7 +62,7 @@ def _detect(ca: CandleArrays, out: np.ndarray, **kwargs: Any) -> None:
     if start_idx >= len(out):
         return
 
-    _detect_nb(
+    _signals(
         ca.color,
         ca.open,
         ca.close,

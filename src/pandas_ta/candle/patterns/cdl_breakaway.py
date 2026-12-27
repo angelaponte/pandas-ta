@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 import numpy as np
-from numba import njit
+from numpy import where
 from pandas import Series
 from pandas_ta._typing import Any, DictLike, Int, IntFloat
 from pandas_ta.candle.patterns._math import (
@@ -8,55 +8,55 @@ from pandas_ta.candle.patterns._math import (
     CandleSetting,
     candle_average,
     candle_avg_period,
+    candles_ago,
     run_pattern,
 )
 
 
 
-@njit(cache=True)
-def _detect_nb(color, real_body, O_, H, L, C, body_hi, body_lo, body_long_4, out, start_idx):
-    for i in range(start_idx, len(out)):
-        if (
-            # 1st: long body
-            real_body[i - 4] > body_long_4[i]
-            # 1st, 2nd, 4th same color; 5th opposite
-            and color[i - 4] == color[i - 3]
-            and color[i - 3] == color[i - 1]
-            and color[i - 1] == -color[i]
-            and (
-                (
-                    # When 1st is black:
-                    color[i - 4] == -1
-                    # 2nd gaps down
-                    and body_hi[i - 3] < body_lo[i - 4]
-                    # 3rd has lower high and low than 2nd
-                    and H[i - 2] < H[i - 3]
-                    and L[i - 2] < L[i - 3]
-                    # 4th has lower high and low than 3rd
-                    and H[i - 1] < H[i - 2]
-                    and L[i - 1] < L[i - 2]
-                    # 5th closes inside the gap
-                    and C[i] > O_[i - 3]
-                    and C[i] < C[i - 4]
-                )
-                or (
-                    # When 1st is white:
-                    color[i - 4] == 1
-                    # 2nd gaps up
-                    and body_lo[i - 3] > body_hi[i - 4]
-                    # 3rd has higher high and low than 2nd
-                    and H[i - 2] > H[i - 3]
-                    and L[i - 2] > L[i - 3]
-                    # 4th has higher high and low than 3rd
-                    and H[i - 1] > H[i - 2]
-                    and L[i - 1] > L[i - 2]
-                    # 5th closes inside the gap
-                    and C[i] < O_[i - 3]
-                    and C[i] > C[i - 4]
-                )
+def _signals(color, real_body, O_, H, L, C, body_hi, body_lo, body_long_4, out, start_idx):
+    ago = candles_ago(start_idx, len(out))
+    found = (
+        # 1st: long body
+        (real_body[ago(4)] > body_long_4[ago(0)])
+        # 1st, 2nd, 4th same color; 5th opposite
+        & (color[ago(4)] == color[ago(3)])
+        & (color[ago(3)] == color[ago(1)])
+        & (color[ago(1)] == -color[ago(0)])
+        & (
+            (
+                # When 1st is black:
+                (color[ago(4)] == -1)
+                # 2nd gaps down
+                & (body_hi[ago(3)] < body_lo[ago(4)])
+                # 3rd has lower high and low than 2nd
+                & (H[ago(2)] < H[ago(3)])
+                & (L[ago(2)] < L[ago(3)])
+                # 4th has lower high and low than 3rd
+                & (H[ago(1)] < H[ago(2)])
+                & (L[ago(1)] < L[ago(2)])
+                # 5th closes inside the gap
+                & (C[ago(0)] > O_[ago(3)])
+                & (C[ago(0)] < C[ago(4)])
             )
-        ):
-            out[i] = color[i] * 100
+            | (
+                # When 1st is white:
+                (color[ago(4)] == 1)
+                # 2nd gaps up
+                & (body_lo[ago(3)] > body_hi[ago(4)])
+                # 3rd has higher high and low than 2nd
+                & (H[ago(2)] > H[ago(3)])
+                & (L[ago(2)] > L[ago(3)])
+                # 4th has higher high and low than 3rd
+                & (H[ago(1)] > H[ago(2)])
+                & (L[ago(1)] > L[ago(2)])
+                # 5th closes inside the gap
+                & (C[ago(0)] < O_[ago(3)])
+                & (C[ago(0)] > C[ago(4)])
+            )
+        )
+    )
+    out[ago(0)] = where(found, color[ago(0)] * 100, 0)
 
 
 def _detect(ca: CandleArrays, out: np.ndarray, **kwargs: Any) -> None:
@@ -65,7 +65,7 @@ def _detect(ca: CandleArrays, out: np.ndarray, **kwargs: Any) -> None:
     if start_idx >= len(out):
         return
 
-    _detect_nb(
+    _signals(
         ca.color,
         ca.real_body,
         ca.open,

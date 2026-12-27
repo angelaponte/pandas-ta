@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 import numpy as np
-from numba import njit
+from numpy import where
 from pandas import Series
 from pandas_ta._typing import Any, DictLike, Int, IntFloat
 from pandas_ta.candle.patterns._math import (
@@ -8,24 +8,24 @@ from pandas_ta.candle.patterns._math import (
     CandleSetting,
     candle_average,
     candle_avg_period,
+    candles_ago,
     run_pattern,
 )
 from pandas_ta.utils import v_lowerbound
 
 
 
-@njit(cache=True)
-def _detect_nb(color, real_body, open_, high, close, body_long_1, out, start_idx, penetration):
-    for i in range(start_idx, len(out)):
-        if (
-            color[i - 1] == 1  # 1st: white
-            and real_body[i - 1] > body_long_1[i]  # long
-            and color[i] == -1  # 2nd: black
-            and open_[i] > high[i - 1]  # open above prior high
-            and close[i] > open_[i - 1]  # close within prior body
-            and close[i] < close[i - 1] - real_body[i - 1] * penetration
-        ):
-            out[i] = -100
+def _signals(color, real_body, open_, high, close, body_long_1, out, start_idx, penetration):
+    ago = candles_ago(start_idx, len(out))
+    found = (
+        (color[ago(1)] == 1)  # 1st: white
+        & (real_body[ago(1)] > body_long_1[ago(0)])  # long
+        & (color[ago(0)] == -1)  # 2nd: black
+        & (open_[ago(0)] > high[ago(1)])  # open above prior high
+        & (close[ago(0)] > open_[ago(1)])  # close within prior body
+        & (close[ago(0)] < close[ago(1)] - real_body[ago(1)] * penetration)
+    )
+    out[ago(0)] = where(found, -100, 0)
 
 
 def _detect(ca: CandleArrays, out: np.ndarray, **kwargs: Any) -> None:
@@ -36,7 +36,7 @@ def _detect(ca: CandleArrays, out: np.ndarray, **kwargs: Any) -> None:
     if start_idx >= len(out):
         return
 
-    _detect_nb(
+    _signals(
         ca.color,
         ca.real_body,
         ca.open,

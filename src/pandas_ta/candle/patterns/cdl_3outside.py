@@ -1,20 +1,20 @@
 # -*- coding: utf-8 -*-
-from numba import njit
+from numpy import where
 from pandas import Series
 from pandas_ta._typing import Any, DictLike, Int, IntFloat
 from pandas_ta.candle.patterns._math import (
+    candles_ago,
     run_pattern,
 )
 
 
 
-@njit(cache=True)
-def _detect_nb(color, close, open_, out, start_idx):
-    for i in range(start_idx, len(out)):
-        if (color[i - 1] == 1 and color[i - 2] == -1 and close[i - 1] > open_[i - 2] and open_[i - 1] < close[i - 2] and close[i] > close[i - 1]) or (
-            color[i - 1] == -1 and color[i - 2] == 1 and open_[i - 1] > close[i - 2] and close[i - 1] < open_[i - 2] and close[i] < close[i - 1]
-        ):
-            out[i] = color[i - 1] * 100
+def _signals(color, close, open_, out, start_idx):
+    ago = candles_ago(start_idx, len(out))
+    found = ((color[ago(1)] == 1) & (color[ago(2)] == -1) & (close[ago(1)] > open_[ago(2)]) & (open_[ago(1)] < close[ago(2)]) & (close[ago(0)] > close[ago(1)])) | (
+        (color[ago(1)] == -1) & (color[ago(2)] == 1) & (open_[ago(1)] > close[ago(2)]) & (close[ago(1)] < open_[ago(2)]) & (close[ago(0)] < close[ago(1)])
+    )
+    out[ago(0)] = where(found, color[ago(1)] * 100, 0)
 
 
 def _detect(ca, out, **kwargs):
@@ -22,7 +22,7 @@ def _detect(ca, out, **kwargs):
     if start_idx >= len(out):
         return
 
-    _detect_nb(ca.color, ca.close, ca.open, out, start_idx)
+    _signals(ca.color, ca.close, ca.open, out, start_idx)
 
 
 def cdl_3outside(

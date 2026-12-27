@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 import numpy as np
-from numba import njit
+from numpy import where
 from pandas import Series
 from pandas_ta._typing import Any, DictLike, Int, IntFloat
 from pandas_ta.candle.patterns._math import (
@@ -8,36 +8,36 @@ from pandas_ta.candle.patterns._math import (
     CandleSetting,
     candle_average,
     candle_avg_period,
+    candles_ago,
     run_pattern,
 )
 
 
 
-@njit(cache=True)
-def _detect_nb(color, upper_shadow, O_, H, C, svs_1, out, start_idx):
-    for i in range(start_idx, len(out)):
-        if (
-            # First three are black candlesticks
-            color[i - 4] == -1
-            and color[i - 3] == -1
-            and color[i - 2] == -1
-            # With consecutively lower opens
-            and O_[i - 4] > O_[i - 3]
-            and O_[i - 3] > O_[i - 2]
-            # And consecutively lower closes
-            and C[i - 4] > C[i - 3]
-            and C[i - 3] > C[i - 2]
-            # 4th: black with an upper shadow
-            and color[i - 1] == -1
-            and upper_shadow[i - 1] > svs_1[i]
-            # 5th: white
-            and color[i] == 1
-            # That opens above prior candle's body (open, since bearish)
-            and O_[i] > O_[i - 1]
-            # And closes above prior candle's high
-            and C[i] > H[i - 1]
-        ):
-            out[i] = 100
+def _signals(color, upper_shadow, O_, H, C, svs_1, out, start_idx):
+    ago = candles_ago(start_idx, len(out))
+    found = (
+        # First three are black candlesticks
+        (color[ago(4)] == -1)
+        & (color[ago(3)] == -1)
+        & (color[ago(2)] == -1)
+        # With consecutively lower opens
+        & (O_[ago(4)] > O_[ago(3)])
+        & (O_[ago(3)] > O_[ago(2)])
+        # And consecutively lower closes
+        & (C[ago(4)] > C[ago(3)])
+        & (C[ago(3)] > C[ago(2)])
+        # 4th: black with an upper shadow
+        & (color[ago(1)] == -1)
+        & (upper_shadow[ago(1)] > svs_1[ago(0)])
+        # 5th: white
+        & (color[ago(0)] == 1)
+        # That opens above prior candle's body (open, since bearish)
+        & (O_[ago(0)] > O_[ago(1)])
+        # And closes above prior candle's high
+        & (C[ago(0)] > H[ago(1)])
+    )
+    out[ago(0)] = where(found, 100, 0)
 
 
 def _detect(ca: CandleArrays, out: np.ndarray, **kwargs: Any) -> None:
@@ -46,7 +46,7 @@ def _detect(ca: CandleArrays, out: np.ndarray, **kwargs: Any) -> None:
     if start_idx >= len(out):
         return
 
-    _detect_nb(
+    _signals(
         ca.color,
         ca.upper_shadow,
         ca.open,

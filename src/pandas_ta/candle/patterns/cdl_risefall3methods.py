@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 import numpy as np
-from numba import njit
+from numpy import maximum, minimum, where
 from pandas import Series
 from pandas_ta._typing import Any, DictLike, Int, IntFloat
 from pandas_ta.candle.patterns._math import (
@@ -8,42 +8,42 @@ from pandas_ta.candle.patterns._math import (
     CandleSetting,
     candle_average,
     candle_avg_period,
+    candles_ago,
     run_pattern,
 )
 
 
 
-@njit(cache=True)
-def _detect_nb(real_body, color, O_, H, L, C, body_long_4, body_short_3, body_short_2, body_short_1, body_long_0, out, start_idx):
-    for i in range(start_idx, len(out)):
-        if (
-            # 1st long, then 3 small, 5th long
-            real_body[i - 4] > body_long_4[i]
-            and real_body[i - 3] < body_short_3[i]
-            and real_body[i - 2] < body_short_2[i]
-            and real_body[i - 1] < body_short_1[i]
-            and real_body[i] > body_long_0[i]
-            # white, 3 black, white  ||  black, 3 white, black
-            and color[i - 4] == -color[i - 3]
-            and color[i - 3] == color[i - 2]
-            and color[i - 2] == color[i - 1]
-            and color[i - 1] == -color[i]
-            # 2nd to 4th hold within 1st: part of real body within 1st range
-            and min(O_[i - 3], C[i - 3]) < H[i - 4]
-            and max(O_[i - 3], C[i - 3]) > L[i - 4]
-            and min(O_[i - 2], C[i - 2]) < H[i - 4]
-            and max(O_[i - 2], C[i - 2]) > L[i - 4]
-            and min(O_[i - 1], C[i - 1]) < H[i - 4]
-            and max(O_[i - 1], C[i - 1]) > L[i - 4]
-            # 2nd to 4th are falling (rising)
-            and C[i - 2] * color[i - 4] < C[i - 3] * color[i - 4]
-            and C[i - 1] * color[i - 4] < C[i - 2] * color[i - 4]
-            # 5th opens above (below) the prior close
-            and O_[i] * color[i - 4] > C[i - 1] * color[i - 4]
-            # 5th closes above (below) the 1st close
-            and C[i] * color[i - 4] > C[i - 4] * color[i - 4]
-        ):
-            out[i] = 100 * color[i - 4]
+def _signals(real_body, color, O_, H, L, C, body_long_4, body_short_3, body_short_2, body_short_1, body_long_0, out, start_idx):
+    ago = candles_ago(start_idx, len(out))
+    found = (
+        # 1st long, then 3 small, 5th long
+        (real_body[ago(4)] > body_long_4[ago(0)])
+        & (real_body[ago(3)] < body_short_3[ago(0)])
+        & (real_body[ago(2)] < body_short_2[ago(0)])
+        & (real_body[ago(1)] < body_short_1[ago(0)])
+        & (real_body[ago(0)] > body_long_0[ago(0)])
+        # white, 3 black, white  ||  black, 3 white, black
+        & (color[ago(4)] == -color[ago(3)])
+        & (color[ago(3)] == color[ago(2)])
+        & (color[ago(2)] == color[ago(1)])
+        & (color[ago(1)] == -color[ago(0)])
+        # 2nd to 4th hold within 1st: part of real body within 1st range
+        & (minimum(O_[ago(3)], C[ago(3)]) < H[ago(4)])
+        & (maximum(O_[ago(3)], C[ago(3)]) > L[ago(4)])
+        & (minimum(O_[ago(2)], C[ago(2)]) < H[ago(4)])
+        & (maximum(O_[ago(2)], C[ago(2)]) > L[ago(4)])
+        & (minimum(O_[ago(1)], C[ago(1)]) < H[ago(4)])
+        & (maximum(O_[ago(1)], C[ago(1)]) > L[ago(4)])
+        # 2nd to 4th are falling (rising)
+        & (C[ago(2)] * color[ago(4)] < C[ago(3)] * color[ago(4)])
+        & (C[ago(1)] * color[ago(4)] < C[ago(2)] * color[ago(4)])
+        # 5th opens above (below) the prior close
+        & (O_[ago(0)] * color[ago(4)] > C[ago(1)] * color[ago(4)])
+        # 5th closes above (below) the 1st close
+        & (C[ago(0)] * color[ago(4)] > C[ago(4)] * color[ago(4)])
+    )
+    out[ago(0)] = where(found, 100 * color[ago(4)], 0)
 
 
 def _detect(ca: CandleArrays, out: np.ndarray, **kwargs: Any) -> None:
@@ -52,7 +52,7 @@ def _detect(ca: CandleArrays, out: np.ndarray, **kwargs: Any) -> None:
     if start_idx >= len(out):
         return
 
-    _detect_nb(
+    _signals(
         ca.real_body,
         ca.color,
         ca.open,

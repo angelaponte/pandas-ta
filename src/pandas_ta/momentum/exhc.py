@@ -1,24 +1,9 @@
 # -*- coding: utf-8 -*-
-from math import isnan
-from numpy import (
-    clip,
-    cumsum,
-    diff,
-    float64,
-    int64,
-    isnan,
-    nan,
-    nan_to_num,
-    where,
-    zeros_like
-)
+from numpy import int64, nan, zeros
 from numba import njit
 from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int
 from pandas_ta.utils import (
-    nb_ffill,
-    nb_idiff,
-    nb_shift,
     v_bool,
     v_int,
     v_offset,
@@ -30,27 +15,21 @@ from pandas_ta.utils import (
 
 @njit(cache=True)
 def nb_exhc(x, n, cap, lb, ub, show_all):
-    x_diff = nb_idiff(x, n)
-    neg_diff, pos_diff = x_diff < 0, x_diff > 0
-
-    dn_csum = cumsum(neg_diff)
-    up_csum = cumsum(pos_diff)
-
-    dn = dn_csum - nb_ffill(where(~neg_diff, dn_csum, nan))
-    up = up_csum - nb_ffill(where(~pos_diff, up_csum, nan))
-
-    if cap > 0:
-        dn = clip(dn, 0, cap)
-        up = clip(up, 0, cap)
-
-    if show_all:
-        dn = where(dn == 0, 0, dn)
-        up = where(up == 0, 0, up)
-    else:
-        dn = where((dn >= lb) & (dn <= ub), dn, 0)
-        up = where((up >= lb) & (up <= ub), up, 0)
-
-    return dn, up
+    """Number of consecutive bars that are lower (or higher) than ```n``` bars
+    before"""
+    m = x.size
+    down, up = zeros(m), zeros(m)
+    dn_count = up_count = 0
+    for i in range(n, m):
+        dn_count = dn_count + 1 if x[i] < x[i - n] else 0
+        up_count = up_count + 1 if x[i] > x[i - n] else 0
+        dn = min(dn_count, cap) if cap > 0 else dn_count
+        up_ = min(up_count, cap) if cap > 0 else up_count
+        if show_all or lb <= dn <= ub:
+            down[i] = dn
+        if show_all or lb <= up_ <= ub:
+            up[i] = up_
+    return down, up
 
 
 def exhc(

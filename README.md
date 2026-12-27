@@ -69,7 +69,7 @@ df = pd.read_csv("data/TEST_D.csv", index_col=0, parse_dates=True)
 ta.sma(df["close"], length=20)            # A Series
 df.ta.macd(append=True)                   # Append the result to the DataFrame
 df.ta.cdl_hammer(append=True)             # A candlestick pattern
-df.ta.study("momentum", cores=0)          # A category, or "all"
+df.ta.study("momentum")                   # A category, or "all"
 df.ta.chain().sma(20).ta.rsi().ta.macd()  # Each indicator is appended
 df.ta.unchain()
 
@@ -123,10 +123,10 @@ MyStudy = ta.Study(
         {"kind": "sma", "close": "volume", "length": 20, "prefix": "VOLUME"},
     ],
 )
-df.ta.study(MyStudy, cores=0)
+df.ta.study(MyStudy)
 ```
 
-`cores` is the number of processes. `0` does not use multiprocessing, which is usually faster for a few indicators. On Windows and macOS, scripts that use multiprocessing need `if __name__ == "__main__":`.
+A study runs in one process, which is the fastest way for the indicators of the library. For your own indicators, if they are slow, `cores=4` uses 4 processes. On Windows and macOS, scripts that use multiprocessing need `if __name__ == "__main__":`.
 
 ### Your own indicators
 

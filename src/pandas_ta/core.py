@@ -67,7 +67,7 @@ class AnalysisIndicators(object):
         Documentation is formatted for [mkdocs](https://www.mkdocs.org/) and [mkdocs-docstrings](https://mkdocstrings.github.io/).
 
     Tip:
-        Remember to adjust the ```cores``` for maximum speed!
+        See ```cores``` of ```study``` for multiprocessing.
     """
     # DataFrame Extension Properties/Attributes
     _custom = None
@@ -84,7 +84,7 @@ class AnalysisIndicators(object):
         for key, value in {
             "adjusted": None,
             "chain": False,
-            "cores": cpu_count(),
+            "cores": None,  # Not selected: without multiprocessing
             "defaults": None,
             "exchange": "NYSE",
             "time_range": "years",
@@ -141,7 +141,9 @@ class AnalysisIndicators(object):
 
     @property
     def cores(self) -> Int:
-        return self._settings["cores"]
+        """Number of processes of ```study()```. ```0```, the default, does
+        not use multiprocessing."""
+        return self._settings["cores"] or 0
 
     @cores.setter
     def cores(self, cpus: Int) -> None:
@@ -696,9 +698,10 @@ class AnalysisIndicators(object):
 
         Other Parameters:
             chunksize (int): Multiprocessing Pool chunksize.
-                Default: ```df.ta.cores```
-            cores (int): Number of Multiprocessing cores.
-                Default: ```df.ta.cores```
+                Default: ```df.ta.cores```, or the number of CPUs
+            cores (int): Number of processes. ```0``` does not use
+                multiprocessing. Default: the ```cores``` of the Study, or
+                ```df.ta.cores```, which is ```0```
             exclude (ListStr): List of indicator names. Default: ```[]```
             ordered (bool): Run ```ta``` in order. Default: ```True```
             returns (bool): Return the DataFrame. Default: ```False```
@@ -711,8 +714,10 @@ class AnalysisIndicators(object):
             ```df.ta.strategy()``` is the same.
 
         Note: Multiprocessing
-            Multiprocessing is **not** viable or efficient for some cases.
-            Testing is required per case. See [Multiprocessing](https://docs.python.org/3.12/library/multiprocessing.html)
+            It is slower for the indicators of the library, since copying the
+            data and the results to and from other processes takes more time
+            than the calculation. It can be useful for your own indicators,
+            if they are slow. Testing is required per case. See [Multiprocessing](https://docs.python.org/3.12/library/multiprocessing.html)
             for more information.
         """
         defaults = kwargs.pop("defaults", None)
@@ -740,13 +745,16 @@ class AnalysisIndicators(object):
         # If True, it returns the resultant DataFrame. Default: False
         returns = kwargs.pop("returns", False)
 
-        mp_chunksize = kwargs.pop("chunksize", self.cores)
+        # None if nothing was selected
+        cores = self._settings["cores"]
+        mp_chunksize = kwargs.pop("chunksize", None)
         if not isinstance(mp_chunksize, int):
-            mp_chunksize = self.cores
+            mp_chunksize = cpu_count() if cores is None else cores
         # Only for this Study, it does not change df.ta.cores
-        cores = kwargs.pop("cores", self.cores)
-        if not isinstance(cores, int) or not 0 <= cores <= cpu_count():
-            cores = cpu_count()
+        if "cores" in kwargs:
+            cores = kwargs.pop("cores")
+            if not isinstance(cores, int) or not 0 <= cores <= cpu_count():
+                cores = cpu_count()
 
         # Initialize
         initial_column_count = self._df.shape[1]
@@ -774,8 +782,10 @@ class AnalysisIndicators(object):
                 if x not in excluded
             ]
         elif mode["custom"]:
-            if hasattr(args[0], "cores") and isinstance(args[0].cores, int):
-                cores = min(args[0].cores, cores)
+            if isinstance(getattr(args[0], "cores", None), int):
+                cores = min(
+                    args[0].cores, cpu_count() if cores is None else cores
+                )
             # Copied so the Study can be reused as is
             ta = [{**kwds, "append": True} for kwds in args[0].ta]
         elif mode["all"]:
@@ -793,7 +803,7 @@ class AnalysisIndicators(object):
 
         timed = kwargs.pop("timed", False)
         results = []
-        use_multiprocessing = True if cores > 0 else False
+        use_multiprocessing = cores is not None and cores > 0
         has_col_names = False
 
         if timed:

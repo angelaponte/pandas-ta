@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 import numpy as np
-from numba import njit
+from numpy import where
 from pandas import Series
 from pandas_ta._typing import Any, DictLike, Int, IntFloat
 from pandas_ta.candle.patterns._math import (
@@ -8,44 +8,44 @@ from pandas_ta.candle.patterns._math import (
     CandleSetting,
     candle_average,
     candle_avg_period,
+    candles_ago,
     run_pattern,
 )
 
 
 
-@njit(cache=True)
-def _detect_nb(color, upper_shadow, real_body, O_, C, svs_2, svs_1, svs_0, near_2, near_1, far_2, far_1, body_short, out, start_idx):
-    for i in range(start_idx, len(out)):
-        if (
-            # 1st white
-            color[i - 2] == 1
-            # 1st: very short upper shadow
-            and upper_shadow[i - 2] < svs_2[i]
-            # 2nd white
-            and color[i - 1] == 1
-            # 2nd: very short upper shadow
-            and upper_shadow[i - 1] < svs_1[i]
-            # 3rd white
-            and color[i] == 1
-            # 3rd: very short upper shadow
-            and upper_shadow[i] < svs_0[i]
-            # Consecutive higher closes
-            and C[i] > C[i - 1]
-            and C[i - 1] > C[i - 2]
-            # 2nd opens within/near 1st real body
-            and O_[i - 1] > O_[i - 2]
-            and O_[i - 1] <= C[i - 2] + near_2[i]
-            # 3rd opens within/near 2nd real body
-            and O_[i] > O_[i - 1]
-            and O_[i] <= C[i - 1] + near_1[i]
-            # 2nd not far shorter than 1st
-            and real_body[i - 1] > real_body[i - 2] - far_2[i]
-            # 3rd not far shorter than 2nd
-            and real_body[i] > real_body[i - 1] - far_1[i]
-            # 3rd: not short real body
-            and real_body[i] > body_short[i]
-        ):
-            out[i] = 100  # Always bullish
+def _signals(color, upper_shadow, real_body, O_, C, svs_2, svs_1, svs_0, near_2, near_1, far_2, far_1, body_short, out, start_idx):
+    ago = candles_ago(start_idx, len(out))
+    found = (
+        # 1st white
+        (color[ago(2)] == 1)
+        # 1st: very short upper shadow
+        & (upper_shadow[ago(2)] < svs_2[ago(0)])
+        # 2nd white
+        & (color[ago(1)] == 1)
+        # 2nd: very short upper shadow
+        & (upper_shadow[ago(1)] < svs_1[ago(0)])
+        # 3rd white
+        & (color[ago(0)] == 1)
+        # 3rd: very short upper shadow
+        & (upper_shadow[ago(0)] < svs_0[ago(0)])
+        # Consecutive higher closes
+        & (C[ago(0)] > C[ago(1)])
+        & (C[ago(1)] > C[ago(2)])
+        # 2nd opens within/near 1st real body
+        & (O_[ago(1)] > O_[ago(2)])
+        & (O_[ago(1)] <= C[ago(2)] + near_2[ago(0)])
+        # 3rd opens within/near 2nd real body
+        & (O_[ago(0)] > O_[ago(1)])
+        & (O_[ago(0)] <= C[ago(1)] + near_1[ago(0)])
+        # 2nd not far shorter than 1st
+        & (real_body[ago(1)] > real_body[ago(2)] - far_2[ago(0)])
+        # 3rd not far shorter than 2nd
+        & (real_body[ago(0)] > real_body[ago(1)] - far_1[ago(0)])
+        # 3rd: not short real body
+        & (real_body[ago(0)] > body_short[ago(0)])
+    )
+    out[ago(0)] = where(found, 100, 0)  # Always bullish
 
 
 def _detect(ca: CandleArrays, out: np.ndarray, **kwargs: Any) -> None:
@@ -53,7 +53,7 @@ def _detect(ca: CandleArrays, out: np.ndarray, **kwargs: Any) -> None:
     if start_idx >= len(out):
         return
 
-    _detect_nb(
+    _signals(
         ca.color,
         ca.upper_shadow,
         ca.real_body,

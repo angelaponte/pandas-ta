@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 import numpy as np
-from numba import njit
+from numpy import where
 from pandas import Series
 from pandas_ta._typing import Any, DictLike, Int, IntFloat
 from pandas_ta.candle.patterns._math import (
@@ -8,24 +8,24 @@ from pandas_ta.candle.patterns._math import (
     CandleSetting,
     candle_average,
     candle_avg_period,
+    candles_ago,
     run_pattern,
 )
 
 
 
-@njit(cache=True)
-def _detect_nb(color, real_body, open_, body_hi, body_lo, near_1, equal_1, out, start_idx):
-    for i in range(start_idx, len(out)):
-        if (
-            ((body_lo[i - 1] > body_hi[i - 2] and body_lo[i] > body_hi[i - 2]) or (body_hi[i - 1] < body_lo[i - 2] and body_hi[i] < body_lo[i - 2]))
-            and color[i - 1] == 1  # 2nd: white
-            and color[i] == 1  # 3rd: white
-            and real_body[i] >= real_body[i - 1] - near_1[i]  # same size
-            and real_body[i] <= real_body[i - 1] + near_1[i]
-            and open_[i] >= open_[i - 1] - equal_1[i]  # same open
-            and open_[i] <= open_[i - 1] + equal_1[i]
-        ):
-            out[i] = 100 if body_lo[i - 1] > body_hi[i - 2] else -100
+def _signals(color, real_body, open_, body_hi, body_lo, near_1, equal_1, out, start_idx):
+    ago = candles_ago(start_idx, len(out))
+    found = (
+        (((body_lo[ago(1)] > body_hi[ago(2)]) & (body_lo[ago(0)] > body_hi[ago(2)])) | ((body_hi[ago(1)] < body_lo[ago(2)]) & (body_hi[ago(0)] < body_lo[ago(2)])))
+        & (color[ago(1)] == 1)  # 2nd: white
+        & (color[ago(0)] == 1)  # 3rd: white
+        & (real_body[ago(0)] >= real_body[ago(1)] - near_1[ago(0)])  # same size
+        & (real_body[ago(0)] <= real_body[ago(1)] + near_1[ago(0)])
+        & (open_[ago(0)] >= open_[ago(1)] - equal_1[ago(0)])  # same open
+        & (open_[ago(0)] <= open_[ago(1)] + equal_1[ago(0)])
+    )
+    out[ago(0)] = where(found, where(body_lo[ago(1)] > body_hi[ago(2)], 100, -100), 0)
 
 
 def _detect(ca: CandleArrays, out: np.ndarray, **kwargs: Any) -> None:
@@ -34,7 +34,7 @@ def _detect(ca: CandleArrays, out: np.ndarray, **kwargs: Any) -> None:
     if start_idx >= len(out):
         return
 
-    _detect_nb(
+    _signals(
         ca.color,
         ca.real_body,
         ca.open,

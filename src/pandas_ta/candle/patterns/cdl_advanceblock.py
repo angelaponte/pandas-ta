@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 import numpy as np
-from numba import njit
+from numpy import where
 from pandas import Series
 from pandas_ta._typing import Any, DictLike, Int, IntFloat
 from pandas_ta.candle.patterns._math import (
@@ -8,54 +8,54 @@ from pandas_ta.candle.patterns._math import (
     CandleSetting,
     candle_average,
     candle_avg_period,
+    candles_ago,
     run_pattern,
 )
 
 
 
-@njit(cache=True)
-def _detect_nb(color, real_body, upper_shadow, O_, C, ss_2, ss_1, ss_0, shadow_long, near_2, near_1, far_2, far_1, body_long_2, out, start_idx):
-    for i in range(start_idx, len(out)):
-        if (
-            # 1st white
-            color[i - 2] == 1
-            # 2nd white
-            and color[i - 1] == 1
-            # 3rd white
-            and color[i] == 1
-            # Consecutive higher closes
-            and C[i] > C[i - 1]
-            and C[i - 1] > C[i - 2]
-            # 2nd opens within/near 1st real body
-            and O_[i - 1] > O_[i - 2]
-            and O_[i - 1] <= C[i - 2] + near_2[i]
-            # 3rd opens within/near 2nd real body
-            and O_[i] > O_[i - 1]
-            and O_[i] <= C[i - 1] + near_1[i]
-            # 1st: long real body
-            and real_body[i - 2] > body_long_2[i]
-            # 1st: short upper shadow
-            and upper_shadow[i - 2] < ss_2[i]
-            # Signs of weakening (any of 4 sub-conditions)
-            and (
-                # Sub-condition 1: 2nd far smaller than 1st AND
-                # 3rd not longer than 2nd
-                (real_body[i - 1] < real_body[i - 2] - far_2[i] and real_body[i] < real_body[i - 1] + near_1[i])
-                # Sub-condition 2: 3rd far smaller than 2nd
-                or (real_body[i] < real_body[i - 1] - far_1[i])
-                # Sub-condition 3: progressively smaller bodies AND
-                # (3rd or 2nd has non-short upper shadow)
-                or (
-                    real_body[i] < real_body[i - 1]
-                    and real_body[i - 1] < real_body[i - 2]
-                    and (upper_shadow[i] > ss_0[i] or upper_shadow[i - 1] > ss_1[i])
-                )
-                # Sub-condition 4: 3rd smaller than 2nd AND
-                # 3rd has long upper shadow
-                or (real_body[i] < real_body[i - 1] and upper_shadow[i] > shadow_long[i])
+def _signals(color, real_body, upper_shadow, O_, C, ss_2, ss_1, ss_0, shadow_long, near_2, near_1, far_2, far_1, body_long_2, out, start_idx):
+    ago = candles_ago(start_idx, len(out))
+    found = (
+        # 1st white
+        (color[ago(2)] == 1)
+        # 2nd white
+        & (color[ago(1)] == 1)
+        # 3rd white
+        & (color[ago(0)] == 1)
+        # Consecutive higher closes
+        & (C[ago(0)] > C[ago(1)])
+        & (C[ago(1)] > C[ago(2)])
+        # 2nd opens within/near 1st real body
+        & (O_[ago(1)] > O_[ago(2)])
+        & (O_[ago(1)] <= C[ago(2)] + near_2[ago(0)])
+        # 3rd opens within/near 2nd real body
+        & (O_[ago(0)] > O_[ago(1)])
+        & (O_[ago(0)] <= C[ago(1)] + near_1[ago(0)])
+        # 1st: long real body
+        & (real_body[ago(2)] > body_long_2[ago(0)])
+        # 1st: short upper shadow
+        & (upper_shadow[ago(2)] < ss_2[ago(0)])
+        # Signs of weakening (any of 4 sub-conditions)
+        & (
+            # Sub-condition 1: 2nd far smaller than 1st AND
+            # 3rd not longer than 2nd
+            ((real_body[ago(1)] < real_body[ago(2)] - far_2[ago(0)]) & (real_body[ago(0)] < real_body[ago(1)] + near_1[ago(0)]))
+            # Sub-condition 2: 3rd far smaller than 2nd
+            | (real_body[ago(0)] < real_body[ago(1)] - far_1[ago(0)])
+            # Sub-condition 3: progressively smaller bodies AND
+            # (3rd or 2nd has non-short upper shadow)
+            | (
+                (real_body[ago(0)] < real_body[ago(1)])
+                & (real_body[ago(1)] < real_body[ago(2)])
+                & ((upper_shadow[ago(0)] > ss_0[ago(0)]) | (upper_shadow[ago(1)] > ss_1[ago(0)]))
             )
-        ):
-            out[i] = -100  # Always bearish
+            # Sub-condition 4: 3rd smaller than 2nd AND
+            # 3rd has long upper shadow
+            | ((real_body[ago(0)] < real_body[ago(1)]) & (upper_shadow[ago(0)] > shadow_long[ago(0)]))
+        )
+    )
+    out[ago(0)] = where(found, -100, 0)  # Always bearish
 
 
 def _detect(ca: CandleArrays, out: np.ndarray, **kwargs: Any) -> None:
@@ -65,7 +65,7 @@ def _detect(ca: CandleArrays, out: np.ndarray, **kwargs: Any) -> None:
     if start_idx >= len(out):
         return
 
-    _detect_nb(
+    _signals(
         ca.color,
         ca.real_body,
         ca.upper_shadow,

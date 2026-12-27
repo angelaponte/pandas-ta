@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 import numpy as np
-from numba import njit
+from numpy import where
 from pandas import Series
 from pandas_ta._typing import Any, DictLike, Int, IntFloat
 from pandas_ta.candle.patterns._math import (
@@ -8,45 +8,45 @@ from pandas_ta.candle.patterns._math import (
     CandleSetting,
     candle_average,
     candle_avg_period,
+    candles_ago,
     run_pattern,
 )
 
 
 
-@njit(cache=True)
-def _detect_nb(color, real_body, lower_shadow, upper_shadow, O_, H, L, C, body_long_2, shadow_long_2, svs_1, svs_0, body_short, out, start_idx):
-    for i in range(start_idx, len(out)):
-        if (
-            # All three candles are black
-            color[i - 2] == -1
-            and color[i - 1] == -1
-            and color[i] == -1
-            # 1st: long body
-            and real_body[i - 2] > body_long_2[i]
-            # 1st: long lower shadow
-            and lower_shadow[i - 2] > shadow_long_2[i]
-            # 2nd: smaller candle
-            and real_body[i - 1] < real_body[i - 2]
-            # 2nd: opens higher than 1st close but within 1st range
-            and O_[i - 1] > C[i - 2]
-            and O_[i - 1] <= H[i - 2]
-            # 2nd: trades lower than 1st close
-            and L[i - 1] < C[i - 2]
-            # 2nd: but not lower than 1st low
-            and L[i - 1] >= L[i - 2]
-            # 2nd: has a lower shadow (not very short)
-            and lower_shadow[i - 1] > svs_1[i]
-            # 3rd: small marubozu (short body)
-            and real_body[i] < body_short[i]
-            # 3rd: very short lower shadow
-            and lower_shadow[i] < svs_0[i]
-            # 3rd: very short upper shadow
-            and upper_shadow[i] < svs_0[i]
-            # 3rd: engulfed by 2nd candle's range
-            and L[i] > L[i - 1]
-            and H[i] < H[i - 1]
-        ):
-            out[i] = 100  # Always bullish
+def _signals(color, real_body, lower_shadow, upper_shadow, O_, H, L, C, body_long_2, shadow_long_2, svs_1, svs_0, body_short, out, start_idx):
+    ago = candles_ago(start_idx, len(out))
+    found = (
+        # All three candles are black
+        (color[ago(2)] == -1)
+        & (color[ago(1)] == -1)
+        & (color[ago(0)] == -1)
+        # 1st: long body
+        & (real_body[ago(2)] > body_long_2[ago(0)])
+        # 1st: long lower shadow
+        & (lower_shadow[ago(2)] > shadow_long_2[ago(0)])
+        # 2nd: smaller candle
+        & (real_body[ago(1)] < real_body[ago(2)])
+        # 2nd: opens higher than 1st close but within 1st range
+        & (O_[ago(1)] > C[ago(2)])
+        & (O_[ago(1)] <= H[ago(2)])
+        # 2nd: trades lower than 1st close
+        & (L[ago(1)] < C[ago(2)])
+        # 2nd: but not lower than 1st low
+        & (L[ago(1)] >= L[ago(2)])
+        # 2nd: has a lower shadow (not very short)
+        & (lower_shadow[ago(1)] > svs_1[ago(0)])
+        # 3rd: small marubozu (short body)
+        & (real_body[ago(0)] < body_short[ago(0)])
+        # 3rd: very short lower shadow
+        & (lower_shadow[ago(0)] < svs_0[ago(0)])
+        # 3rd: very short upper shadow
+        & (upper_shadow[ago(0)] < svs_0[ago(0)])
+        # 3rd: engulfed by 2nd candle's range
+        & (L[ago(0)] > L[ago(1)])
+        & (H[ago(0)] < H[ago(1)])
+    )
+    out[ago(0)] = where(found, 100, 0)  # Always bullish
 
 
 def _detect(ca: CandleArrays, out: np.ndarray, **kwargs: Any) -> None:
@@ -56,7 +56,7 @@ def _detect(ca: CandleArrays, out: np.ndarray, **kwargs: Any) -> None:
     if start_idx >= len(out):
         return
 
-    _detect_nb(
+    _signals(
         ca.color,
         ca.real_body,
         ca.lower_shadow,

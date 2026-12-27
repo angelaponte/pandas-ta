@@ -20,7 +20,7 @@ def test_all_study_props(all_study):
     assert isinstance(s.description, str)
     assert s.total_ta() == 0 # Only 'study' that is None
     assert len(s.created) > 0
-    assert s.cores == cpu_count()
+    assert s.cores is None
 
 
 def test_common_study_props(common_study):

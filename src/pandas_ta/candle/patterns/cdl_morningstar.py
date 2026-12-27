@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 import numpy as np
-from numba import njit
+from numpy import where
 from pandas import Series
 from pandas_ta._typing import Any, DictLike, Int, IntFloat
 from pandas_ta.candle.patterns._math import (
@@ -8,28 +8,28 @@ from pandas_ta.candle.patterns._math import (
     CandleSetting,
     candle_average,
     candle_avg_period,
+    candles_ago,
     run_pattern,
 )
 from pandas_ta.utils import v_lowerbound
 
 
 
-@njit(cache=True)
-def _detect_nb(real_body, color, close, body_hi, body_lo, body_long_2, body_short_1, body_short_0, out, start_idx, penetration):
-    for i in range(start_idx, len(out)):
-        if (
-            # 1st: long black
-            real_body[i - 2] > body_long_2[i]
-            and color[i - 2] == -1
-            # 2nd: short, gapping down
-            and real_body[i - 1] <= body_short_1[i]
-            and body_hi[i - 1] < body_lo[i - 2]
-            # 3rd: longer than short, white, closing well within 1st rb
-            and real_body[i] > body_short_0[i]
-            and color[i] == 1
-            and close[i] > close[i - 2] + real_body[i - 2] * penetration
-        ):
-            out[i] = 100
+def _signals(real_body, color, close, body_hi, body_lo, body_long_2, body_short_1, body_short_0, out, start_idx, penetration):
+    ago = candles_ago(start_idx, len(out))
+    found = (
+        # 1st: long black
+        (real_body[ago(2)] > body_long_2[ago(0)])
+        & (color[ago(2)] == -1)
+        # 2nd: short, gapping down
+        & (real_body[ago(1)] <= body_short_1[ago(0)])
+        & (body_hi[ago(1)] < body_lo[ago(2)])
+        # 3rd: longer than short, white, closing well within 1st rb
+        & (real_body[ago(0)] > body_short_0[ago(0)])
+        & (color[ago(0)] == 1)
+        & (close[ago(0)] > close[ago(2)] + real_body[ago(2)] * penetration)
+    )
+    out[ago(0)] = where(found, 100, 0)
 
 
 def _detect(ca: CandleArrays, out: np.ndarray, **kwargs: Any) -> None:
@@ -39,7 +39,7 @@ def _detect(ca: CandleArrays, out: np.ndarray, **kwargs: Any) -> None:
     if start_idx >= len(out):
         return
 
-    _detect_nb(
+    _signals(
         ca.real_body,
         ca.color,
         ca.close,

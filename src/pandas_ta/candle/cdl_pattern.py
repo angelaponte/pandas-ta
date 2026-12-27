@@ -5,6 +5,7 @@ from pandas_ta.maps import Imports
 from pandas_ta.utils import v_offset, v_scalar, v_series, v_talib
 from pandas_ta.candle import cdl_doji, cdl_inside
 from pandas_ta.candle.patterns import PATTERNS
+from pandas_ta.candle.patterns._math import Candles
 
 
 
@@ -87,6 +88,8 @@ def cdl_pattern(
 
     if mode_tal:
         import talib.abstract as tala
+    else:
+        candles = Candles(open_, high, low, close)
 
     result = {}
     for n in name:
@@ -105,7 +108,8 @@ def cdl_pattern(
 
         elif not mode_tal:
             result[f"CDL_{n.upper()}"] = PATTERNS[n](
-                open_, high, low, close, scalar=scalar, offset=offset, **kwargs
+                open_, high, low, close, scalar=scalar, offset=offset,
+                candles=candles, **kwargs
             )
 
         else:

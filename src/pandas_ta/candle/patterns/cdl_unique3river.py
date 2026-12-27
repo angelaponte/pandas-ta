@@ -1,31 +1,31 @@
 # -*- coding: utf-8 -*-
-from numba import njit
+from numpy import where
 from pandas import Series
 from pandas_ta._typing import Any, DictLike, Int, IntFloat
 from pandas_ta.candle.patterns._math import (
     CandleSetting,
     candle_average,
     candle_avg_period,
+    candles_ago,
     run_pattern,
 )
 
 
 
-@njit(cache=True)
-def _detect_nb(real_body, color, open_, low, close, body_long_2, body_short, out, start_idx):
-    for i in range(start_idx, len(out)):
-        if (
-            real_body[i - 2] > body_long_2[i]
-            and color[i - 2] == -1
-            and color[i - 1] == -1
-            and close[i - 1] > close[i - 2]
-            and open_[i - 1] <= open_[i - 2]
-            and low[i - 1] < low[i - 2]
-            and real_body[i] < body_short[i]
-            and color[i] == 1
-            and open_[i] > low[i - 1]
-        ):
-            out[i] = 100
+def _signals(real_body, color, open_, low, close, body_long_2, body_short, out, start_idx):
+    ago = candles_ago(start_idx, len(out))
+    found = (
+        (real_body[ago(2)] > body_long_2[ago(0)])
+        & (color[ago(2)] == -1)
+        & (color[ago(1)] == -1)
+        & (close[ago(1)] > close[ago(2)])
+        & (open_[ago(1)] <= open_[ago(2)])
+        & (low[ago(1)] < low[ago(2)])
+        & (real_body[ago(0)] < body_short[ago(0)])
+        & (color[ago(0)] == 1)
+        & (open_[ago(0)] > low[ago(1)])
+    )
+    out[ago(0)] = where(found, 100, 0)
 
 
 def _detect(ca, out, **kwargs):
@@ -33,7 +33,7 @@ def _detect(ca, out, **kwargs):
     if start_idx >= len(out):
         return
 
-    _detect_nb(
+    _signals(
         ca.real_body,
         ca.color,
         ca.open,

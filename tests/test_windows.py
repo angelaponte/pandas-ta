@@ -10,6 +10,7 @@ import pandas as pd
 import pytest
 
 import pandas_ta as ta
+from pandas_ta.candle.patterns import PATTERNS
 from pandas_ta.utils import _windows as w
 
 nan, inf = np.nan, np.inf
@@ -20,16 +21,25 @@ CASES = {
     "alligator": {"jaw": 5, "teeth": 3, "lips": 2},
     "alma": {"length": 5},
     "aroon": {"length": 5},
+    "atrts": {"length": 5, "ma_length": 8},
     "cci": {"length": 5},
+    "cdl_inside": {"signed": True},
+    "cdl_pattern": {"scalar": 10, "offset": 1},
     "cfo": {"length": 5},
     "cg": {"length": 5},
     "crsi": {"rank_length": 20},
     "cti": {"length": 5},
     "ebsw": {"initial_version": True},
+    "exhc": {"show_all": False, "length": 2, "cap": 0},
     "fisher": {"length": 5, "signal": 3},
     "fosc": {"length": 5},
     "fwma": {"asc": False},
     "hilo": {"hold": False},
+    "ht_dcperiod": {"offset": 1},
+    "ht_dcphase": {"offset": 1},
+    "ht_phasor": {"offset": 1},
+    "ht_sine": {"offset": 1},
+    "ht_trendmode": {"offset": 1},
     "hwc": {"scalar": 2, "na": 0.5},
     "hwma": {"na": 0.5, "nb": 0.3, "nc": 0.2},
     "inertia": {"length": 5},
@@ -46,14 +56,18 @@ CASES = {
     "psar": {"af0": 0.05, "af": 0.03, "max_af": 0.3},
     "pwma": {"asc": False},
     "qqe": {"length": 5, "smooth": 3, "bands": True},
+    "roc": {"length": 3, "scalar": 1},
     "rsx": {"length": 5},
     "rvgi": {"length": 5, "swma_length": 3},
     "sinwma": {"length": 5},
+    "sma": {"length": 40},
     "smma": {"length": 5},
     "stc": {"tc_length": 5, "fast": 5, "slow": 8},
     "supertrend": {"length": 3, "multiplier": 1},
     "swma": {"length": 5},
     "tsf": {"length": 5},
+    "vwma": {"length": 40},
+    "wma": {"length": 40, "asc": False},
 }
 
 
@@ -150,6 +164,43 @@ def test_rolling_dot(data, n):
         w.rolling_dot(DATA[data], weights),
         windows(DATA[data], n, lambda x: (x * weights).sum()), rtol=1e-12
     )
+
+
+@pytest.mark.parametrize("weighted", [True, False])
+@pytest.mark.parametrize("n", LENGTHS)
+@pytest.mark.parametrize("data", [*DATA, "infinite"])
+def test_rolling_mean(data, n, weighted):
+    x = DATA.get(data)
+    if x is None:
+        x = walk.copy()
+        x[[20, 50]] = inf
+    weights = np.arange(1, n + 1) if weighted else np.ones(n)
+    np.testing.assert_allclose(
+        w.nb_rolling_mean(x, n, weighted),
+        windows(x, n, lambda y: (y * weights).sum() / weights.sum()),
+        rtol=1e-9, atol=1e-12
+    )
+
+
+@pytest.mark.parametrize("n", LENGTHS)
+@pytest.mark.parametrize("price", [101.1, 0.1, 33.337, 1.1e-7])
+def test_mean_of_equal_values(price, n, no_talib):
+    """Without a rounding error, since prices are compared with averages"""
+    x = pd.Series([price] * 90)
+    for function in (ta.sma, ta.wma):
+        assert (function(x, n).iloc[n - 1:] == price).all()
+
+
+@pytest.mark.parametrize("missing", [False, True])
+def test_shared_candles(missing, no_talib):
+    """All of the patterns together, and each one by itself"""
+    df = prices(missing)
+    candles = df.open, df.high, df.low, df.close
+    together = ta.cdl_pattern(*candles)
+    for name, function in PATTERNS.items():
+        pd.testing.assert_series_equal(
+            together[f"CDL_{name.upper()}"], function(*candles)
+        )
 
 
 @pytest.mark.parametrize("largest", [True, False])
