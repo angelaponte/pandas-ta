@@ -6,10 +6,9 @@ from pandas_ta.utils import (
     v_ascending,
     v_offset,
     v_pos_default,
-    v_series,
-    weights
+    v_series
 )
-
+from pandas_ta.utils._windows import finite, rolling_dot
 
 
 def fwma(
@@ -50,8 +49,7 @@ def fwma(
     fibs = fibonacci(n=length, weighted=True)[-length:]
     if not asc:
         fibs = fibs[::-1]
-    fwma = close.rolling(length, min_periods=length) \
-        .apply(weights(fibs), raw=True)
+    fwma = Series(rolling_dot(finite(close.to_numpy()), fibs), index=close.index)
 
     # Offset
     if offset != 0:

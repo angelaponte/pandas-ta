@@ -1,11 +1,37 @@
 # -*- coding: utf-8 -*-
-from numpy import nan
+from numba import njit
+from numpy import full, nan
 from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.overlap import hl2
 from pandas_ta.utils import v_mamode, v_offset, v_pos_default, v_series
 from pandas_ta.volatility import atr
+from pandas_ta.utils._windows import v_sizes
 
+
+@njit(cache=True)
+def nb_supertrend(close, lower, upper):
+    """The bands ```lower``` and ```upper``` are modified"""
+    m = close.size
+    direction, trend = full(m, 1.0), full(m, nan)
+    long, short = full(m, nan), full(m, nan)
+    for i in range(1, m):
+        if close[i] > upper[i - 1]:
+            direction[i] = 1
+        elif close[i] < lower[i - 1]:
+            direction[i] = -1
+        else:
+            direction[i] = direction[i - 1]
+            if direction[i] > 0 and lower[i] < lower[i - 1]:
+                lower[i] = lower[i - 1]
+            if direction[i] < 0 and upper[i] > upper[i - 1]:
+                upper[i] = upper[i - 1]
+
+        if direction[i] > 0:
+            trend[i] = long[i] = lower[i]
+        else:
+            trend[i] = short[i] = upper[i]
+    return trend, direction, long, short
 
 
 def supertrend(
@@ -56,37 +82,17 @@ def supertrend(
     offset = v_offset(offset)
 
     # Calculate
-    m = close.size
-    dir_, trend = [1] * m, [0] * m
-    long, short = [nan] * m, [nan] * m
-
     hl2_ = hl2(high, low)
     atr_ = atr(high, low, close, atr_length, mamode=atr_mamode)
     if atr_ is None:
         return  # Not enough data
     matr = multiplier * atr_
-    lb = hl2_ - matr
-    ub = hl2_ + matr
-
-    for i in range(1, m):
-        if close.iat[i] > ub.iat[i - 1]:
-            dir_[i] = 1
-        elif close.iat[i] < lb.iat[i - 1]:
-            dir_[i] = -1
-        else:
-            dir_[i] = dir_[i - 1]
-            if dir_[i] > 0 and lb.iat[i] < lb.iat[i - 1]:
-                lb.iat[i] = lb.iat[i - 1]
-            if dir_[i] < 0 and ub.iat[i] > ub.iat[i - 1]:
-                ub.iat[i] = ub.iat[i - 1]
-
-        if dir_[i] > 0:
-            trend[i] = long[i] = lb.iat[i]
-        else:
-            trend[i] = short[i] = ub.iat[i]
-
-    trend[0] = nan
-    dir_[:length] = [nan] * length
+    np_close = close.to_numpy()
+    lower = (hl2_ - matr).to_numpy(copy=True)
+    upper = (hl2_ + matr).to_numpy(copy=True)
+    v_sizes(np_close, lower, upper)
+    trend, dir_, long, short = nb_supertrend(np_close, lower, upper)
+    dir_[:length] = nan
 
     _props = f"_{length}_{multiplier}"
     data = {

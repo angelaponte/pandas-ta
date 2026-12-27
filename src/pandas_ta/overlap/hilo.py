@@ -1,10 +1,35 @@
 # -*- coding: utf-8 -*-
-from numpy import nan
+from numba import njit
+from numpy import full, nan
 from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int
 from pandas_ta.ma import ma
 from pandas_ta.utils import v_bool, v_mamode, v_offset, v_pos_default, v_series
+from pandas_ta.utils._windows import v_sizes
 
+
+@njit(cache=True)
+def nb_hilo(close, high_ma, low_ma, hold):
+    m = close.size
+    hilo, long, short = full(m, nan), full(m, nan), full(m, nan)
+    side = 0
+    for i in range(1, m):
+        crossed = True
+        if close[i] > high_ma[i - 1]:
+            side = 1
+        elif close[i] < low_ma[i - 1]:
+            side = -1
+        else:
+            crossed = False
+
+        if side == 1 and (crossed or not hold):
+            hilo[i] = long[i] = low_ma[i]
+        elif side == -1 and (crossed or not hold):
+            hilo[i] = short[i] = high_ma[i]
+        else:
+            hilo[i] = hilo[i - 1]
+            long[i] = short[i] = hilo[i - 1]
+    return hilo, long, short
 
 
 def hilo(
@@ -60,33 +85,18 @@ def hilo(
     offset = v_offset(offset)
 
     # Calculate
-    m = close.size
-    hilo = Series(nan, index=close.index)
-    long = Series(nan, index=close.index)
-    short = Series(nan, index=close.index)
-
     high_ma = ma(mamode, high, length=high_length)
     low_ma = ma(mamode, low, length=low_length)
     if high_ma is None or low_ma is None:
         return  # Not enough data
 
-    side = 0
-    for i in range(1, m):
-        crossed = True
-        if close.iat[i] > high_ma.iat[i - 1]:
-            side = 1
-        elif close.iat[i] < low_ma.iat[i - 1]:
-            side = -1
-        else:
-            crossed = False
-
-        if side == 1 and (crossed or not hold):
-            hilo.iat[i] = long.iat[i] = low_ma.iat[i]
-        elif side == -1 and (crossed or not hold):
-            hilo.iat[i] = short.iat[i] = high_ma.iat[i]
-        else:
-            hilo.iat[i] = hilo.iat[i - 1]
-            long.iat[i] = short.iat[i] = hilo.iat[i - 1]
+    np_close = close.to_numpy()
+    high_ma, low_ma = high_ma.to_numpy(), low_ma.to_numpy()
+    v_sizes(np_close, high_ma, low_ma)
+    hilo, long, short = nb_hilo(np_close, high_ma, low_ma, hold)
+    hilo = Series(hilo, index=close.index)
+    long = Series(long, index=close.index)
+    short = Series(short, index=close.index)
 
     # Offset
     if offset != 0:

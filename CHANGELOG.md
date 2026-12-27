@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.5.5 - 2026-12-27
+
+Faster calculations that use less memory. Results do not change, except for rounding (relative differences below 1e-9) and the cases below.
+
+### Performance
+
+* The loops of `alligator`, `ebsw`, `fisher`, `hilo`, `hwc`, `hwma`, `jma`, `kama`, `psar`, `qqe`, `rsx`, `smma`, `stc` and `supertrend` are compiled with Numba.
+* `linreg` (and `linregangle`, `linregintercept`, `linregslope`, `tsf`), `cfo`, `cti`, `fosc`, `inertia` and `po` without TA Lib take the same time for every `length`.
+* `cg`, `fwma`, `pwma`, `rvgi`, `sinwma` and `swma` calculate all of the windows at once. `mad`, `md` and `cci` have a compiled loop.
+* `alma`, `aroon`, `crsi`, `maxindex`, `minindex`, `minmaxindex` and `percent_rank` no longer make a table with every window. With 200,000 bars and a `length` of 500, some of them needed 760 MB.
+* The first use of all of the functions after an installation takes about 4 seconds more, since there are more functions to compile. Numba saves them for the next time.
+
+### Changed
+
+* The correlation of `cti` and `linreg(r=True)` is `0` if all of the values of the window are equal. It was a rounding error or a missing value. With a `length` of `2` it is exactly `1` or `-1`.
+* `cci` without TA Lib is `0` if all of the prices of the window are equal, like with TA Lib. It was infinite, a missing value or a number that depended on rounding errors, like `166.7`.
+* `percent_rank` returns missing values if there are not more bars than `length`. It raised an error.
+* `hilo` and `psar` raise a `ValueError` if a Series is shorter than the others.
+
 ## 0.5.4 - 2026-12-26
 
 This version is the result of a security audit. Results with the default arguments do not change.

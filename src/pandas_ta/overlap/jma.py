@@ -1,11 +1,57 @@
 # -*- coding: utf-8 -*-
-# from numpy import average, log, nan, power, sqrt, zeros_like
-from numpy import average, log, nan, sqrt, zeros_like
+from numba import njit
+from numpy import log, nan, sqrt, zeros
 from numpy import power as np_power
 from pandas import Series
 from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.utils import v_float, v_offset, v_pos_default, v_series
 
+
+@njit(cache=True)
+def nb_jma(x, pr, pow1, limit, bet, beta):
+    """```limit``` is the maximum of the relative volatility"""
+    sum_length = 10
+    m = x.size
+    result, volty, v_sum = zeros(m), zeros(m), zeros(m)
+    det0 = det1 = 0.0
+    result[0] = ma1 = upper = lower = x[0]
+    for i in range(1, m):
+        price = x[i]
+
+        # Price volatility
+        del1 = price - upper
+        del2 = price - lower
+        if abs(del1) != abs(del2):
+            volty[i] = max(abs(del1), abs(del2))
+
+        # Relative price volatility factor
+        v_sum[i] = v_sum[i - 1] + \
+            (volty[i] - volty[max(i - sum_length, 0)]) / sum_length
+        avg_volty = v_sum[max(i - 65, 0):i + 1].mean()
+        d_volty = 0.0 if avg_volty == 0 else volty[i] / avg_volty
+        r_volty = max(1.0, min(limit, d_volty))
+
+        # Jurik volatility bands
+        power = r_volty ** pow1
+        kv = bet ** sqrt(power)
+        upper = price if del1 > 0 else price - kv * del1
+        lower = price if del2 < 0 else price - kv * del2
+
+        # Jurik Dynamic Factor
+        alpha = beta ** power
+
+        # 1st stage - preliminary smoothing by adaptive EMA
+        ma1 = (1 - alpha) * price + alpha * ma1
+
+        # 2nd stage - one more preliminary smoothing by Kalman filter
+        det0 = (1 - beta) * (price - ma1) + beta * det0
+        ma2 = ma1 + pr * det0
+
+        # 3rd stage - final smoothing by unique Jurik adaptive filter
+        det1 = (ma2 - result[i - 1]) * (1 - alpha) * (1 - alpha) + \
+            alpha * alpha * det1
+        result[i] = result[i - 1] + det1
+    return result
 
 
 def jma(
@@ -44,15 +90,7 @@ def jma(
     offset = v_offset(offset)
 
     # Calculate
-    jma = zeros_like(close)
-    volty = zeros_like(close)
-    v_sum = zeros_like(close)
-
-    kv = det0 = det1 = ma2 = 0.0
-    jma[0] = ma1 = uBand = lBand = close.iloc[0]
-
     # Static variables
-    sum_length = 10
     length = 0.5 * (_length - 1)
     pr = 0.5 if phase < -100 else 2.5 if phase > 100 else 1.5 + phase * 0.01
     length1 = max((log(sqrt(length)) / log(2.0)) + 2.0, 0)
@@ -61,45 +99,10 @@ def jma(
     bet = length2 / (length2 + 1)
     beta = 0.45 * (_length - 1) / (0.45 * (_length - 1) + 2.0)
 
-    m = close.shape[0]
-    for i in range(1, m):
-        price = close.iloc[i]
-
-        # Price volatility
-        del1 = price - uBand
-        del2 = price - lBand
-        volty[i] = max(abs(del1), abs(del2)) if abs(del1) != abs(del2) else 0
-
-        # Relative price volatility factor
-        v_sum[i] = v_sum[i - 1] + \
-            (volty[i] - volty[max(i - sum_length, 0)]) / sum_length
-        avg_volty = average(v_sum[max(i - 65, 0):i + 1])
-        d_volty = 0 if avg_volty == 0 else volty[i] / avg_volty
-        r_volty = max(1.0, min(np_power(length1, 1 / pow1), d_volty))
-        # r_volty = max(1.0, min(length1 **(1 / pow1), d_volty))
-
-        # Jurik volatility bands
-        pow2 = np_power(r_volty, pow1)
-        kv = np_power(bet, sqrt(pow2))
-        uBand = price if (del1 > 0) else price - (kv * del1)
-        lBand = price if (del2 < 0) else price - (kv * del2)
-
-        # Jurik Dynamic Factor
-        power = np_power(r_volty, pow1)
-        alpha = np_power(beta, power)
-
-        # 1st stage - preliminary smoothing by adaptive EMA
-        ma1 = (1 - alpha) * price + alpha * ma1
-
-        # 2nd stage - one more preliminary smoothing by Kalman filter
-        det0 = (1 - beta) * (price - ma1) + beta * det0
-        ma2 = ma1 + pr * det0
-
-        # 3rd stage - final smoothing by unique Jurik adaptive filter
-        det1 = ((ma2 - jma[i - 1]) * (1 - alpha) * \
-                (1 - alpha)) + (alpha * alpha * det1)
-        jma[i] = jma[i - 1] + det1
-
+    jma = nb_jma(
+        close.to_numpy(), float(pr), float(pow1),
+        float(np_power(length1, 1 / pow1)), float(bet), float(beta)
+    )
     jma = Series(jma, index=close.index)
     jma.iloc[0:_length - 1] = nan
 

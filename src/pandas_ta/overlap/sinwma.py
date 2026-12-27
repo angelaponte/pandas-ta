@@ -2,8 +2,8 @@
 from numpy import pi, sin
 from pandas import Series
 from pandas_ta._typing import DictLike, Int
-from pandas_ta.utils import v_offset, v_pos_default, v_series, weights
-
+from pandas_ta.utils import v_offset, v_pos_default, v_series
+from pandas_ta.utils._windows import finite, rolling_dot
 
 
 def sinwma(
@@ -45,8 +45,7 @@ def sinwma(
     )
     w = sines / sines.sum()
 
-    sinwma = close.rolling(length, min_periods=length) \
-        .apply(weights(w), raw=True)
+    sinwma = Series(rolling_dot(finite(close.to_numpy()), w), index=close.index)
 
     # Offset
     if offset != 0:

@@ -1,10 +1,25 @@
 # -*- coding: utf-8 -*-
-from numpy import isnan, log, nan
+from numba import njit
+from numpy import full, isnan, log, nan
 from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int
 from pandas_ta.overlap import hl2
 from pandas_ta.utils import v_offset, v_pos_default, v_series
 
+
+@njit(cache=True)
+def nb_fisher(position, length):
+    m = position.size
+    result = full(m, nan)
+    result[length - 1] = v = 0.0
+    for i in range(length, m):
+        v = 0.66 * position[i] + 0.67 * v
+        if v < -0.99:
+            v = -0.999
+        if v > 0.99:
+            v = 0.999
+        result[i] = 0.5 * (log((1 + v) / (1 - v)) + result[i - 1])
+    return result
 
 
 def fisher(
@@ -56,18 +71,7 @@ def fisher(
     position = ((hl2_ - lowest_hl2) / hlr.mask(flat, 1.0)) - 0.5
     position = position.mask(flat, 0.0)
 
-    v = 0
-    m = high.size
-    result = [nan for _ in range(0, length - 1)] + [0]
-    for i in range(length, m):
-        v = 0.66 * position.iat[i] + 0.67 * v
-        if v < -0.99:
-            v = -0.999
-        if v > 0.99:
-            v = 0.999
-        result.append(0.5 * (log((1 + v) / (1 - v)) + result[i - 1]))
-
-    fisher = Series(result, index=high.index)
+    fisher = Series(nb_fisher(position.to_numpy(), length), index=high.index)
     if all(isnan(fisher)):
         return  # Emergency Break
 

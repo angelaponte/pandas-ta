@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
-from numpy import nan
+from numba import njit
+from numpy import full, nan
 from pandas import Series
 from pandas_ta._typing import DictLike, Int
 from pandas_ta.ma import ma
@@ -11,6 +12,15 @@ from pandas_ta.utils import (
     v_talib
 )
 
+
+@njit(cache=True)
+def nb_smma(x, n, start, value):
+    m = x.size
+    result = full(m, nan)
+    result[start] = value
+    for i in range(start + 1, m):
+        result[i] = ((n - 1) * result[i - 1] + x[i]) / n
+    return result
 
 
 def smma(
@@ -73,12 +83,8 @@ def smma(
     if start >= m:
         return  # Not enough data
 
-    smma = close.copy()
-    smma.iloc[:start] = nan
-    smma.iloc[start] = average.iloc[start]
-
-    for i in range(start + 1, m):
-        smma.iat[i] = ((length - 1) * smma.iat[i - 1] + smma.iat[i]) / length
+    smma = nb_smma(close.to_numpy(), length, start, average.iloc[start])
+    smma = Series(smma, index=close.index)
 
     # Offset
     if offset != 0:

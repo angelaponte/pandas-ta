@@ -7,7 +7,7 @@ from sys import float_info as sflt
 
 from numpy import (
     all, append, array, asarray, broadcast_to, concatenate, corrcoef, diff,
-    dot, exp, fabs, float64, full, isnan, log, logical_and, nan, nanmax, nanmean,
+    dot, exp, fabs, float64, isnan, log, logical_and, nan, nanmax,
     nanmin, nansum, ndarray, newaxis, ones, pad, seterr, sign, sqrt, sum, triu,
     zeros
 )
@@ -36,6 +36,7 @@ from pandas_ta.utils._validate import (
     v_scalar,
     v_series
 )
+from pandas_ta.utils._windows import nb_rolling_rank
 
 __all__ = [
     "combination",
@@ -596,12 +597,7 @@ def percent_rank(x: Series, length: int) -> Series:
     """
     np_pctchg = x.pct_change().to_numpy()
 
-    rws = sliding_window_view(np_pctchg, window_shape=(length + 1,))
-    comparison_matrix = rws[:, :-1] < rws[:, -1, newaxis]
-
-    prs = 100 * nanmean(comparison_matrix, axis=1)
-    result = full(len(x), nan)
-    result[length:] = prs
+    result = nb_rolling_rank(np_pctchg, length)
 
     # return Series(padded_percent_ranks, index=x.index)
     return result

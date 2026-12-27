@@ -1,9 +1,36 @@
 # -*- coding: utf-8 -*-
-from numpy import cos, exp, mean, nan, pi, roll, sin, sqrt, zeros
+from numba import njit
+from numpy import cos, exp, full, nan, pi, sin, sqrt
 from pandas import Series
 from pandas_ta._typing import DictLike, Int
 from pandas_ta.utils import v_bool, v_offset, v_pos_default, v_series
 
+
+@njit(cache=True, error_model="numpy")
+def nb_ebsw(x, length, alpha1, c1, c2, c3):
+    m = x.size
+    result = full(m, nan)
+    result[length - 1] = 0.0
+    last_close = last_hp = 0.0
+    f0 = f1 = 0.0  # The two prior filter values
+    for i in range(length, m):
+        # HighPass filter cyclic components whose periods are shorter than
+        # Duration input
+        hp = 0.5 * (1 + alpha1) * (x[i] - last_close) + alpha1 * last_hp
+
+        # Smooth with a Super Smoother Filter from equation 3-3
+        f2 = 0.5 * c1 * (hp + last_hp) + c2 * f1 + c3 * f0
+
+        # 3 Bar average of wave amplitude and power. Normalize the Average
+        # Wave to Square Root of the Average Power
+        wave = (f0 + f1 + f2) / 3
+        power = (f0 * f0 + f1 * f1 + f2 * f2) / 3
+        result[i] = wave / sqrt(power)
+
+        # Update past values
+        last_close, last_hp = x[i], hp
+        f0, f1 = f1, f2
+    return result
 
 
 def ebsw(
@@ -53,80 +80,25 @@ def ebsw(
 
     # Calculate
     # allow initial version to be used (more responsive/caution!)
-    m = close.size
-    if isinstance(initial_version, bool) and initial_version:
+    if initial_version:
         # not the default version that is active
-        alpha1 = hp = 0  # alpha and HighPass
-        a1 = b1 = c1 = c2 = c3 = 0
-        filter_ = power_ = wave = 0
-        lastClose = lastHP = 0
-        filtHist = [0, 0]   # Filter history
-
-        result = [nan for _ in range(0, length - 1)] + [0]
-        for i in range(length, m):
-            # HighPass filter cyclic components whose periods are shorter than
-            # Duration input
-            alpha1 = (1 - sin(360 / length)) / cos(360 / length)
-            hp = 0.5 * (1 + alpha1) * (close.iloc[i] - lastClose) + alpha1 * lastHP
-
-            # Smooth with a Super Smoother Filter from equation 3-3
-            a1 = exp(-sqrt(2) * pi / bars)
-            b1 = 2 * a1 * cos(sqrt(2) * 180 / bars)
-            c2 = b1
-            c3 = -1 * a1 * a1
-            c1 = 1 - c2 - c3
-            filter_ = 0.5 * c1 * (hp + lastHP) + c2 * \
-                filtHist[1] + c3 * filtHist[0]
-            # filter_ = float("{:.8f}".format(float(filter_))) # to fix for
-            # small scientific notations, the big ones fail
-
-            # 3 Bar average of wave amplitude and power
-            wave = (filter_ + filtHist[1] + filtHist[0]) / 3
-            power_ = (filter_ * filter_ + filtHist[1] * filtHist[1] \
-                + filtHist[0] * filtHist[0]) / 3
-            # Normalize the Average Wave to Square Root of the Average Power
-            wave = wave / sqrt(power_)
-
-            # update storage, result
-            filtHist.append(filter_)  # append new filter_ value
-            # remove first element of list (left) -> updating/trim
-            filtHist.pop(0)
-            lastHP = hp
-            lastClose = close.iloc[i]
-            result.append(wave)
-
+        alpha1 = (1 - sin(360 / length)) / cos(360 / length)
+        a1 = exp(-sqrt(2) * pi / bars)
+        c2 = 2 * a1 * cos(sqrt(2) * 180 / bars)
     else:  # Default
-        lastHP = lastClose = 0
-        filtHist = zeros(3)
-        result = [nan] * (length - 1) + [0]
-
         angle = 2 * pi / length
         alpha1 = (1 - sin(angle)) / cos(angle)
         ang = 2 ** .5 * pi / bars
         a1 = exp(-ang)
         c2 = 2 * a1 * cos(ang)
-        c3 = -a1 ** 2
-        c1 = 1 - c2 - c3
+    c3 = -a1 ** 2
+    c1 = 1 - c2 - c3
 
-        for i in range(length, m):
-            hp = 0.5 * (1 + alpha1) * (close.iloc[i] - lastClose) + alpha1 * lastHP
-
-            # Rotate filters to overwrite oldest value
-            filtHist = roll(filtHist, -1)
-            filtHist[-1] = 0.5 * c1 * \
-                (hp + lastHP) + c2 * filtHist[1] + c3 * filtHist[0]
-
-            # Wave calculation
-            wave = mean(filtHist)
-            rms = sqrt(mean(filtHist ** 2))
-            wave = wave / rms
-
-            # Update past values
-            lastHP = hp
-            lastClose = close.iloc[i]
-            result.append(wave)
-
-    ebsw = Series(result, index=close.index)
+    ebsw = nb_ebsw(
+        close.to_numpy(), length, float(alpha1),
+        float(c1), float(c2), float(c3)
+    )
+    ebsw = Series(ebsw, index=close.index)
 
     # Offset
     if offset != 0:

@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
-from numpy import argmax, argmin, full, isfinite, isnan, nan
-from numpy.lib.stride_tricks import sliding_window_view
+from numpy import isfinite
 from pandas import DataFrame, Series
-from pandas_ta._typing import Callable, DictLike, Int, SeriesFrame
+from pandas_ta._typing import DictLike, Int, SeriesFrame
 from pandas_ta.utils import v_offset, v_pos_default, v_series
+from pandas_ta.utils._windows import nb_rolling_extreme
 
 __all__ = [
     "add",
@@ -18,7 +18,6 @@ __all__ = [
     "rolling_sum",
     "sub",
 ]
-
 
 
 def _finish(
@@ -37,17 +36,10 @@ def _finish(
     return result
 
 
-def _rolling_index(close: Series, length: Int, function: Callable) -> Series:
-    """Position in the whole Series of a value of each window. The last one if
-    there are equal values."""
-    np_close = close.to_numpy()
-    result = full(close.size, nan)
-    if close.size >= length:
-        windows = sliding_window_view(np_close, length)
-        position = length - 1 - function(windows[:, ::-1], axis=1)
-        position += range(len(windows))
-        result[length - 1:] = position
-        result[length - 1:][isnan(windows).any(axis=1)] = nan
+def _rolling_index(close: Series, length: Int, largest: bool) -> Series:
+    """Position in the whole Series of the largest or smallest value of each
+    window. The last one if there are equal values."""
+    result = nb_rolling_extreme(close.to_numpy(), length, largest)
     return Series(result, index=close.index)
 
 
@@ -153,7 +145,7 @@ def maxindex(
     if close is None:
         return
 
-    result = _rolling_index(close, length, argmax)
+    result = _rolling_index(close, length, True)
     return _finish(result, f"MAXINDEX_{length}", offset, kwargs)
 
 
@@ -168,7 +160,7 @@ def minindex(
     if close is None:
         return
 
-    result = _rolling_index(close, length, argmin)
+    result = _rolling_index(close, length, False)
     return _finish(result, f"MININDEX_{length}", offset, kwargs)
 
 
@@ -198,7 +190,7 @@ def minmaxindex(
         return
 
     result = DataFrame({
-        f"MINIDX_{length}": _rolling_index(close, length, argmin),
-        f"MAXIDX_{length}": _rolling_index(close, length, argmax)
+        f"MINIDX_{length}": _rolling_index(close, length, False),
+        f"MAXIDX_{length}": _rolling_index(close, length, True)
     }, index=close.index)
     return _finish(result, f"MINMAXINDEX_{length}", offset, kwargs)

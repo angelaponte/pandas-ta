@@ -1,16 +1,14 @@
 # -*- coding: utf-8 -*-
-from numpy import append, arange, array, exp, nan, tensordot
-from numpy.version import version as np_version
+from numpy import arange, exp
 from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas import Series
 from pandas_ta.utils import (
-    strided_window,
     v_bool,
     v_offset,
     v_pos_default,
     v_series
 )
-
+from pandas_ta.utils._windows import rolling_dot
 
 
 def alma(
@@ -68,13 +66,8 @@ def alma(
     weights = exp(-0.5 * ((sigma / length) * (x - k)) ** 2)
     weights /= weights.sum()
 
-    if np_version >= "1.20.0":
-        from numpy.lib.stride_tricks import sliding_window_view
-        window = sliding_window_view(np_close, length)
-    else:
-        window = strided_window(np_close, length)
-    result = append(array([nan] * (length - 1)),
-                    tensordot(window, weights, axes=1))
+    # The weights are applied without a copy of each window
+    result = rolling_dot(np_close, weights)
     alma = Series(result, index=close.index)
 
     # Offset

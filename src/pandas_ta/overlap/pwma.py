@@ -7,10 +7,9 @@ from pandas_ta.utils import (
     v_offset,
     v_ascending,
     v_pos_default,
-    v_series,
-    weights
+    v_series
 )
-
+from pandas_ta.utils._windows import finite, rolling_dot
 
 
 def pwma(
@@ -49,8 +48,9 @@ def pwma(
 
     # Calculate
     triangle = pascals_triangle(n=length - 1, weighted=True)
-    pwma = close.rolling(length, min_periods=length) \
-        .apply(weights(triangle), raw=True)
+    pwma = Series(
+        rolling_dot(finite(close.to_numpy()), triangle), index=close.index
+    )
 
     # Offset
     if offset != 0:

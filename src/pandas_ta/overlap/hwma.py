@@ -1,8 +1,23 @@
 # -*- coding: utf-8 -*-
+from numba import njit
+from numpy import empty
 from pandas import Series
 from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.utils import v_offset, v_series
 
+
+@njit(cache=True)
+def nb_hwma(x, na, nb, nc):
+    m = x.size
+    result = empty(m)
+    last_f, last_v, last_a = x[0], 0.0, 0.0
+    for i in range(m):
+        f = (1.0 - na) * (last_f + last_v + 0.5 * last_a) + na * x[i]
+        v = (1.0 - nb) * (last_v + last_a) + nb * (f - last_f)
+        a = (1.0 - nc) * last_a + nc * (v - last_v)
+        result[i] = f + v + 0.5 * a
+        last_a, last_f, last_v = a, f, v
+    return result
 
 
 def hwma(
@@ -44,19 +59,7 @@ def hwma(
         return
 
     # Calculate
-    last_a = last_v = 0
-    last_f = close.iloc[0]
-
-    result = []
-    m = close.size
-    for i in range(m):
-        F = (1.0 - na) * (last_f + last_v + 0.5 * last_a) + na * close.iloc[i]
-        V = (1.0 - nb) * (last_v + last_a) + nb * (F - last_f)
-        A = (1.0 - nc) * last_a + nc * (V - last_v)
-        result.append((F + V + 0.5 * A))
-        last_a, last_f, last_v = A, F, V  # update values
-
-    hwma = Series(result, index=close.index)
+    hwma = Series(nb_hwma(close.to_numpy(), na, nb, nc), index=close.index)
 
     # Offset
     if offset != 0:

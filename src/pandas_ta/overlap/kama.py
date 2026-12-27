@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
-from numpy import nan
+from numba import njit
+from numpy import full, nan
 from pandas import Series
 from pandas_ta._typing import DictLike, Int
 from pandas_ta.ma import ma
@@ -12,6 +13,17 @@ from pandas_ta.utils import (
     v_series
 )
 
+
+@njit(cache=True)
+def nb_kama(x, sc, start, value):
+    """```sc``` is the smoothing constant of each bar, and ```value``` the
+    average of the bar before ```start```."""
+    m = x.size
+    result = full(m, nan)
+    result[start - 1] = value
+    for i in range(start, m):
+        result[i] = sc[i] * x[i] + (1 - sc[i]) * result[i - 1]
+    return result
 
 
 def kama(
@@ -85,10 +97,9 @@ def kama(
     start = max(start, first + drift)
     if sc.notna().any():
         start = max(start, int(sc.notna().to_numpy().argmax()))
-    result = [nan] * (start - 1) + [average.iloc[start - drift]]
-    for i in range(start, m):
-        result.append(sc.iat[i] * close.iat[i] \
-            + (1 - sc.iat[i]) * result[i - 1])
+    result = nb_kama(
+        close.to_numpy(), sc.to_numpy(), start, average.iloc[start - drift]
+    )
 
     kama = Series(result, index=close.index)
 

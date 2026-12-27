@@ -1,9 +1,52 @@
 # -*- coding: utf-8 -*-
-from numpy import full, nan, zeros
+from numba import njit
+from numpy import full, int64, nan, zeros
 from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.utils import v_offset, v_pos_default, v_series, zero
+from pandas_ta.utils._windows import v_sizes
 
+
+@njit(cache=True)
+def nb_psar(high, low, falling, sar, ep, af0, af, max_af):
+    m = high.size
+    factor = af0
+    factors, reversal = full(m, af0), zeros(m, dtype=int64)
+    long, short = full(m, nan), full(m, nan)
+    for i in range(1, m):
+        # Wilder: Reverse when the price reaches the SAR of this bar
+        reverse = high[i] >= sar if falling else low[i] <= sar
+
+        # The SAR is not inside the range of this and the prior bar when it
+        # reverses, nor when it's the SAR of the next bar. As TA Lib, without
+        # the first bar.
+        prior = max(i - 1, 1)
+        highest = max(high[prior], high[i])
+        lowest = min(low[prior], low[i])
+
+        if reverse:
+            falling = not falling
+            sar = max(ep, highest) if falling else min(ep, lowest)
+            ep = low[i] if falling else high[i]
+            factor = af0
+        elif falling and low[i] < ep:
+            ep, factor = low[i], min(factor + af, max_af)
+        elif not falling and high[i] > ep:
+            ep, factor = high[i], min(factor + af, max_af)
+
+        # Separate long/short SAR based on falling
+        if falling:
+            short[i] = sar
+        else:
+            long[i] = sar
+
+        factors[i] = factor
+        reversal[i] = int(reverse)
+
+        # SAR of the next bar
+        sar += factor * (ep - sar)
+        sar = max(sar, highest) if falling else min(sar, lowest)
+    return factors, long, short, reversal
 
 
 def psar(
@@ -55,10 +98,6 @@ def psar(
 
     # Set up
     m = high.size
-    long = full(m, nan)
-    short = full(m, nan)
-    reversal = zeros(m, dtype=int)
-    _af = full(m, float(af0))
     falling = _falling(orig_high.iloc[:2], orig_low.iloc[:2])
 
     # SAR and extreme point of the second bar, the first one with a trend
@@ -67,42 +106,13 @@ def psar(
     if close is not None:
         close = v_series(close)
         sar = close.iloc[0]
-    factor = af0
 
     # Calculate
-    for i in range(1, m):
-        # Wilder: Reverse when the price reaches the SAR of this bar
-        reverse = high[i] >= sar if falling else low[i] <= sar
-
-        # The SAR is not inside the range of this and the prior bar when it
-        # reverses, nor when it's the SAR of the next bar. As TA Lib, without
-        # the first bar.
-        prior = max(i - 1, 1)
-        highest = max(high[prior], high[i])
-        lowest = min(low[prior], low[i])
-
-        if reverse:
-            falling = not falling
-            sar = max(ep, highest) if falling else min(ep, lowest)
-            ep = low[i] if falling else high[i]
-            factor = af0
-        elif falling and low[i] < ep:
-            ep, factor = low[i], min(factor + af, max_af)
-        elif not falling and high[i] > ep:
-            ep, factor = high[i], min(factor + af, max_af)
-
-        # Separate long/short SAR based on falling
-        if falling:
-            short[i] = sar
-        else:
-            long[i] = sar
-
-        _af[i] = factor
-        reversal[i] = int(reverse)
-
-        # SAR of the next bar
-        sar += factor * (ep - sar)
-        sar = max(sar, highest) if falling else min(sar, lowest)
+    v_sizes(high, low)
+    _af, long, short, reversal = nb_psar(
+        high, low, bool(falling), float(sar), float(ep),
+        float(af0), float(af), float(max_af)
+    )
 
     _af = Series(_af, index=orig_high.index)
     long = Series(long, index=orig_high.index)

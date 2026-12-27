@@ -1,14 +1,8 @@
 # -*- coding: utf-8 -*-
-from numpy import fabs
 from pandas import Series
 from pandas_ta._typing import DictLike, Int
 from pandas_ta.utils import v_offset, v_pos_default, v_series
-
-
-
-def mad_(series: Series):
-    """Mean Absolute Deviation"""
-    return fabs(series - series.mean()).mean()
+from pandas_ta.utils._windows import finite, nb_rolling_mad
 
 
 def mad(
@@ -44,7 +38,10 @@ def mad(
     offset = v_offset(offset)
 
     # Calculate
-    mad = close.rolling(length, min_periods=min_periods).apply(mad_, raw=True)
+    if not 0 <= min_periods <= length:
+        raise ValueError(f"min_periods must be between 0 and {length}")
+    mad = nb_rolling_mad(finite(close.to_numpy()), length, min_periods)
+    mad = Series(mad, index=close.index)
 
     # Offset
     if offset != 0:

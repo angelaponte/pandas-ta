@@ -1,10 +1,32 @@
 # -*- coding: utf-8 -*-
 from sys import float_info as sflt
-from numpy import sqrt
+from numba import njit
+from numpy import empty, sqrt
 from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.utils import v_bool, v_offset, v_pos_default, v_series
 
+
+@njit(cache=True)
+def nb_hwc(x, na, nb, nc, nd):
+    """The average, and the standard deviation from it"""
+    m = x.size
+    result, deviation = empty(m), empty(m)
+    last_a = last_v = last_var = 0.0
+    last_f = last_price = last_result = x[0]
+    for i in range(m):
+        f = (1.0 - na) * (last_f + last_v + 0.5 * last_a) + na * x[i]
+        v = (1.0 - nb) * (last_v + last_a) + nb * (f - last_f)
+        a = (1.0 - nc) * last_a + nc * (v - last_v)
+        result[i] = f + v + 0.5 * a
+
+        var = (1.0 - nd) * last_var + \
+            nd * (last_price - last_result) * (last_price - last_result)
+        deviation[i] = sqrt(last_var)
+
+        last_price, last_result = x[i], result[i]
+        last_a, last_f, last_v, last_var = a, f, v, var
+    return result, deviation
 
 
 def hwc(
@@ -54,47 +76,23 @@ def hwc(
         return
 
     # Calculate Result
-    last_a = last_v = last_var = 0
-    last_f = last_price = last_result = close.iloc[0]
-    lower, result, upper = [], [], []
-    chan_pct_width, chan_width = [], []
-
-    m = close.size
-    for i in range(m):
-        F = (1.0 - na) * (last_f + last_v + 0.5 * last_a) + na * close.iloc[i]
-        V = (1.0 - nb) * (last_v + last_a) + nb * (F - last_f)
-        A = (1.0 - nc) * last_a + nc * (V - last_v)
-        result.append((F + V + 0.5 * A))
-
-        var = (1.0 - nd) * last_var + \
-            nd * (last_price - last_result) * (last_price - last_result)
-        stddev = sqrt(last_var)
-        upper.append(result[i] + scalar * stddev)
-        lower.append(result[i] - scalar * stddev)
-
-        if channels:
-            # channel width
-            chan_width.append(upper[i] - lower[i])
-            # channel percentage price position
-            chan_pct_width.append(
-                (close.iloc[i] - lower[i]) / (upper[i] - lower[i] + sflt.epsilon)
-            )
-
-        # update values
-        last_price = close.iloc[i]
-        last_a = A
-        last_f = F
-        last_v = V
-        last_var = var
-        last_result = result[i]
+    np_close = close.to_numpy()
+    result, deviation = nb_hwc(
+        np_close, float(na), float(nb), float(nc), float(nd)
+    )
+    upper = result + scalar * deviation
+    lower = result - scalar * deviation
 
     # Aggregate
     hwc = Series(result, index=close.index)
     hwc_upper = Series(upper, index=close.index)
     hwc_lower = Series(lower, index=close.index)
     if channels:
-        hwc_width = Series(chan_width, index=close.index)
-        hwc_pctwidth = Series(chan_pct_width, index=close.index)
+        width = upper - lower
+        # percentage price position in the channel
+        pctwidth = (np_close - lower) / (width + sflt.epsilon)
+        hwc_width = Series(width, index=close.index)
+        hwc_pctwidth = Series(pctwidth, index=close.index)
 
     # Offset
     if offset != 0:

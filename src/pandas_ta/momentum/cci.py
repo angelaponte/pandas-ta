@@ -58,7 +58,12 @@ def cci(
         mean_typical_price = sma(typical_price, length=length, talib=mode_tal)
         mad_typical_price = mad(typical_price, length=length)
 
-        cci = (typical_price - mean_typical_price) / (c * mad_typical_price)
+        # As TA Lib, 0 if all of the prices of the window are equal. The
+        # deviation is relative to the price, since it may be a rounding error.
+        flat = mad_typical_price <= 1e-12 * mean_typical_price.abs()
+        cci = (typical_price - mean_typical_price) \
+            / (c * mad_typical_price.mask(flat, 1.0))
+        cci = cci.mask(flat, 0.0)
 
     # Offset
     if offset != 0:

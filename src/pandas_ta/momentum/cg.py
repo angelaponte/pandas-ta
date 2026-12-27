@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 from pandas import Series
 from pandas_ta._typing import DictLike, Int
-from pandas_ta.utils import v_offset, v_pos_default, v_series, weights
-
+from pandas_ta.utils import v_offset, v_pos_default, v_series
+from pandas_ta.utils._windows import finite, rolling_dot
 
 
 def cg(
@@ -40,7 +40,7 @@ def cg(
     # Calculate
     # The most recent close has a weight of 1 and the oldest: length
     coefficients = range(length, 0, -1)
-    numerator = close.rolling(length).apply(weights(coefficients), raw=True)
+    numerator = rolling_dot(finite(close.to_numpy()), coefficients)
     cg = -numerator / close.rolling(length).sum()
 
     # Offset

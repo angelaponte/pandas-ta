@@ -5,10 +5,9 @@ from pandas_ta.utils import (
     symmetric_triangle,
     v_offset,
     v_pos_default,
-    v_series,
-    weights
+    v_series
 )
-
+from pandas_ta.utils._windows import finite, rolling_dot
 
 
 def swma(
@@ -50,8 +49,9 @@ def swma(
 
     # Calculate
     triangle = symmetric_triangle(length, weighted=True)
-    swma = close.rolling(length, min_periods=length) \
-        .apply(weights(triangle), raw=True)
+    swma = Series(
+        rolling_dot(finite(close.to_numpy()), triangle), index=close.index
+    )
 
     # Offset
     if offset != 0:

@@ -1,5 +1,8 @@
 # -*- coding: utf-8 -*-
-from numpy import isnan, maximum, minimum, nan
+from numba import njit
+from numpy import (
+    full, int64, isnan, maximum, minimum, nan, ones, zeros
+)
 from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.ma import ma
@@ -14,6 +17,47 @@ from pandas_ta.utils import (
 )
 from .rsi import rsi
 
+
+@njit(cache=True)
+def nb_qqe(rsi_ma, lower, upper):
+    m = rsi_ma.size
+    long, short, trend = zeros(m), zeros(m), ones(m, dtype=int64)
+    qqe, qqe_long, qqe_short = full(m, rsi_ma[0]), full(m, nan), full(m, nan)
+    for i in range(1, m):
+        c_rsi, p_rsi = rsi_ma[i], rsi_ma[i - 1]
+        c_long, c_short = long[i - 1], short[i - 1]
+        p_long = long[i - 2] if i > 1 else 0.0
+        p_short = short[i - 2] if i > 1 else 0.0
+
+        # Long Line
+        if p_rsi > c_long and c_rsi > c_long:
+            long[i] = maximum(c_long, lower[i])
+        else:
+            long[i] = lower[i]
+
+        # Short Line
+        if p_rsi < c_short and c_rsi < c_short:
+            short[i] = minimum(c_short, upper[i])
+        else:
+            short[i] = upper[i]
+
+        # Trend & QQE Calculation
+        # Long: Current RSI_MA value Crosses the Prior Short Line Value
+        # Short: Current RSI_MA Crosses the Prior Long Line Value
+        if (c_rsi > c_short and p_rsi < p_short) or \
+            (c_rsi <= c_short and p_rsi >= p_short):
+            trend[i] = 1
+        elif (c_rsi > c_long and p_rsi < p_long) or \
+            (c_rsi <= c_long and p_rsi >= p_long):
+            trend[i] = -1
+        else:
+            trend[i] = trend[i - 1]
+
+        if trend[i] == 1:
+            qqe[i] = qqe_long[i] = long[i]
+        else:
+            qqe[i] = qqe_short[i] = short[i]
+    return qqe, qqe_long, qqe_short, long, short, trend
 
 
 def qqe(
@@ -99,48 +143,15 @@ def qqe(
     upperband = rsi_ma + dar
     lowerband = rsi_ma - dar
 
-    m = close.size
-    long = Series(0.0, index=close.index)
-    short = Series(0.0, index=close.index)
-    trend = Series(1, index=close.index)
-    qqe = Series(rsi_ma.iat[0], index=close.index)
-    qqe_long = Series(nan, index=close.index)
-    qqe_short = Series(nan, index=close.index)
-
-    for i in range(1, m):
-        c_rsi, p_rsi = rsi_ma.iat[i], rsi_ma.iat[i - 1]
-        c_long, p_long = long.iat[i - 1], long.iat[i - 2]
-        c_short, p_short = short.iat[i - 1], short.iat[i - 2]
-
-        # Long Line
-        if p_rsi > c_long and c_rsi > c_long:
-            long.iat[i] = maximum(c_long, lowerband.iat[i])
-        else:
-            long.iat[i] = lowerband.iat[i]
-
-        # Short Line
-        if p_rsi < c_short and c_rsi < c_short:
-            short.iat[i] = minimum(c_short, upperband.iat[i])
-        else:
-            short.iat[i] = upperband.iat[i]
-
-        # Trend & QQE Calculation
-        # Long: Current RSI_MA value Crosses the Prior Short Line Value
-        # Short: Current RSI_MA Crosses the Prior Long Line Value
-        if (c_rsi > c_short and p_rsi < p_short) or \
-            (c_rsi <= c_short and p_rsi >= p_short):
-            trend.iat[i] = 1
-            qqe.iat[i] = qqe_long.iat[i] = long.iat[i]
-        elif (c_rsi > c_long and p_rsi < p_long) or \
-            (c_rsi <= c_long and p_rsi >= p_long):
-            trend.iat[i] = -1
-            qqe.iat[i] = qqe_short.iat[i] = short.iat[i]
-        else:
-            trend.iat[i] = trend.iat[i - 1]
-            if trend.iat[i] == 1:
-                qqe.iat[i] = qqe_long.iat[i] = long.iat[i]
-            else:
-                qqe.iat[i] = qqe_short.iat[i] = short.iat[i]
+    qqe, qqe_long, qqe_short, long, short, trend = nb_qqe(
+        rsi_ma.to_numpy(), lowerband.to_numpy(), upperband.to_numpy()
+    )
+    qqe = Series(qqe, index=close.index)
+    qqe_long = Series(qqe_long, index=close.index)
+    qqe_short = Series(qqe_short, index=close.index)
+    long = Series(long, index=close.index)
+    short = Series(short, index=close.index)
+    trend = Series(trend, index=close.index)
 
     # Offset
     if offset != 0:

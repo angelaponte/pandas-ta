@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
-from numpy import nan
+from numba import njit
+from numpy import float64, nan, round as round_, zeros
 from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.overlap import ema
@@ -10,48 +11,39 @@ from pandas_ta.utils import (
 )
 
 
-
-def schaff_tc(close: Series, seed: Series, tc_length: int, factor: IntFloat):
-    lowest_xmacd = seed.rolling(tc_length).min()
-    xmacd_range = seed.rolling(tc_length).max() - lowest_xmacd
-    m = len(seed)
-
-    # Initialize lists
-    stoch1, pf = [0] * m, [0] * m
-    stoch2, pff = [0] * m, [0] * m
-
+@njit(cache=True)
+def nb_schaff_tc(seed, lowest, seed_range, n, factor):
+    m = seed.size
+    stoch1 = stoch2 = 0.0
+    pf, pff = zeros(m), zeros(m)
     for i in range(1, m):
         # %Fast K of MACD
-        if xmacd_range.iloc[i] > 0:
-            stoch1[i] = 100 * ((seed.iloc[i] - lowest_xmacd.iloc[i]) / xmacd_range.iloc[i])
-        else:
-            stoch1[i] = stoch1[i - 1]
+        if seed_range[i] > 0:
+            stoch1 = 100 * ((seed[i] - lowest[i]) / seed_range[i])
         # Smoothed Calculation for % Fast D of MACD
-        pf[i] = round(pf[i - 1] + (factor * (stoch1[i] - pf[i - 1])), 8)
+        pf[i] = round_(pf[i - 1] + factor * (stoch1 - pf[i - 1]), 8)
 
-        # find min and max so far
-        if i < tc_length:
-            # If there are not enough elements for a full tclength window,
-            # use what is available
-            lowest_pf = min(pf[:i+1])
-            highest_pf = max(pf[:i+1])
-        else:
-            lowest_pf = min(pf[i - tc_length + 1:i + 1])
-            highest_pf = max(pf[i - tc_length + 1:i + 1])
-
-        pf_range = highest_pf - lowest_pf
+        # The min and max so far, if there are not enough elements for a full
+        # window
+        window = pf[max(0, i - n + 1):i + 1]
+        lowest_pf = window.min()
+        pf_range = window.max() - lowest_pf
 
         # % of Fast K of PF
         if pf_range > 0:
-            stoch2[i] = 100 * ((pf[i] - lowest_pf) / pf_range)
-        else:
-            stoch2[i] = stoch2[i - 1]
-        pff[i] = round(pff[i - 1] + (factor * (stoch2[i] - pff[i - 1])), 8)
+            stoch2 = 100 * ((pf[i] - lowest_pf) / pf_range)
+        pff[i] = round_(pff[i - 1] + factor * (stoch2 - pff[i - 1]), 8)
+    return pff, pf
 
-    pf_series = Series(pf, index=close.index)
-    pff_series = Series(pff, index=close.index)
 
-    return pff_series, pf_series
+def schaff_tc(close: Series, seed: Series, tc_length: int, factor: IntFloat):
+    lowest = seed.rolling(tc_length).min()
+    seed_range = seed.rolling(tc_length).max() - lowest
+    pff, pf = nb_schaff_tc(
+        seed.to_numpy(dtype=float64), lowest.to_numpy(), seed_range.to_numpy(),
+        tc_length, float(factor)
+    )
+    return Series(pff, index=close.index), Series(pf, index=close.index)
 
 
 def stc(

@@ -1,17 +1,16 @@
 # -*- coding: utf-8 -*-
+from numpy import arange
 from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.maps import Imports
 from pandas_ta.utils import (
-    recent_maximum_index,
-    recent_minimum_index,
     v_offset,
     v_pos_default,
     v_scalar,
     v_series,
     v_talib
 )
-
+from pandas_ta.utils._windows import finite, nb_rolling_extreme
 
 
 def aroon(
@@ -63,10 +62,11 @@ def aroon(
             aroon_up *= 0.01 * scalar
             aroon_osc *= 0.01 * scalar
     else:
-        periods_from_hh = high.rolling(length + 1) \
-            .apply(recent_maximum_index,raw=True)
-        periods_from_ll = low.rolling(length + 1) \
-            .apply(recent_minimum_index,raw=True)
+        bars = arange(high.size)
+        highest = nb_rolling_extreme(finite(high.to_numpy()), length + 1, True)
+        lowest = nb_rolling_extreme(finite(low.to_numpy()), length + 1, False)
+        periods_from_hh = Series(bars - highest, index=high.index)
+        periods_from_ll = Series(bars - lowest, index=low.index)
 
         aroon_up = aroon_down = scalar
         aroon_up *= 1 - (periods_from_hh / length)
