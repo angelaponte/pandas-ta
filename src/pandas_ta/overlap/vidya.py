@@ -1,22 +1,45 @@
 # -*- coding: utf-8 -*-
-from numpy import full, nan
+import numpy as np
+from numba import njit
 from pandas import Series
+
 from pandas_ta._typing import DictLike, Int
 from pandas_ta.maps import Imports
 from pandas_ta.utils import (
-    v_drift,
-    v_offset,
-    v_pos_default,
-    v_series,
-    v_talib
+    v_drift, v_offset, v_pos_default, v_series, v_talib
 )
+from pandas_ta.utils._result import finish
 
+
+@njit(cache=True)
+def _variable_average(x, weight, begin):
+    """Exponential average from 0 with a weight per bar, hidden until it has
+    left 0 (or until 0 is the price)."""
+    out = np.full(x.size, np.nan)
+    value = 0.0
+    visible = False
+    for t in range(begin, x.size):
+        value = weight[t] * x[t] + (1 - weight[t]) * value
+        visible = visible or value != 0 or x[t] == 0
+        if visible:
+            out[t] = value
+    return out
+
+
+def _momentum_ratio(close, length, drift):
+    """Chande Momentum Oscillator between -1 and 1"""
+    change = close.diff(drift)
+    net = change.rolling(length).sum()
+    gross = change.abs().rolling(length).sum()
+    # Counting is exact, but a rolling sum of prices can leave a residue
+    # where it should be 0.
+    moves = change.ne(0).astype(float).rolling(length).sum()
+    return (net / gross).mask(moves == 0, 0.0)
 
 
 def vidya(
-    close: Series, length: Int = None,
-    talib: bool = None, drift: Int = None,
-    offset: Int = None, **kwargs: DictLike
+    close: Series, length: Int = None, talib: bool = None,
+    drift: Int = None, offset: Int = None, **kwargs: DictLike
 ) -> Series:
     """Variable Index Dynamic Average
 
@@ -24,8 +47,9 @@ def vidya(
     dynamically adjusted lookback period dependent based on CMO.
 
     Sources:
+        * Tushar S. Chande, "Adapting Moving Averages to Market Volatility",
+            Stocks & Commodities V10:3, 1992
         * [perfecttrendsystem](https://www.perfecttrendsystem.com/blog_mt4_2/en/vidya-indicator-for-mt4)
-        * [tradingview](https://www.tradingview.com/script/hdrf0fXV-Variable-Index-Dynamic-Average-VIDYA/)
 
     Parameters:
         close (pd.Series): ```close``` Series
@@ -43,80 +67,30 @@ def vidya(
     Note:
         Sometimes used as a moving average or a trend identifier.
     """
-    # Validate
     length = v_pos_default(length, 14)
     drift = v_drift(drift)
     close = v_series(close, length + drift)
-
     if close is None:
-        return
+        return None
 
-    mode_tal = v_talib(talib)
+    use_talib = v_talib(talib) and Imports["talib"] and drift == 1
     offset = v_offset(offset)
 
-    # Calculate
-    m = close.size
-    alpha = 2 / (length + 1)
-
-    if Imports["talib"] and mode_tal and drift == 1:
-        from talib import CMO
-        cmo_ = 0.01 * CMO(close, length)
+    price = close.to_numpy()
+    present = np.flatnonzero(~np.isnan(price))
+    if present.size:
+        # TA-Lib has no CMO of a single bar
+        if use_talib and length > 1:
+            from talib import CMO
+            ratio = 0.01 * CMO(price, length)
+        else:
+            ratio = _momentum_ratio(close, length, drift).to_numpy()
+        weight = 2 / (length + 1) * np.abs(ratio)
+        begin = int(present[0]) + length + drift - 1
+        result = _variable_average(price, weight, begin)
     else:
-        cmo_ = _cmo(close, length, drift)
-    abs_cmo = cmo_.abs().astype(float)
+        result = np.full(price.size, np.nan)
 
-    # Starts at the first bar with a CMO
-    start = int(close.notna().to_numpy().argmax()) + length + drift - 1
-    np_close, np_cmo = close.to_numpy(), abs_cmo.to_numpy()
-    result, value, started = full(m, nan), 0.0, False
-    for i in range(start, m):
-        k = alpha * np_cmo[i]
-        value = k * np_close[i] + value * (1 - k)
-        # Without any change yet, there is no average yet
-        started = started or value != 0 or np_close[i] == 0
-        if started:
-            result[i] = value
-    vidya = Series(result, index=close.index)
-
-    # Offset
-    if offset != 0:
-        vidya = vidya.shift(offset)
-
-    # Fill
-    if "fillna" in kwargs:
-        vidya.fillna(kwargs["fillna"], inplace=True)
-
-    # Name and Category
-    vidya.name = f"VIDYA_{length}"
-    vidya.category = "overlap"
-
-    return vidya
-
-
-def _cmo(x: Series, length: Int, drift: Int):
-    """Chande Momentum Oscillator Patch
-
-    Unguarded CMO Patch
-
-    Parameters:
-        x (pd.Series): ```x``` Series
-        length (int): The period.
-        drift (int): Difference amount.
-
-    Returns:
-        (pd.Series): 1 column
-
-    Info: Weird Circular TypeError!?
-        For some reason: from pandas_ta.momentum import cmo causes
-        pandas_ta.momentum.coppock to not be able to import it's _wma_ like
-        from pandas_ta.overlap import wma?
-    """
-    mom = x.diff(drift)
-    positive = mom.copy().clip(lower=0)
-    negative = mom.copy().clip(upper=0).abs()
-    pos_sum = positive.rolling(length).sum()
-    neg_sum = negative.rolling(length).sum()
-
-    total = pos_sum + neg_sum
-    # Without changes it is 0, like TA Lib
-    return ((pos_sum - neg_sum) / total).mask(total == 0, 0)
+    return finish(
+        result, f"VIDYA_{length}", "overlap", close.index, offset, kwargs
+    )

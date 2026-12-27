@@ -1,118 +1,122 @@
 # -*- coding: utf-8 -*-
-from numpy import arctan, degrees, isnan, nan, zeros_like
+import numpy as np
 from numba import njit
 from pandas import DataFrame, Series
-from pandas_ta._typing import Array, DictLike, Int, IntFloat
+
+from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.maps import Imports
 from pandas_ta.utils import v_offset, v_pos_default, v_series, v_talib
+from pandas_ta.utils._result import finish
+
+DEGREES = 180 / np.pi
 
 
-
-# Ehler's Mother of Adaptive Moving Averages
-# http://traders.com/documentation/feedbk_docs/2014/01/traderstips.html
 @njit(cache=True)
-def nb_mama(x, fastlimit, slowlimit, prenan):
-    a, b, m = 0.0962, 0.5769, x.size
-    p_w, smp_w, smp_w_c = 0.2, 0.33, 0.67
+def _quadrature(y, i, scale):
+    """Hilbert transform filter of ```y``` at position ```i```"""
+    # The order of the terms matters: while the price is flat only the rounding
+    # of this sum is left, and it decides the phase.
+    return scale * (
+        0.0962 * y[i] + 0.5769 * y[i - 2]
+        - 0.5769 * y[i - 4] - 0.0962 * y[i - 6]
+    )
 
-    wma4 = zeros_like(x)
-    dt, smp = zeros_like(x), zeros_like(x)
-    i1, i2 = zeros_like(x), zeros_like(x)
-    ji, jq = zeros_like(x), zeros_like(x)
-    q1, q2 = zeros_like(x), zeros_like(x)
-    re, im, alpha = zeros_like(x), zeros_like(x), zeros_like(x)
-    period, phase = zeros_like(x), zeros_like(x)
-    mama, fama = zeros_like(x), zeros_like(x)
 
-    # Ehler's starts from 6, TV-LB from 3, TALib from 32
-    for i in range(3, m):
-        adj_prev_period = 0.075 * period[i - 1] + 0.54
+@njit(cache=True)
+def _blend(new, old):
+    return 0.2 * new + 0.8 * old
 
-        # WMA(x,4) & Detrended WMA(x,4)
-        wma4[i] = 0.4 * x[i] + 0.3 * x[i - 1] + 0.2 * x[i - 2] + 0.1 * x[i - 3]
-        dt[i] = adj_prev_period * (a * wma4[i] + b * wma4[i - 2] - b * wma4[i - 4] - a * wma4[i - 6])
 
-        # Quadrature(Detrender) and In Phase Component
-        q1[i] = adj_prev_period * (a * dt[i] + b * dt[i - 2] - b * dt[i - 4] - a * dt[i - 6])
-        i1[i] = dt[i - 3]
+@njit(cache=True)
+def _clamp(value, low, high):
+    """Limits the value, the lower limit wins. NaN stays NaN."""
+    if value > high:
+        value = high
+    if value < low:
+        value = low
+    return value
 
-        # Phase Q1 and I1 by 90 degrees
-        ji[i] = adj_prev_period * (a * i1[i] + b * i1[i - 2] - b * i1[i - 4] - a * i1[i - 6])
-        jq[i] = adj_prev_period * (a * q1[i] + b * q1[i - 2] - b * q1[i - 4] - a * q1[i - 6])
 
-        # Phasor Addition for 3 Bar Averaging
-        i2[i] = i1[i] - jq[i]
-        q2[i] = q1[i] + ji[i]
+@njit(cache=True)
+def _mesa(price, fast, slow):
+    first = 3
+    size = price.size
+    lead = np.zeros(size)
+    follow = np.zeros(size)
 
-        # Smooth I2 & Q2
-        i2[i] = p_w * i2[i] + (1 - p_w) * i2[i - 1]
-        q2[i] = p_w * q2[i] + (1 - p_w) * q2[i - 1]
+    # Bar t is at position t + first: the longest lag, 6, of the first
+    # calculated bar is then position 0.
+    smooth = np.zeros(size + first)
+    trendless = np.zeros(size + first)
+    inphase = np.zeros(size + first)
+    quad = np.zeros(size + first)
 
-        # Homodyne Discriminator
-        re[i] = i2[i] * i2[i - 1] + q2[i] * q2[i - 1]
-        im[i] = i2[i] * q2[i - 1] - q2[i] * i2[i - 1]
+    period = phase = 0.0
+    re_part = im_part = 0.0
+    i2 = q2 = 0.0
 
-        # Smooth Re & Im
-        re[i] = p_w * re[i] + (1 - p_w) * re[i - 1]
-        im[i] = p_w * im[i] + (1 - p_w) * im[i - 1]
+    for t in range(first, size):
+        i = t + first
+        scale = 0.075 * period + 0.54
 
-        if im[i] != 0.0 and re[i] != 0.0:
-            period[i] = 360 / degrees(arctan(im[i] / re[i]))
-        else:
-            period[i] = 0
+        smooth[i] = (
+            4 * price[t] + 3 * price[t - 1] + 2 * price[t - 2] + price[t - 3]
+        ) / 10
+        trendless[i] = _quadrature(smooth, i, scale)
+        quad[i] = _quadrature(trendless, i, scale)
+        inphase[i] = trendless[i - 3]
 
-        if period[i] > 1.5 * period[i - 1]:
-            period[i] = 1.5 * period[i - 1]
-        if period[i] < 0.67 * period[i - 1]:
-            period[i] = 0.67 * period[i - 1]
-        if period[i] < 6:
-            period[i] = 6
-        if period[i] > 50:
-            period[i] = 50
+        i2_before, q2_before = i2, q2
+        i2 = _blend(inphase[i] - _quadrature(quad, i, scale), i2_before)
+        q2 = _blend(quad[i] + _quadrature(inphase, i, scale), q2_before)
 
-        period[i] = p_w * period[i] + (1 - p_w) * period[i - 1]
-        smp[i] = smp_w * period[i] + smp_w_c * smp[i - 1]
+        # Bar by bar rotation of the phasor (i2, q2)
+        re_part = _blend(i2 * i2_before + q2 * q2_before, re_part)
+        im_part = _blend(i2 * q2_before - q2 * i2_before, im_part)
 
-        if i1[i] != 0.0:
-            phase[i] = degrees(arctan(q1[i] / i1[i]))
+        cycle = 0.0
+        if re_part != 0 and im_part != 0:
+            turn = DEGREES * np.arctan(im_part / re_part)
+            # The quotient can underflow to 0
+            if turn != 0:
+                cycle = 360 / turn
+        cycle = _clamp(cycle, 0.67 * period, 1.5 * period)
+        period = _blend(_clamp(cycle, 6.0, 50.0), period)
 
-        dphase = phase[i - 1] - phase[i]
-        if dphase < 1:
-            dphase = 1
+        phase_before = phase
+        phase = 0.0
+        if inphase[i] != 0:
+            phase = DEGREES * np.arctan(quad[i] / inphase[i])
+        step = _clamp(phase_before - phase, 1.0, np.inf)
 
-        alpha[i] = fastlimit / dphase
-        if alpha[i] > fastlimit:
-            alpha[i] = fastlimit
-        if alpha[i] < slowlimit:
-            alpha[i] = slowlimit
+        alpha = _clamp(fast / step, slow, fast)
+        lead[t] = alpha * price[t] + (1 - alpha) * lead[t - 1]
+        follow[t] = 0.5 * alpha * lead[t] + (1 - 0.5 * alpha) * follow[t - 1]
 
-        mama[i] = alpha[i] * x[i] + (1 - alpha[i]) * mama[i - 1]
-        fama[i] = 0.5 * alpha[i] * mama[i] + (1 - 0.5 * alpha[i]) * fama[i - 1]
-
-    mama[:prenan], fama[:prenan] = nan, nan
-    return mama, fama
+    return lead, follow
 
 
 def mama(
     close: Series, fastlimit: IntFloat = None, slowlimit: IntFloat = None,
     prenan: Int = None, talib: bool = None,
     offset: Int = None, **kwargs: DictLike
-) -> Series:
+) -> DataFrame:
     """MESA Adaptive Moving Average
 
     This indicator, aka the Mother of All Moving Averages by John Ehlers,
     attempts to adapt to volatility by using a Hilbert Transform Discriminator
 
     Sources:
-        * [Ehlers's Mother of Adaptive Moving Averages](http://traders.com/documentation/feedbk_docs/2014/01/traderstips.html)
-        * [tradingview](https://www.tradingview.com/script/foQxLbU3-Ehlers-MESA-Adaptive-Moving-Average-LazyBear/)
+        * John F. Ehlers, "MESA Adaptive Moving Averages", Stocks & Commodities
+            V19:9, 2001
+        * [traders.com](http://traders.com/documentation/feedbk_docs/2014/01/traderstips.html)
 
     Parameters:
         close (pd.Series): ```close``` Series
         fastlimit (float): Fast limit. Default: ```0.5```
         slowlimit (float): Slow limit. Default: ```0.05```
-        prenan (int): Prenans to apply. TV-LB ```3```, Ehler's ```6```,
-            TA Lib ```32```. Default: ```3```
+        prenan (int): Number of first values that are missing. Ehlers
+            starts after ```6``` and TA Lib after ```32```. Default: ```3```
         talib (bool): If installed, use TA Lib. Default: ```True```
         offset (int): Post shift. Default: ```0```
 
@@ -125,43 +129,30 @@ def mama(
     Tip:
         **FAMA** also included
     """
-    # Validate
     close = v_series(close, 1)
-
     if close is None:
-        return
+        return None
 
     fastlimit = v_pos_default(fastlimit, 0.5)
     slowlimit = v_pos_default(slowlimit, 0.05)
-    prenan = v_pos_default(prenan, 3)
-    mode_tal = v_talib(talib)
+    prenan = int(v_pos_default(prenan, 3))
+    use_talib = v_talib(talib) and Imports["talib"]
     offset = v_offset(offset)
 
-    # Calculate
-    np_close = close.to_numpy()
-    if Imports["talib"] and mode_tal:
+    price = close.to_numpy()
+    if use_talib:
         from talib import MAMA
-        mama, fama = MAMA(np_close, fastlimit, slowlimit)
+        lead, follow = MAMA(price, fastlimit, slowlimit)
     else:
-        mama, fama = nb_mama(np_close, fastlimit, slowlimit, prenan)
+        lead, follow = _mesa(price, float(fastlimit), float(slowlimit))
+        lead[:prenan] = np.nan
+        follow[:prenan] = np.nan
 
-    if all(isnan(mama)) or all(isnan(fama)):
-        return  # Emergency Break
+    if np.isnan(lead).all() or np.isnan(follow).all():
+        return None
 
-    # Name and Category
-    _props = f"_{fastlimit}_{slowlimit}"
-    data = {f"MAMA{_props}": mama, f"FAMA{_props}": fama}
-    df = DataFrame(data, index=close.index)
-
-    df.name = f"MAMA{_props}"
-    df.category = "overlap"
-
-    # Offset
-    if offset != 0:
-        df = df.shift(offset)
-
-    # Fill
-    if "fillna" in kwargs:
-        df.fillna(kwargs["fillna"], inplace=True)
-
-    return df
+    limits = f"_{fastlimit}_{slowlimit}"
+    data = {f"MAMA{limits}": lead, f"FAMA{limits}": follow}
+    return finish(
+        data, f"MAMA{limits}", "overlap", close.index, offset, kwargs
+    )

@@ -1,41 +1,23 @@
 # -*- coding: utf-8 -*-
-from numba import njit
-from numpy import full, nan
+from numpy import arange, maximum, nan, where, zeros
 from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int
 from pandas_ta.ma import ma
-from pandas_ta.utils import v_bool, v_mamode, v_offset, v_pos_default, v_series
-from pandas_ta.utils._windows import v_sizes
-
-
-@njit(cache=True)
-def nb_hilo(close, high_ma, low_ma, hold):
-    m = close.size
-    hilo, long, short = full(m, nan), full(m, nan), full(m, nan)
-    side = 0
-    for i in range(1, m):
-        crossed = True
-        if close[i] > high_ma[i - 1]:
-            side = 1
-        elif close[i] < low_ma[i - 1]:
-            side = -1
-        else:
-            crossed = False
-
-        if side == 1 and (crossed or not hold):
-            hilo[i] = long[i] = low_ma[i]
-        elif side == -1 and (crossed or not hold):
-            hilo[i] = short[i] = high_ma[i]
-        else:
-            hilo[i] = hilo[i - 1]
-            long[i] = short[i] = hilo[i - 1]
-    return hilo, long, short
+from pandas_ta.utils import (
+    v_bool,
+    v_lowerbound,
+    v_mamode,
+    v_offset,
+    v_series
+)
+from pandas_ta.utils._result import finish
 
 
 def hilo(
     high: Series, low: Series, close: Series,
-    high_length: Int = None, low_length: Int = None, mamode: str = None,
-    offset: Int = None, hold: bool = None, **kwargs: DictLike
+    high_length: Int = None, low_length: Int = None,
+    mamode: str = None, offset: Int = None, hold: bool = None,
+    **kwargs: DictLike
 ) -> DataFrame:
     """Gann HiLo Activator
 
@@ -43,9 +25,9 @@ def hilo(
     identify trends.
 
     Sources:
-        * Gann HiLo Activator, , Stocks & Commodities Magazine, 1998
+        * Robert Krausz, "The New Gann Swing Chartist", Stocks & Commodities
+            V16:2, 1998
         * [sierrachart](https://www.sierrachart.com/index.php?page=doc/StudiesReference.php&ID=447&Name=Gann_HiLo_Activator)
-        * [tradingview](https://www.tradingview.com/script/XNQSLIYb-Gann-High-Low/)
 
     Parameters:
         high (pd.Series): ```high``` Series
@@ -69,57 +51,47 @@ def hilo(
         Increasing ```high_length``` and decreasing ```low_length``` is
         better for short trades and vice versa for long trades.
     """
-    # Validate
-    high_length = v_pos_default(high_length, 13)
-    low_length = v_pos_default(low_length, 21)
-    _length = max(high_length, low_length) + 1
-    high = v_series(high, _length)
-    low = v_series(low, _length)
-    close = v_series(close, _length)
-
+    high_length = int(v_lowerbound(high_length, 1, 13, strict=False))
+    low_length = int(v_lowerbound(low_length, 1, 21, strict=False))
+    bars = max(high_length, low_length) + 1
+    high = v_series(high, bars)
+    low = v_series(low, bars)
+    close = v_series(close, bars)
     if high is None or low is None or close is None:
-        return
+        return None
 
     mamode = v_mamode(mamode, "sma")
-    hold = v_bool(hold, True)
     offset = v_offset(offset)
+    hold = v_bool(hold, True)
 
-    # Calculate
-    high_ma = ma(mamode, high, length=high_length)
-    low_ma = ma(mamode, low, length=low_length)
-    if high_ma is None or low_ma is None:
-        return  # Not enough data
+    upper = ma(mamode, high, length=high_length)
+    lower = ma(mamode, low, length=low_length)
+    if upper is None or lower is None:
+        return None
+    upper = upper.to_numpy(dtype=float)
+    lower = lower.to_numpy(dtype=float)
+    price = close.to_numpy()
 
-    np_close = close.to_numpy()
-    high_ma, low_ma = high_ma.to_numpy(), low_ma.to_numpy()
-    v_sizes(np_close, high_ma, low_ma)
-    hilo, long, short = nb_hilo(np_close, high_ma, low_ma, hold)
-    hilo = Series(hilo, index=close.index)
-    long = Series(long, index=close.index)
-    short = Series(short, index=close.index)
+    signal = zeros(price.size, dtype="int64")
+    signal[1:] = where(
+        price[1:] > upper[:-1], 1, where(price[1:] < lower[:-1], -1, 0)
+    )
+    # The bar of the latest signal; bar 0, which has none, before the first.
+    latest = maximum.accumulate(where(signal != 0, arange(signal.size), 0))
+    side = signal[latest]
 
-    # Offset
-    if offset != 0:
-        hilo = hilo.shift(offset)
-        long = long.shift(offset)
-        short = short.shift(offset)
+    line = where(side == 1, lower, where(side == -1, upper, nan))
+    if hold:
+        # Between signals both sides repeat the line, so only a bar with a
+        # signal has an empty side.
+        line = line[latest]
+        long = where(signal == -1, nan, line)
+        short = where(signal == 1, nan, line)
+    else:
+        long = where(side == 1, line, nan)
+        short = where(side == -1, line, nan)
 
-    # Fill
-    if "fillna" in kwargs:
-        hilo.fillna(kwargs["fillna"], inplace=True)
-        long.fillna(kwargs["fillna"], inplace=True)
-        short.fillna(kwargs["fillna"], inplace=True)
-
-    # Name and Category
-    _props = f"_{high_length}_{low_length}"
-    data = {
-        f"HILO{_props}": hilo,
-        f"HILOl{_props}": long,
-        f"HILOs{_props}": short
-    }
-    df = DataFrame(data, index=close.index)
-
-    df.name = f"HILO{_props}"
-    df.category = "overlap"
-
-    return df
+    params = f"{high_length}_{low_length}"
+    name = f"HILO_{params}"
+    data = {name: line, f"HILOl_{params}": long, f"HILOs_{params}": short}
+    return finish(data, name, "overlap", high.index, offset, kwargs)

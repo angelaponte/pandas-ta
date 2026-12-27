@@ -1,21 +1,21 @@
 # -*- coding: utf-8 -*-
-from numpy import zeros
+from numpy import where
 from pandas import Series
-from pandas_ta._typing import Array, DictLike, Int, IntFloat
-from pandas_ta.utils import v_bool, v_offset, v_offset, v_scalar, v_series
-
-
-
-def np_cdl_inside(high, low):
-    inside = zeros(high.size, dtype=bool)  # The first has no previous bar
-    inside[1:] = (high[1:] < high[:-1]) & (low[1:] > low[:-1])
-    return inside
+from pandas_ta._typing import DictLike, Int, IntFloat
+from pandas_ta.utils import v_bool, v_offset, v_scalar, v_series
+from pandas_ta.utils._result import finish
 
 
 def cdl_inside(
-    open_: Series, high: Series, low: Series, close: Series,
-    asbool: bool = None, scalar: IntFloat = None,
-    offset: Int = None, signed: bool = None, **kwargs: DictLike
+    open_: Series,
+    high: Series,
+    low: Series,
+    close: Series,
+    asbool: bool = None,
+    scalar: IntFloat = None,
+    offset: Int = None,
+    signed: bool = None,
+    **kwargs: DictLike
 ) -> Series:
     """Inside Bar
 
@@ -23,8 +23,7 @@ def cdl_inside(
     previous candle.
 
     Sources:
-        * [TA Lib](https://github.com/TA-Lib/ta-lib/blob/main/src/ta_func/ta_CDL3INSIDE.c)
-        * [tradingview](https://www.tradingview.com/script/IyIGN1WO-Inside-Bar/)
+        * A bar inside the range of the bar before it, a common price pattern
 
     Parameters:
         open_ (pd.Series): ```open``` Series
@@ -42,39 +41,17 @@ def cdl_inside(
     Returns:
         (pd.Series): 1 column
     """
-    # Validate
-    open_ = v_series(open_)
-    high = v_series(high)
-    low = v_series(low)
-    close = v_series(close)
+    open_, high, low, close = map(v_series, (open_, high, low, close))
+    if any(price is None for price in (open_, high, low, close)):
+        return None
 
-    if open_ is None or high is None or low is None or close is None:
-        return
+    result = (high < high.shift(1)) & (low > low.shift(1))
+    if not v_bool(asbool, False):
+        size = v_scalar(scalar, 100)
+        if v_bool(signed, False):
+            size = where(close >= open_, size, -size)
+        result = where(result, size, 0.0)
 
-    asbool = v_bool(asbool, False)
-    scalar = v_scalar(scalar, 100)
-    offset = v_offset(offset)
-    signed = v_bool(signed, False)
-
-    # Calculate
-    np_high, np_low = high.to_numpy(), low.to_numpy()
-    np_inside = np_cdl_inside(np_high, np_low)
-    inside = Series(np_inside, index=close.index, dtype=bool)
-
-    if not asbool:
-        inside = scalar * inside.astype(int)
-        if signed:
-            inside = inside.where(close >= open_, -inside)
-
-    # Offset
-    if offset != 0:
-        inside = inside.shift(offset)
-
-    # Fill
-    if "fillna" in kwargs:
-        inside.fillna(kwargs["fillna"], inplace=True)
-    # Name and Category
-    inside.name = f"CDL_INSIDE"
-    inside.category = "candle"
-
-    return inside
+    return finish(
+        result, "CDL_INSIDE", "candle", close.index, v_offset(offset), kwargs
+    )

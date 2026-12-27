@@ -1,11 +1,9 @@
 # -*- coding: utf-8 -*-
-from numpy import isnan, nan
 from pandas import Series
 from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.ma import ma
 from pandas_ta.statistics import stdev
 from pandas_ta.utils import (
-    unsigned_differences,
     v_bool,
     v_drift,
     v_lowerbound,
@@ -14,42 +12,49 @@ from pandas_ta.utils import (
     v_pos_default,
     v_series
 )
+from pandas_ta.utils._result import finish
 
 
+def _upward_share(
+    price: Series, length: Int, std_length: Int, mamode: str, drift: Int
+) -> Series | None:
+    """Share, 0 to 1, of the averaged deviation that belongs to rising bars."""
+    deviation = stdev(price, std_length)
+    if deviation is None:
+        return None
 
-def _rvi(source, length, std_length, scalar, mode, drift):
-    std = stdev(source, std_length)
-    if std is None:
-        return Series(nan, index=source.index)  # Not enough data
-    pos, neg = unsigned_differences(source, drift)
-
-    pos_std = pos * std
-    neg_std = neg * std
-
-    pos_avg = ma(mode, pos_std, length=length)
-    neg_avg = ma(mode, neg_std, length=length)
-    if pos_avg is None or neg_avg is None:
-        return Series(nan, index=source.index)  # Not enough data
-
-    result = scalar * pos_avg / (pos_avg + neg_avg)
-    return result
+    change = price.diff(drift)
+    unknown = deviation.isna()
+    rising = ma(mamode, deviation.where(unknown | (change > 0), 0.0), length=length)
+    falling = ma(mamode, deviation.where(unknown | (change < 0), 0.0), length=length)
+    if rising is None or falling is None:
+        return None
+    return rising / (rising + falling)
 
 
 def rvi(
-    close: Series, high: Series = None, low: Series = None,
-    length: Int = None, scalar: IntFloat = None,
-    refined: bool = None, thirds: bool = None,
-    mamode: str = None, drift: Int = None,
-    offset: Int = None, std_length: Int = None, **kwargs: DictLike
+    close: Series,
+    high: Series = None,
+    low: Series = None,
+    length: Int = None,
+    scalar: IntFloat = None,
+    refined: bool = None,
+    thirds: bool = None,
+    mamode: str = None,
+    drift: Int = None,
+    offset: Int = None,
+    std_length: Int = None,
+    **kwargs: DictLike
 ) -> Series:
     """Relative Volatility Index
 
     This indicator attempts to quantify volatility using standard deviation.
 
     Sources:
+        * Donald Dorsey, "The Relative Volatility Index", Stocks & Commodities
+            V11:6, 1993
         * [motivewave](https://www.motivewave.com/studies/relative_volatility_index.htm)
-        * [tradingview A](https://www.tradingview.com/script/mLZJqxKn-Relative-Volatility-Index/)
-        * [tradingview B](https://www.tradingview.com/support/solutions/43000594684-relative-volatility-index/)
+        * [tradingview](https://www.tradingview.com/support/solutions/43000594684-relative-volatility-index/)
 
     Parameters:
         high (pd.Series): ```high``` Series
@@ -70,60 +75,42 @@ def rvi(
         fillna (value): ```pd.DataFrame.fillna(value)```
 
     Returns:
-        (pd.DataFrame): 3 columns
+        (pd.Series): 1 column
     """
-    # Validate
     length = v_pos_default(length, 14)
-    close = v_series(close, length + 2)
-
-    if close is None:
-        return
-
-    scalar = v_pos_default(scalar, 100)
     std_length = v_lowerbound(std_length, 1, length)
-    refined = v_bool(refined, False)
-    thirds = v_bool(thirds, False)
+    scalar = v_pos_default(scalar, 100)
     mamode = v_mamode(mamode, "ema")
     drift = v_drift(drift)
     offset = v_offset(offset)
 
-    if refined or thirds:
-        high = v_series(high, length + 2)
-        low = v_series(low, length + 2)
-        if high is None or low is None:
-            return
+    # Required in every variant, although "refined" does not use its values.
+    close = v_series(close, length + 2)
+    if close is None:
+        return None
 
-    # Calculate
-    _mode = ""
-    if refined:
-        high_rvi = _rvi(high, length, std_length, scalar, mamode, drift)
-        low_rvi = _rvi(low, length, std_length, scalar, mamode, drift)
-        rvi = 0.5 * (high_rvi + low_rvi)
-        _mode = "r"
-    elif thirds:
-        high_rvi = _rvi(high, length, std_length, scalar, mamode, drift)
-        low_rvi = _rvi(low, length, std_length, scalar, mamode, drift)
-        close_rvi = _rvi(close, length, std_length, scalar, mamode, drift)
-        rvi = (high_rvi + low_rvi + close_rvi) / 3.0
-        _mode = "t"
+    if v_bool(refined, False):
+        variant, prices = "r", (high, low)
+    elif v_bool(thirds, False):
+        variant, prices = "t", (high, low, close)
     else:
-        rvi = _rvi(close, length, std_length, scalar, mamode, drift)
+        variant, prices = "", (close,)
 
-    if all(isnan(rvi)):
-        return  # Emergency Break
+    total = 0.0
+    for price in prices:
+        price = v_series(price, length + 2)
+        if price is None:
+            return None
+        share = _upward_share(price, length, std_length, mamode, drift)
+        if share is None:
+            return None
+        total = total + share
 
-    # Offset
-    if offset != 0:
-        rvi = rvi.shift(offset)
+    result = scalar * total / len(prices)
+    if result.isna().all():
+        return None
 
-    # Fill
-    if "fillna" in kwargs:
-        rvi.fillna(kwargs["fillna"], inplace=True)
-
-    # Name and Category
-    rvi.name = f"RVI{_mode}_{length}"
+    name = f"RVI{variant}_{length}"
     if std_length != length:
-        rvi.name += f"_{std_length}"
-    rvi.category = "volatility"
-
-    return rvi
+        name += f"_{std_length}"
+    return finish(result, name, "volatility", result.index, offset, kwargs)

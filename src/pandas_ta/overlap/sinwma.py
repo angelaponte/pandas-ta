@@ -1,27 +1,30 @@
 # -*- coding: utf-8 -*-
-from numpy import pi, sin
+import numpy as np
 from pandas import Series
+
 from pandas_ta._typing import DictLike, Int
 from pandas_ta.utils import v_offset, v_pos_default, v_series
+from pandas_ta.utils._result import finish
 from pandas_ta.utils._windows import finite, rolling_dot
 
 
 def sinwma(
-    close: Series, length: Int = None,
-    offset: Int = None, **kwargs: DictLike
+    close: Series,
+    length: Int = None,
+    offset: Int = None,
+    **kwargs: DictLike
 ) -> Series:
     """Sine Weighted Moving Average
 
     This indicator is a weighted average using sine cycles where the central
     values have greater weight.
 
-    Source:
-        * [Everget](https://www.tradingview.com/u/everget/)
-        * [tradingview](https://www.tradingview.com/script/6MWFvnPO-Sine-Weighted-Moving-Average/)
+    Sources:
+        * A window with the weights of a half sine wave, common in signal processing
 
     Parameters:
         close (pd.Series): ```close``` Series
-        length (int): The period. Default: ```10```
+        length (int): The period. Default: ```14```
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
@@ -30,33 +33,17 @@ def sinwma(
     Returns:
         (pd.Series): 1 column
     """
-    # Validate
-    length = v_pos_default(length, 14)
+    length = int(v_pos_default(length, 14))
     close = v_series(close, length)
-
     if close is None:
-        return
-
+        return None
     offset = v_offset(offset)
 
-    # Calculate
-    sines = Series(
-        [sin((i + 1) * pi / (length + 1)) for i in range(0, length)]
+    # The interior points of a half wave, its two zeros are left out
+    half_wave = np.sin(np.linspace(0.0, np.pi, length + 2)[1:-1])
+    half_wave /= half_wave.sum()
+    average = rolling_dot(finite(close.to_numpy()), half_wave)
+
+    return finish(
+        average, f"SINWMA_{length}", "overlap", close.index, offset, kwargs
     )
-    w = sines / sines.sum()
-
-    sinwma = Series(rolling_dot(finite(close.to_numpy()), w), index=close.index)
-
-    # Offset
-    if offset != 0:
-        sinwma = sinwma.shift(offset)
-
-    # Fill
-    if "fillna" in kwargs:
-        sinwma.fillna(kwargs["fillna"], inplace=True)
-
-    # Name and Category
-    sinwma.name = f"SINWMA_{length}"
-    sinwma.category = "overlap"
-
-    return sinwma

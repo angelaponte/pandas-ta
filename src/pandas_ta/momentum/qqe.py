@@ -1,70 +1,50 @@
 # -*- coding: utf-8 -*-
 from numba import njit
-from numpy import (
-    full, int64, isnan, maximum, minimum, nan, ones, zeros
-)
+from numpy import arange, concatenate, empty, maximum, nan, where
 from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.ma import ma
 from pandas_ta.utils import (
     v_bool,
     v_drift,
+    v_lowerbound,
     v_mamode,
     v_offset,
-    v_pos_default,
     v_scalar,
     v_series
 )
+from pandas_ta.utils._result import finish
 from .rsi import rsi
 
 
 @njit(cache=True)
-def nb_qqe(rsi_ma, lower, upper):
-    m = rsi_ma.size
-    long, short, trend = zeros(m), zeros(m), ones(m, dtype=int64)
-    qqe, qqe_long, qqe_short = full(m, rsi_ma[0]), full(m, nan), full(m, nan)
-    for i in range(1, m):
-        c_rsi, p_rsi = rsi_ma[i], rsi_ma[i - 1]
-        c_long, c_short = long[i - 1], short[i - 1]
-        p_long = long[i - 2] if i > 1 else 0.0
-        p_short = short[i - 2] if i > 1 else 0.0
+def _rising_stop(value, level):
+    stop = empty(value.size)
+    stop[0] = 0.0
+    for t in range(1, value.size):
+        last = stop[t - 1]
+        stop[t] = level[t]
+        # False if the level is missing, which then remains the result.
+        if value[t - 1] > last and value[t] > last and last > level[t]:
+            stop[t] = last
+    return stop
 
-        # Long Line
-        if p_rsi > c_long and c_rsi > c_long:
-            long[i] = maximum(c_long, lower[i])
-        else:
-            long[i] = lower[i]
 
-        # Short Line
-        if p_rsi < c_short and c_rsi < c_short:
-            short[i] = minimum(c_short, upper[i])
-        else:
-            short[i] = upper[i]
-
-        # Trend & QQE Calculation
-        # Long: Current RSI_MA value Crosses the Prior Short Line Value
-        # Short: Current RSI_MA Crosses the Prior Long Line Value
-        if (c_rsi > c_short and p_rsi < p_short) or \
-            (c_rsi <= c_short and p_rsi >= p_short):
-            trend[i] = 1
-        elif (c_rsi > c_long and p_rsi < p_long) or \
-            (c_rsi <= c_long and p_rsi >= p_long):
-            trend[i] = -1
-        else:
-            trend[i] = trend[i - 1]
-
-        if trend[i] == 1:
-            qqe[i] = qqe_long[i] = long[i]
-        else:
-            qqe[i] = qqe_short[i] = short[i]
-    return qqe, qqe_long, qqe_short, long, short, trend
+def _crosses(value, stop):
+    """Where value changes sides of the stop of the bar before."""
+    before = concatenate(([nan], value[:-1]))
+    stop1 = concatenate(([0.0], stop[:-1]))
+    stop2 = concatenate(([0.0], stop1[:-1]))
+    up = (value > stop1) & (before < stop2)
+    down = (value <= stop1) & (before >= stop2)
+    return up | down
 
 
 def qqe(
-    close: Series,
-    length: Int = None, smooth: Int = None, factor: IntFloat = None,
-    mamode: str = None, drift: Int = None, offset: Int = None,
-    bands: bool = None, **kwargs: DictLike
+    close: Series, length: Int = None, smooth: Int = None,
+    factor: IntFloat = None, mamode: str = None,
+    drift: Int = None, offset: Int = None, bands: bool = None,
+    **kwargs: DictLike
 ) -> DataFrame:
     """Quantitative Qualitative Estimation
 
@@ -74,7 +54,6 @@ def qqe(
     Sources:
         * [prorealcode](https://www.prorealcode.com/prorealtime-indicators/qqe-quantitative-qualitative-estimation/)
         * [tradingpedia](https://www.tradingpedia.com/forex-trading-indicators/quantitative-qualitative-estimation)
-        * [tradingview](https://www.tradingview.com/script/IYfA9R2k-QQE-MT4/)
 
     Parameters:
         close (pd.Series): ```close``` Series
@@ -97,103 +76,68 @@ def qqe(
         * Long: When the Smoothed RSI crosses the previous upperband.
         * Short: When the Smoothed RSI crosses the previous lowerband.
 
-    Note: See also
-        * QQE.mq5 by EarnForex Copyright © 2010
-        * Tim Hyder (2008) version
-        * Roman Ignatov (2006) version
+    Note:
+        By Roman Ignatov (2006).
     """
-    # Validate
-    length = v_pos_default(length, 14)
-    smooth = v_pos_default(smooth, 5)
-    wilders_length = 2 * length - 1
-    _length = wilders_length + smooth
-    close = v_series(close, _length)
-
+    length = int(v_lowerbound(length, 1, 14, strict=False))
+    smooth = int(v_lowerbound(smooth, 1, 5, strict=False))
+    width_length = 2 * length - 1
+    close = v_series(close, width_length + smooth)
     if close is None:
-        return
+        return None
 
     factor = v_scalar(factor, 4.236)
     mamode = v_mamode(mamode, "ema")
-    bands = v_bool(bands, False)
     drift = v_drift(drift)
     offset = v_offset(offset)
+    bands = v_bool(bands, False)
 
-    # Calculate
-    rsi_ = rsi(close, length)
-    _mode = mamode.lower()[0] if mamode != "ema" else ""
-    rsi_ma = ma(mamode, rsi_, length=smooth)
-    if rsi_ma is None:
-        return  # Not enough data
+    strength = rsi(close, length)
+    if strength is None:
+        return None
+    smoothed = ma(mamode, strength, length=smooth)
+    if smoothed is None or smoothed.isna().all():
+        return None
 
-    # RSI MA True Range
-    rsi_ma_tr = rsi_ma.diff(drift).abs()
-    if all(isnan(rsi_ma_tr)):
-        return
+    width = (smoothed - smoothed.shift(drift)).abs()
+    if width.isna().all():
+        return None
+    for _ in range(2):
+        width = ma("ema", width, length=width_length)
+        if width is None or width.isna().all():
+            return None
 
-    # Double Smooth the RSI MA True Range using Wilder's Length with a default
-    # width of 4.236.
-    smoothed_rsi_tr_ma = ma("ema", rsi_ma_tr, length=wilders_length)
-    if all(isnan(smoothed_rsi_tr_ma)):
-        return  # Emergency Break
-    dar = factor * ma("ema", smoothed_rsi_tr_ma, length=wilders_length)
-    if all(isnan(dar)):
-        return  # Emergency Break
+    value = smoothed.to_numpy(dtype=float)
+    width = factor * width.to_numpy(dtype=float)
+    long_stop = _rising_stop(value, value - width)
+    # A falling stop is a rising one upside down. "0.0 -" avoids a -0.0.
+    short_stop = 0.0 - _rising_stop(-value, -(value + width))
 
-    # Create the Upper and Lower Bands around RSI MA.
-    upperband = rsi_ma + dar
-    lowerband = rsi_ma - dar
+    # 1 and -1 where the trend is set, 0 where the last one continues.
+    trend = where(
+        _crosses(value, short_stop), 1,
+        where(_crosses(value, long_stop), -1, 0)
+    ).astype("int64")
+    trend[0] = 1
+    trend = trend[maximum.accumulate(where(trend != 0, arange(trend.size), 0))]
 
-    qqe, qqe_long, qqe_short, long, short, trend = nb_qqe(
-        rsi_ma.to_numpy(), lowerband.to_numpy(), upperband.to_numpy()
-    )
-    qqe = Series(qqe, index=close.index)
-    qqe_long = Series(qqe_long, index=close.index)
-    qqe_short = Series(qqe_short, index=close.index)
-    long = Series(long, index=close.index)
-    short = Series(short, index=close.index)
-    trend = Series(trend, index=close.index)
+    is_long = trend == 1
+    line = where(is_long, long_stop, short_stop)
+    long = where(is_long, line, nan)
+    short = where(is_long, nan, line)
+    line[0], long[0], short[0] = value[0], nan, nan
 
-    # Offset
-    if offset != 0:
-        rsi_ma = rsi_ma.shift(offset)
-        qqe = qqe.shift(offset)
-        qqe_long = qqe_long.shift(offset)
-        qqe_short = qqe_short.shift(offset)
-        long = long.shift(offset)
-        short = short.shift(offset)
-        trend = trend.shift(offset)
-
-    # Fill
-    if "fillna" in kwargs:
-        rsi_ma.fillna(kwargs["fillna"], inplace=True)
-        qqe.fillna(kwargs["fillna"], inplace=True)
-        qqe_long.fillna(kwargs["fillna"], inplace=True)
-        qqe_short.fillna(kwargs["fillna"], inplace=True)
-        long.fillna(kwargs["fillna"], inplace=True)
-        short.fillna(kwargs["fillna"], inplace=True)
-        trend.fillna(kwargs["fillna"], inplace=True)
-
-    # Name and Category
-    _props = f"{_mode}_{length}_{smooth}_{factor}"
-    qqe.name = f"QQE{_props}"
-    rsi_ma.name = f"QQE{_props}_RSI{_mode.upper()}MA"
-    qqe_long.name = f"QQEl{_props}"
-    qqe_short.name = f"QQEs{_props}"
-    qqe.category = rsi_ma.category = "momentum"
-    qqe_long.category = qqe_short.category = qqe.category
-
+    initial = "" if mamode == "ema" else mamode[0].lower()
+    params = f"{initial}_{length}_{smooth}_{factor}"
+    name = f"QQE{params}"
     data = {
-        qqe.name: qqe,
-        rsi_ma.name: rsi_ma,
-        qqe_long.name: qqe_long,
-        qqe_short.name: qqe_short
+        name: line,
+        f"{name}_RSI{initial.upper()}MA": smoothed,
+        f"QQEl{params}": long,
+        f"QQEs{params}": short
     }
     if bands:
-        data[f"QQEb_l{_props}"] = long
-        data[f"QQEb_s{_props}"] = short
-        data[f"QQEd{_props}"] = trend
-    df = DataFrame(data, index=close.index)
-    df.name = f"QQE{_props}"
-    df.category = qqe.category
-
-    return df
+        data[f"QQEb_l{params}"] = long_stop
+        data[f"QQEb_s{params}"] = short_stop
+        data[f"QQEd{params}"] = trend
+    return finish(data, name, "momentum", close.index, offset, kwargs)

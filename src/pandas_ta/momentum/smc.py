@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
-from sys import float_info as sflt
-from numpy import isnan, maximum, minimum, nan
+from sys import float_info
+
 from pandas import DataFrame, Series
+
 from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.ma import ma
 from pandas_ta.utils import (
@@ -11,31 +12,47 @@ from pandas_ta.utils import (
     v_pos_default,
     v_scalar,
     v_series,
-    v_talib
+    v_talib,
 )
+from pandas_ta.utils._result import finish
 
 
 def smc(
-    open_: Series, high: Series, low: Series, close: Series,
-    abr_length: Int = None, close_length: Int = None, vol_length: Int = None,
-    percent: Int = None, vol_ratio: IntFloat = None, asint: bool = None,
-    mamode: str = None, talib: bool = None,
-    offset: Int = None, **kwargs: DictLike
-) -> DictLike:
+    open_: Series,
+    high: Series,
+    low: Series,
+    close: Series,
+    abr_length: Int = None,
+    close_length: Int = None,
+    vol_length: Int = None,
+    percent: Int = None,
+    vol_ratio: IntFloat = None,
+    asint: bool = None,
+    mamode: str = None,
+    talib: bool = None,
+    offset: Int = None,
+    **kwargs: DictLike
+) -> DataFrame:
     """Smart Money Concept
 
     This indicator combines several techniques in an attempt to identify
     significant movements that might indicate "smart money" actions.
-    It uses candlestick patterns, moving averages, and imbalance calculations.
+    It uses the volatility of the bars and the gaps between them.
 
     Sources:
-        * [tradingview](https://www.tradingview.com/script/CnB3fSph-Smart-Money-Concepts-LuxAlgo/)
+        * The fair value gap (imbalance) of the Inner Circle Trader (ICT) method
 
     Parameters:
+        open_ (pd.Series): ```open``` Series
+        high (pd.Series): ```high``` Series
+        low (pd.Series): ```low``` Series
+        close (pd.Series): ```close``` Series
         abr_length (int): ABR length. Default: ```14```
-        close_length (int): The ```close``` MA period. Default: ```50```
+        close_length (int): Only a minimum number of bars, and part of the
+            names. Default: ```50```
         vol_length (int): Volatility period. Default: ```20```
-        percent (int): Percent of wick that exceeds the body. Default: ```5```
+        percent (int): Only part of the names of the columns.
+            Default: ```5```
         vol_ratio (float): Volatility ratio (high) limit. Default: ```1.5```
         asint (bool): Returns as ```Int```. Default: ```True```
         mamode (str): See ```help(ta.ma)```. Default: ```"sma"```
@@ -48,79 +65,47 @@ def smc(
     Returns:
         (pd.DataFrame): 7 columns
     """
-    # Validate
-    abr_length = v_pos_default(abr_length, 14)
-    close_length = v_pos_default(close_length, 50)
-    vol_length = v_pos_default(vol_length, 20)
-    if close_length < abr_length:
-        abr_length, close_length = close_length, abr_length
-    _length = max(abr_length, close_length, vol_length) + 1
+    lengths = (
+        int(v_pos_default(abr_length, 14)),
+        int(v_pos_default(close_length, 50)),
+    )
+    abr_length, close_length = min(lengths), max(lengths)
+    vol_length = int(v_pos_default(vol_length, 20))
+    percent = int(v_pos_default(percent, 5))
 
-    open_ = v_series(open_, _length)
-    high = v_series(high, _length)
-    low = v_series(low, _length)
-    close = v_series(close, _length)
+    # close_length is never the smaller one of the exchanged pair
+    minimum = max(close_length, vol_length) + 1
+    prices = [v_series(x, minimum) for x in (open_, high, low, close)]
+    if any(x is None for x in prices):
+        return None
+    _, high, low, close = prices
 
-    if open_ is None or high is None or low is None or close is None:
-        return
-
-    percent = v_pos_default(percent, 5)
-    body_percent = 0.01 * percent
     vol_ratio = v_scalar(vol_ratio, 1.5)
-    asint = v_bool(asint)
+    flag_type = "int64" if v_bool(asint, True) else bool
     mamode = v_mamode(mamode, "sma")
-    mode_tal = v_talib(talib)
+    talib = v_talib(talib)
     offset = v_offset(offset)
 
-    # Calculate
-    body_high, body_low = maximum(open_, close), minimum(open_, close)
-    body = body_high - body_low + sflt.epsilon
-    close_ma = ma(mamode, body, length=close_length, talib=mode_tal)
-    if close_ma is None:
-        return  # Not enough data
+    bar_range = high - low + float_info.epsilon
+    usual_range = ma(mamode, bar_range, length=vol_length, talib=talib)
+    if usual_range is None:
+        return None
 
-    # Calculate imbalance sizes and percentages based on Average Bar Range (abr)
-    abr = high.rolling(window=abr_length).max() - low.rolling(window=abr_length).min()
-    top_imbalance = low.shift(2) - high
-    btm_imbalance = low - high.shift(2)
-    top_imbalance_pct = 100 * top_imbalance / abr
-    btm_imbalance_pct = 100 * btm_imbalance / abr
-    hld = high - low + sflt.epsilon
-    hld_ma = ma(mamode, hld, length=vol_length, talib=mode_tal)
-    if hld_ma is None:
-        return  # Not enough data
-    high_volatility = hld > vol_ratio * hld_ma
+    top_of_window = high.rolling(abr_length).max()
+    window_range = top_of_window - low.rolling(abr_length).min()
 
-    btm_imbalance_flag = (btm_imbalance > 0) & (btm_imbalance_pct > 1)
-    top_imbalance_flag = (top_imbalance > 0) & (top_imbalance_pct > 1)
+    props = f"_{abr_length}_{close_length}_{vol_length}_{percent}"
+    unusual = bar_range > vol_ratio * usual_range
+    columns = {f"SMChv{props}": unusual.astype(flag_type)}
 
-    if asint:
-        high_volatility = high_volatility.astype(int)
-        btm_imbalance_flag = btm_imbalance_flag.astype(int)
-        top_imbalance_flag = top_imbalance_flag.astype(int)
+    gaps = {"b": low - high.shift(2), "t": low.shift(2) - high}
+    for side, gap in gaps.items():
+        share = 100 * gap / window_range
+        counts = (gap > 0) & (share > 1)
+        columns[f"SMC{side}f{props}"] = counts.astype(flag_type)
+        columns[f"SMC{side}i{props}"] = gap
+        columns[f"SMC{side}p{props}"] = share
 
-    _props = f"_{abr_length}_{close_length}_{vol_length}_{percent}"
-    data = {
-        f"SMChv{_props}": high_volatility,
-        f"SMCbf{_props}": btm_imbalance_flag,
-        f"SMCbi{_props}": btm_imbalance,
-        f"SMCbp{_props}": btm_imbalance_pct,
-        f"SMCtf{_props}": top_imbalance_flag,
-        f"SMCti{_props}": top_imbalance,
-        f"SMCtp{_props}": top_imbalance_pct,
-    }
-    df = DataFrame(data, index=close.index)
-
-    # Offset
-    if offset != 0:
-        df = df.shift(offset)
-
-    # Fill
-    if "fillna" in kwargs:
-        df.fillna(kwargs["fillna"], inplace=True)
-
-    # Name and Category
-    df.name = f"SMC{_props}"
-    df.category = "momentum"
-
-    return df
+    return finish(
+        columns, f"SMC{props}", "momentum", close.index, offset, kwargs
+    )

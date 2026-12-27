@@ -201,10 +201,6 @@ def test_stockstats():
     np.testing.assert_allclose(
         result.iloc[-1], [178.1714, 120.0364, 117.1488, 111.5195], atol=1e-4
     )
-    result = ta.ssl_channel(d.high.loc[:20110130], d.low.loc[:20110130], d.close.loc[:20110130], 10)
-    np.testing.assert_allclose(result.loc[[20110117, 20110128]], [
-        [12.806, 13.219, -1], [12.566, 12.914, -1]
-    ], atol=1e-6)
 
     d = DATA["supor"]
     np.testing.assert_allclose(
@@ -213,6 +209,30 @@ def test_stockstats():
     np.testing.assert_allclose(
         ta.dma(d.close).iloc[-3:, 0], [2.2743, 2.15, 2.078], atol=2e-3
     )
+
+
+# The formula of Robert Krausz
+@pytest.mark.parametrize("drift", [0, 1])
+@pytest.mark.parametrize("length", [3, 10])
+def test_ssl_channel(length, drift, talib):
+    highs, lows = LH.rolling(length).mean(), LL.rolling(length).mean()
+    trend, expected = 0, []
+    for i in range(LC.size):
+        if i >= drift and LC.iloc[i] > highs.iloc[i - drift]:
+            trend = 1
+        elif i >= drift and LC.iloc[i] < lows.iloc[i - drift]:
+            trend = -1
+        lines = [highs.iloc[i], lows.iloc[i]]
+        expected.append(
+            [*(lines if trend > 0 else lines[::-1]), trend] if trend
+            else [np.nan] * 3
+        )
+    result = ta.ssl_channel(LH, LL, LC, length, drift=drift)
+    assert result.iloc[:, 2].diff().abs().sum() > 50  # The trend changes
+    np.testing.assert_allclose(result, expected, rtol=1e-9)
+    if drift:
+        hilo = ta.hilo(LH, LL, LC, length, length, hold=False)
+        np.testing.assert_allclose(result.iloc[:, 1], hilo.iloc[:, 0], rtol=1e-9)
 
 
 def test_neutral_volume_ratio():
@@ -366,3 +386,42 @@ def test_new_options(talib):
     assert ta.rvi(c, std_length=10).name != ta.rvi(c).name
     nearest = ta.quantile(c, 21, q=0.5, method="nearest_rank")
     np.testing.assert_allclose(nearest, c.rolling(21).median(), rtol=1e-12)
+
+
+# The name was missing with an offset
+@pytest.mark.parametrize("offset", [1, -1])
+def test_mama_offset(offset, talib):
+    result = ta.mama(LC, talib=talib, offset=offset)
+    assert result.name == result.columns[0] == "MAMA_0.5_0.05"
+    assert result.category == "overlap"
+
+
+# It had empty columns if there are not enough bars for the slow average
+def test_amat_short():
+    assert ta.amat(LC.head(22), mamode="hma") is None
+
+
+# The lookback windows were calculated after the shift
+@pytest.mark.parametrize("offset", [2, -1, -3])
+def test_aobv_offset(offset):
+    kwargs = {"min_lookback": 4, "max_lookback": 6}
+    result = ta.aobv(LC, LV, offset=offset, **kwargs)
+    expected = ta.aobv(LC, LV, **kwargs).shift(offset)
+    assert result.equals(expected.astype(result.dtypes))
+
+
+# The signals were shifted twice
+@pytest.mark.parametrize("asmode", [False, True])
+@pytest.mark.parametrize("offset", [2, -3])
+def test_macd_signals_offset(offset, asmode, talib):
+    kwargs = {
+        "signal_indicators": True, "asmode": asmode, "talib": talib,
+        "xb": -0.5, "xseries": LC.diff()
+    }
+    result = ta.macd(LC, offset=offset, **kwargs)
+    expected = ta.macd(LC, **kwargs)
+    assert list(result.columns) == list(expected.columns)
+    assert len(result.columns) > 6
+    np.testing.assert_array_equal(
+        result.astype(float), expected.astype(float).shift(offset)
+    )

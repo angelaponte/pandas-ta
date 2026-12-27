@@ -11,27 +11,47 @@ from pandas_ta.utils import (
     v_series,
     v_talib
 )
+from pandas_ta.utils._result import finish
 
+
+def _balance(change: Series, length: Int, wilder: bool) -> Series | None:
+    """Rises minus falls relative to their total, from -1 to 1."""
+    totals = []
+    for part in (change.clip(lower=0), (-change).clip(lower=0)):
+        if wilder:
+            total = rma(part, length)
+            if total is None:
+                return None
+        else:
+            total = part.rolling(length).sum()
+        totals.append(total)
+
+    rises, falls = totals
+    return (rises - falls) / (rises + falls)
 
 
 def cmo(
-    close: Series, length: Int = None, scalar: IntFloat = None,
-    talib: bool = None, drift: Int = None,
-    offset: Int = None, **kwargs: DictLike
+    close: Series,
+    length: Int = None,
+    scalar: IntFloat = None,
+    talib: bool = None,
+    drift: Int = None,
+    offset: Int = None,
+    **kwargs: DictLike
 ) -> Series:
     """Chande Momentum Oscillator
 
     This indicator attempts to capture momentum.
 
     Sources:
+        * Tushar S. Chande and Stanley Kroll, "The New Technical Trader", 1994
         * [tradingtechnologies](https://www.tradingtechnologies.com/help/x-study/technical-indicator-definitions/chande-momentum-oscillator-cmo/)
-        * [tradingview](https://www.tradingview.com/script/hdrf0fXV-Variable-Index-Dynamic-Average-VIDYA/)
 
     Parameters:
         close (pd.Series): ```close``` Series
         scalar (float): Scalar. Default: ```100```
-        talib (bool): If installed, use TA Lib. Uses EMA if ```False```.
-            Default: ```True```
+        talib (bool): If installed, use TA Lib, which smooths like the RSI. If
+            ```False```, sums like Chande. Default: ```True```
         drift (int): Difference amount. Default: ```1```
         offset (int): Post shift. Default: ```0```
 
@@ -45,46 +65,25 @@ def cmo(
         * Overbought around 50
         * Oversold around -50.
     """
-    # Validate
     length = v_pos_default(length, 14)
     close = v_series(close, length + 1)
-
     if close is None:
-        return
+        return None
 
     scalar = v_scalar(scalar, 100)
-    mode_tal = v_talib(talib)
     drift = v_drift(drift)
-    offset = v_offset(offset)
+    wilder = v_talib(talib)
 
-    # Calculate
-    if Imports["talib"] and mode_tal and drift == 1:
+    if wilder and drift == 1 and Imports["talib"]:
         from talib import CMO
-        cmo = 0.01 * scalar * CMO(close, length)
+        result = CMO(close, length) * (scalar / 100)
     else:
-        mom = close.diff(drift)
-        positive = mom.copy().clip(lower=0)
-        negative = mom.copy().clip(upper=0).abs()
+        balance = _balance(close.diff(drift), length, wilder)
+        if balance is None:
+            return None
+        result = scalar * balance
 
-        if mode_tal:
-            pos_ = rma(positive, length)
-            neg_ = rma(negative, length)
-        else:
-            pos_ = positive.rolling(length).sum()
-            neg_ = negative.rolling(length).sum()
-
-        cmo = scalar * (pos_ - neg_) / (pos_ + neg_)
-
-    # Offset
-    if offset != 0:
-        cmo = cmo.shift(offset)
-
-    # Fill
-    if "fillna" in kwargs:
-        cmo.fillna(kwargs["fillna"], inplace=True)
-
-    # Name and Category
-    cmo.name = f"CMO_{length}"
-    cmo.category = "momentum"
-
-    return cmo
+    return finish(
+        result, f"CMO_{length}", "momentum", close.index, v_offset(offset),
+        kwargs
+    )

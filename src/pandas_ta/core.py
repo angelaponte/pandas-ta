@@ -2201,11 +2201,11 @@ class AnalysisIndicators(object):
             result = short_run(fast=fast, slow=slow, length=length, offset=offset, **kwargs)
             return self._post_process(result, **kwargs)
 
-    def ssl_channel(self, length=None, mamode=None, offset=None, **kwargs):
+    def ssl_channel(self, length=None, mamode=None, drift=None, offset=None, **kwargs):
         high = self._get_column(kwargs.pop("high", "high"))
         low = self._get_column(kwargs.pop("low", "low"))
         close = self._get_column(kwargs.pop("close", "close"))
-        result = ssl_channel(high=high, low=low, close=close, length=length, mamode=mamode, offset=offset, **kwargs)
+        result = ssl_channel(high=high, low=low, close=close, length=length, mamode=mamode, drift=drift, offset=offset, **kwargs)
         return self._post_process(result, **kwargs)
 
     def supertrend(self, length=None, multiplier=None, atr_mamode=None, offset=None, **kwargs):

@@ -1,15 +1,20 @@
 # -*- coding: utf-8 -*-
 from pandas import Series
+
 from pandas_ta._typing import DictLike, Int
 from pandas_ta.utils import v_offset, v_pos_default, v_series
+from pandas_ta.utils._result import finish
+
 from .decreasing import decreasing
 from .increasing import increasing
 
 
-
 def short_run(
-    fast: Series, slow: Series, length: Int = None,
-    offset: Int = None, **kwargs: DictLike
+    fast: Series,
+    slow: Series,
+    length: Int = None,
+    offset: Int = None,
+    **kwargs: DictLike
 ) -> Series:
     """Short Run
 
@@ -17,7 +22,6 @@ def short_run(
 
     Sources:
         * Kevin Johnson
-        * [tradingview](https://www.tradingview.com/script/Z2mq63fE-Trade-Archer-Moving-Averages-v1-4F/)
 
     Parameters:
         fast (pd.Series): ```fast``` Series.
@@ -32,35 +36,22 @@ def short_run(
     Returns:
         (pd.Series): 1 column
     """
-    # Validate
     length = v_pos_default(length, 2)
     fast = v_series(fast, length)
     slow = v_series(slow, length)
-
     if fast is None or slow is None:
-        return
+        return None
 
-    offset = v_offset(offset)
+    fast_down = decreasing(fast, length)
+    slow_down = decreasing(slow, length)
+    slow_up = increasing(slow, length)
+    if fast_down is None or slow_down is None or slow_up is None:
+        return None
 
-    # Calculate
-    dec = decreasing(fast, length)
+    # Up and down exclude each other, so their sum marks "the slow line moved"
+    slow_moved = (slow_down + slow_up) > 0
+    run = ((fast_down > 0) & slow_moved).astype("int64")
 
-    # potential top or top
-    pt = dec & increasing(slow, length)
-    # fast and slow are decreasing
-    bd = dec & decreasing(slow, length)
-    short_run = pt | bd
-
-    # Offset
-    if offset != 0:
-        short_run = short_run.shift(offset)
-
-    # Fill
-    if "fillna" in kwargs:
-        short_run.fillna(kwargs["fillna"], inplace=True)
-
-    # Name and Category
-    short_run.name = f"SR_{length}"
-    short_run.category = "trend"
-
-    return short_run
+    return finish(
+        run, f"SR_{length}", "trend", fast.index, v_offset(offset), kwargs
+    )

@@ -1,12 +1,11 @@
 # -*- coding: utf-8 -*-
-from numpy import isnan, nan, zeros_like
 from numba import njit
+from numpy import empty, isnan, nan
 from pandas import DataFrame, Series
-from pandas_ta._typing import Array, DictLike, Int, IntFloat
+from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.momentum import rsi
-from pandas_ta.volatility import atr
-from pandas_ta.volume.mfi import mfi
 from pandas_ta.utils import (
+    v_lowerbound,
     v_mamode,
     v_offset,
     v_pos_default,
@@ -14,28 +13,29 @@ from pandas_ta.utils import (
     v_str,
     v_talib
 )
-
+from pandas_ta.utils._result import finish
+from pandas_ta.utils._windows import v_sizes
+from pandas_ta.volatility import atr
+from pandas_ta.volume.mfi import mfi
 
 
 @njit(cache=True)
-def nb_alpha(low_atr, high_atr, momo_threshold):
-    m = momo_threshold.size
-    result = zeros_like(low_atr)
-
-    for i in range(1, m):
-        if momo_threshold[i]:
-            if low_atr[i] < result[i - 1]:
-                result[i] = result[i - 1]
-            else:
-                result[i] = low_atr[i]
+def _momentum_ratchet(strong, support, resistance):
+    line = empty(strong.size)
+    line[0] = nan
+    limit = 0.0
+    for t in range(1, strong.size):
+        # A missing limit or level fails the comparison: the level stays.
+        if strong[t]:
+            level = support[t]
+            if limit > level:
+                level = limit
         else:
-            if high_atr[i] > result[i - 1]:
-                result[i] = result[i - 1]
-            else:
-                result[i] = high_atr[i]
-    result[0] = nan
-
-    return result
+            level = resistance[t]
+            if limit < level:
+                level = limit
+        line[t] = limit = level
+    return line
 
 
 def alphatrend(
@@ -45,14 +45,13 @@ def alphatrend(
     threshold: IntFloat = None, lag: Int = None,
     mamode: str = None, talib: bool = None,
     offset: Int = None, **kwargs: DictLike
-):
+) -> DataFrame:
     """Alpha Trend
 
     This indicator attempts to filter sideways movement for accurate signals.
 
     Sources:
-        * [OnlyFibonacci](https://github.com/OnlyFibonacci/AlgoSeyri/blob/main/alphaTrendIndicator.py)
-        * [tradingview](https://www.tradingview.com/script/o50NYLAZ-AlphaTrend/)
+        * The idea is by the TradingView author KivancOzbilgic
 
     Parameters:
         open_ (pd.Series): ```open``` Series
@@ -76,86 +75,58 @@ def alphatrend(
     Returns:
         (pd.DataFrame): 2 columns
     """
-    # Validate
-    length = v_pos_default(length, 14)
-    open_ = v_series(open_, length)
-    high = v_series(high, length)
-    low = v_series(low, length)
-    close = v_series(close, length)
-
-    if open_ is None or high is None or low is None or close is None:
-        return
-
-    _src = {"open": open_, "high": high, "low": low, "close": close}
-    src = v_str(src, "close")
-    src = src if src in _src.keys() else "close"
-
+    length = int(v_lowerbound(length, 1, 14, strict=False))
+    lag = int(v_lowerbound(lag, 1, 2, strict=False))
     multiplier = v_pos_default(multiplier, 1)
     threshold = v_pos_default(threshold, 50)
-    lag = v_pos_default(lag, 2)
-
     mamode = v_mamode(mamode, "sma")
-    mode_tal = v_talib(talib)
+    talib = v_talib(talib)
     offset = v_offset(offset)
 
-    if volume is not None:
+    prices = {
+        "open": v_series(open_, length),
+        "high": v_series(high, length),
+        "low": v_series(low, length),
+        "close": v_series(close, length)
+    }
+    if any(price is None for price in prices.values()):
+        return None
+    high, low, close = prices["high"], prices["low"], prices["close"]
+
+    if volume is None:
+        source = prices.get(v_str(src, "close"), close)
+        momentum = rsi(close=source, length=length, talib=talib)
+    else:
         volume = v_series(volume)
         if volume is None:
-            return
-
-    # Calculate
-    atr_ = atr(
-        high=high, low=low, close=close, length=length,
-        mamode=mamode, talib=mode_tal
-    )
-
-    if atr_ is None or all(isnan(atr_)):
-        return
-
-    lower_atr = low - atr_ * multiplier
-    upper_atr = high + atr_ * multiplier
-
-    momo = None
-    if volume is None:
-        momo = rsi(close=_src[src], length=length, talib=mode_tal)
-    else:
-        momo = mfi(
+            return None
+        momentum = mfi(
             high=high, low=low, close=close, volume=volume,
-            length=length, talib=mode_tal
+            length=length, talib=talib
         )
+    if momentum is None:
+        return None
 
-    if momo is None:
-        return
+    true_range = atr(
+        high=high, low=low, close=close, length=length,
+        mamode=mamode, talib=talib
+    )
+    if true_range is None or true_range.isna().all():
+        return None
 
-    np_upper_atr, np_lower_atr = upper_atr.to_numpy(), lower_atr.to_numpy()
+    distance = multiplier * true_range.to_numpy(dtype=float)
+    strong = momentum.to_numpy(dtype=float) >= threshold
+    support, resistance = low.to_numpy() - distance, high.to_numpy() + distance
+    v_sizes(strong, support, resistance)
+    line = _momentum_ratchet(strong, support, resistance)
+    # The lagged column has values only if the line has some before the end.
+    if isnan(line[:-lag]).all():
+        return None
 
-    at = nb_alpha(np_lower_atr, np_upper_atr, momo.to_numpy() >= threshold)
-    at = Series(at, index=close.index)
-
-    atl = at.shift(lag)
-
-    if all(isnan(at)) or all(isnan(atl)):
-        return  # Emergency Break
-
-    # Offset
-    if offset != 0:
-        at = at.shift(offset)
-        atl = atl.shift(offset)
-
-    # Fill
-    if "fillna" in kwargs:
-        at.fillna(kwargs["fillna"], inplace=True)
-        atl.fillna(kwargs["fillna"], inplace=True)
-
-    # Name and Category
-    _props = f"_{length}_{multiplier}_{threshold}"
-    at.name = f"ALPHAT{_props}"
-    atl.name = f"ALPHATl{_props}_{lag}"
-    at.category = atl.category = "trend"
-
-    data = {at.name: at, atl.name: atl}
-    df = DataFrame(data, index=close.index)
-    df.name = at.name
-    df.category = at.category
-
-    return df
+    params = f"{length}_{multiplier}_{threshold}"
+    name = f"ALPHAT_{params}"
+    data = {
+        name: line,
+        f"ALPHATl_{params}_{lag}": Series(line, index=high.index).shift(lag)
+    }
+    return finish(data, name, "trend", high.index, offset, kwargs)

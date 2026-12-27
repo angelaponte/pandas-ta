@@ -1,31 +1,62 @@
 # -*- coding: utf-8 -*-
-from numpy import nan
+import numpy as np
 from pandas import DataFrame, Series
+
 from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.overlap import ema, linreg, sma
-from pandas_ta.trend import decreasing, increasing
 from pandas_ta.utils import (
-    simplify_columns,
-    unsigned_differences,
     v_bool,
     v_mamode,
     v_offset,
     v_pos_default,
-    v_series
+    v_series,
 )
+from pandas_ta.utils._result import finish
 from pandas_ta.volatility import bbands, kc
+
 from .mom import mom
 
 
+def _state_column(state, blank, asint):
+    """The booleans in the requested dtype, the first ``blank`` missing."""
+    if blank < 1:
+        return state.astype("int64") if asint else state
+    column = state.astype("float64" if asint else object)
+    column[:blank] = np.nan
+    return column
+
+
+def _slope_columns(z):
+    """The values of z, separated by their direction and their sign."""
+    before = z.shift(1)
+    up, down = z > before, z < before
+    above, below = z > 0, z < 0
+    conditions = {
+        "SQZ_INC": up & (above | below),
+        "SQZ_DEC": down & (above | below),
+        "SQZ_PINC": up & above,
+        "SQZ_PDEC": down & above,
+        "SQZ_NDEC": down & below,
+        "SQZ_NINC": up & below,
+    }
+    return {name: z.where(shown) for name, shown in conditions.items()}
+
 
 def squeeze(
-    high: Series, low: Series, close: Series,
-    bb_length: Int = None, bb_std: IntFloat = None,
-    kc_length: Int = None, kc_scalar: IntFloat = None,
-    mom_length: Int = None, mom_smooth: Int = None,
-    use_tr: bool = None, mamode: str = None,
+    high: Series,
+    low: Series,
+    close: Series,
+    bb_length: Int = None,
+    bb_std: IntFloat = None,
+    kc_length: Int = None,
+    kc_scalar: IntFloat = None,
+    mom_length: Int = None,
+    mom_smooth: Int = None,
+    use_tr: bool = None,
+    mamode: str = None,
     prenan: bool = None,
-    offset: Int = None, **kwargs: DictLike
+    offset: Int = None,
+    **kwargs: DictLike
 ) -> DataFrame:
     """Squeeze
 
@@ -33,10 +64,9 @@ def squeeze(
     identify momentum using volatility.
 
     Sources:
-        * "Mastering the Trade" (chapter 11), John Carter
+        * John F. Carter, "Mastering the Trade", chapter 11
         * [thinkorswim](https://tlc.thinkorswim.com/center/reference/Tech-Indicators/studies-library/T-U/TTM-Squeeze)
         * [tradestation](https://tradestation.tradingappstore.com/products/TTMSqueeze)
-        * [tradingview](https://www.tradingview.com/scripts/lazybear/)
 
     Parameters:
         high (pd.Series): ```high``` Series
@@ -56,7 +86,9 @@ def squeeze(
     Other Parameters:
         tr (bool): Alias of ```use_tr```. Overrides it when both are set.
         asint (bool): Returns as ```Int```. Default: ```True```
-        lazybear (value): LazyBear's TradingView. Default: ```False```
+        lazybear (value): The momentum is a linear regression of the close
+            minus the average of its range and its moving average, as in
+            the TradingView script of LazyBear. Default: ```False```
         detailed (value): Extra detailed. Default: ```False```
         fillna (value): ```pd.DataFrame.fillna(value)```
 
@@ -69,142 +101,77 @@ def squeeze(
         * Increasing: ```kc``` and ```bbands``` difference increases
         * Decreasing: ```kc``` and ```bbands```  difference decreases
     """
-    # Validate
     bb_length = v_pos_default(bb_length, 20)
     kc_length = v_pos_default(kc_length, 20)
     mom_length = v_pos_default(mom_length, 12)
     mom_smooth = v_pos_default(mom_smooth, 6)
-    _length = max(bb_length, kc_length, mom_length, mom_smooth) + 1
-    high = v_series(high, _length)
-    low = v_series(low, _length)
-    close = v_series(close, _length)
-
+    minimum = max(bb_length, kc_length, mom_length, mom_smooth) + 1
+    high = v_series(high, minimum)
+    low = v_series(low, minimum)
+    close = v_series(close, minimum)
     if high is None or low is None or close is None:
-        return
+        return None
 
     bb_std = v_pos_default(bb_std, 2.0)
     kc_scalar = v_pos_default(kc_scalar, 1.5)
+    true_range = bool(kwargs.get("tr", v_bool(use_tr, True)))
     mamode = v_mamode(mamode, "sma")
     prenan = v_bool(prenan, False)
     offset = v_offset(offset)
+    asint = kwargs.get("asint", True)
+    lazybear = kwargs.get("lazybear", False)
 
-    use_tr = kwargs.pop("tr", v_bool(use_tr, True))
-    asint = kwargs.pop("asint", True)
-    detailed = kwargs.pop("detailed", False)
-    lazybear = kwargs.pop("lazybear", False)
-
-    # Calculate
-    bbd = bbands(
+    bands = bbands(
         close, length=bb_length, lower_std=bb_std, upper_std=bb_std,
         mamode=mamode
     )
-    kch = kc(
+    channel = kc(
         high, low, close, length=kc_length, scalar=kc_scalar,
-        mamode=mamode, tr=use_tr
+        mamode=mamode, tr=true_range
     )
-    if bbd is None or kch is None:
-        return  # Not enough data
-
-    # Simplify KC and BBAND column names for dynamic access
-    bbd.columns = simplify_columns(bbd)
-    kch.columns = simplify_columns(kch)
+    if bands is None or channel is None:
+        return None
 
     if lazybear:
-        highest_high = high.rolling(kc_length).max()
-        lowest_low = low.rolling(kc_length).min()
-        avg_ = 0.5 * (0.5 * (highest_high + lowest_low) + kch.b)
-
-        squeeze = linreg(close - avg_, length=kc_length)
-
+        top = high.rolling(kc_length).max().to_numpy()
+        bottom = low.rolling(kc_length).min().to_numpy()
+        basis = channel.iloc[:, 1].to_numpy()
+        fair = 0.5 * (0.5 * (top + bottom) + basis)
+        momentum = linreg(close - fair, length=kc_length)
     else:
-        momo = mom(close, length=mom_length)
-        if mamode.lower() == "ema":
-            squeeze = ema(momo, length=mom_smooth)
-        else:  # "sma"
-            squeeze = sma(momo, length=mom_smooth)
+        momentum = mom(close, length=mom_length)
+        if momentum is not None:
+            average = ema if mamode.lower() == "ema" else sma
+            momentum = average(momentum, length=mom_smooth)
+    if momentum is None:
+        return None
 
-    # Classify Squeezes
-    squeeze_on = (bbd.l > kch.l) & (bbd.u < kch.u)
-    squeeze_off = (bbd.l < kch.l) & (bbd.u > kch.u)
-    no_squeeze = ~squeeze_on & ~squeeze_off
+    bb_low, bb_high = (bands.iloc[:, i].to_numpy() for i in (0, 2))
+    kc_low, kc_high = (channel.iloc[:, i].to_numpy() for i in (0, 2))
+    inside = (bb_low > kc_low) & (bb_high < kc_high)
+    outside = (bb_low < kc_low) & (bb_high > kc_high)
 
-    if asint:
-        squeeze_on = squeeze_on.astype(int)
-        squeeze_off = squeeze_off.astype(int)
-        no_squeeze = no_squeeze.astype(int)
-
-    if prenan:
-        nanlength = max(bb_length, kc_length) - 2
-        squeeze_on = squeeze_on.astype(float if asint else object)
-        squeeze_on.iloc[:nanlength] = nan
-        squeeze_off = squeeze_off.astype(float if asint else object)
-        squeeze_off.iloc[:nanlength] = nan
-        no_squeeze = no_squeeze.astype(float if asint else object)
-        no_squeeze.iloc[:nanlength] = nan
-
-    # Offset
-    if offset != 0:
-        squeeze = squeeze.shift(offset)
-        squeeze_on = squeeze_on.shift(offset)
-        squeeze_off = squeeze_off.shift(offset)
-        no_squeeze = no_squeeze.shift(offset)
-
-    # Fill
-    if "fillna" in kwargs:
-        squeeze.fillna(kwargs["fillna"], inplace=True)
-        squeeze_on.fillna(kwargs["fillna"], inplace=True)
-        squeeze_off.fillna(kwargs["fillna"], inplace=True)
-        no_squeeze.fillna(kwargs["fillna"], inplace=True)
-
-    # Name and Category
-    _props = "" if use_tr else "hlr"
-    _props += f"_{bb_length}_{bb_std}_{kc_length}_{kc_scalar}"
-    _props += "_LB" if lazybear else ""
-    squeeze.name = f"SQZ{_props}"
-
+    source = "" if true_range else "hlr"
+    variant = "_LB" if lazybear else ""
+    name = (
+        f"SQZ{source}_{bb_length}_{bb_std}_{kc_length}_{kc_scalar}{variant}"
+    )
+    blank = max(bb_length, kc_length) - 2 if prenan else 0
     data = {
-        squeeze.name: squeeze,
-        f"SQZ_ON": squeeze_on,
-        f"SQZ_OFF": squeeze_off,
-        f"SQZ_NO": no_squeeze
+        name: momentum,
+        "SQZ_ON": _state_column(inside, blank, asint),
+        "SQZ_OFF": _state_column(outside, blank, asint),
+        "SQZ_NO": _state_column(~(inside | outside), blank, asint),
     }
-    df = DataFrame(data, index=close.index)
-    df.name = squeeze.name
-    df.category = squeeze.category = "momentum"
+    result = finish(data, name, "momentum", close.index, offset, kwargs)
 
-    # More Detail
-    if detailed:
-        # Compared to the prior bar, which may have the opposite sign
-        inc, dec = unsigned_differences(squeeze, asint=True)
-        pos, neg = (squeeze >= 0).astype(int), (squeeze < 0).astype(int)
+    if kwargs.get("detailed", False):
+        # The momentum is already shifted here, so no second offset
+        details = finish(
+            _slope_columns(result[name]), name, "momentum", close.index, 0,
+            kwargs
+        )
+        for column in details.columns:
+            result[column] = details[column]
 
-        pos_inc, pos_dec = pos * inc * squeeze, pos * dec * squeeze
-        neg_inc, neg_dec = neg * inc * squeeze, neg * dec * squeeze
-
-        pos_inc.replace(0, nan, inplace=True)
-        pos_dec.replace(0, nan, inplace=True)
-        neg_dec.replace(0, nan, inplace=True)
-        neg_inc.replace(0, nan, inplace=True)
-
-        sqz_inc = squeeze * increasing(squeeze)
-        sqz_dec = squeeze * decreasing(squeeze)
-        sqz_inc.replace(0, nan, inplace=True)
-        sqz_dec.replace(0, nan, inplace=True)
-
-        # Handle fills
-        if "fillna" in kwargs:
-            sqz_inc.fillna(kwargs["fillna"], inplace=True)
-            sqz_dec.fillna(kwargs["fillna"], inplace=True)
-            pos_inc.fillna(kwargs["fillna"], inplace=True)
-            pos_dec.fillna(kwargs["fillna"], inplace=True)
-            neg_dec.fillna(kwargs["fillna"], inplace=True)
-            neg_inc.fillna(kwargs["fillna"], inplace=True)
-
-        df[f"SQZ_INC"] = sqz_inc
-        df[f"SQZ_DEC"] = sqz_dec
-        df[f"SQZ_PINC"] = pos_inc
-        df[f"SQZ_PDEC"] = pos_dec
-        df[f"SQZ_NDEC"] = neg_dec
-        df[f"SQZ_NINC"] = neg_inc
-
-    return df
+    return result

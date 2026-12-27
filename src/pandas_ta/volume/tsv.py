@@ -1,36 +1,35 @@
 # -*- coding: utf-8 -*-
-from numpy import isnan
+from sys import float_info
+
 from pandas import DataFrame, Series
+
 from pandas_ta._typing import DictLike, Int
 from pandas_ta.ma import ma
 from pandas_ta.utils import (
-    signed_series,
-    v_drift,
-    v_mamode,
-    v_pos_default,
-    v_offset,
-    v_series,
-    zero
+    v_drift, v_mamode, v_offset, v_pos_default, v_series
 )
-
+from pandas_ta.utils._result import finish
 
 
 def tsv(
-    close: Series, volume: Series,
-    length: Int = None, signal: Int = None,
-    mamode: str = None, drift: Int = None,
-    offset: Int = None, **kwargs: DictLike
+    close: Series,
+    volume: Series,
+    length: Int = None,
+    signal: Int = None,
+    mamode: str = None,
+    drift: Int = None,
+    offset: Int = None,
+    **kwargs: DictLike
 ) -> DataFrame:
-    """Time Segmented Value
+    """Time Segmented Volume
 
     This indicator, by Worden Brothers Inc., attempts to quantify the amount
     of money flowing at various time segments of price and time; similar to
     On Balance Volume.
 
     Sources:
+        * Worden Brothers, Inc.
         * [tc2000](https://help.tc2000.com/m/69404/l/747088-time-segmented-volume)
-        * [tradingview](https://www.tradingview.com/script/6GR4ht9X-Time-Segmented-Volume/)
-        * [usethinkscript](https://usethinkscript.com/threads/time-segmented-volume-for-thinkorswim.519/)
 
     Parameters:
         close (pd.Series): ```close``` Series
@@ -51,56 +50,41 @@ def tsv(
         * The zero line is called the baseline.
         * Entries and exits signals occur when crossing the baseline.
     """
-    # Validate
     length = v_pos_default(length, 18)
     signal = v_pos_default(signal, 10)
-    _length = max(length, signal) + 1
-    close = v_series(close, _length)
-
-    if close is None:
-        return
-
     mamode = v_mamode(mamode, "sma")
     drift = v_drift(drift)
-    offset = v_offset(offset)
+    close = v_series(close, max(length, signal) + 1)
+    volume = v_series(volume)
+    if close is None or volume is None:
+        return None
 
-    # Calculate
-    signed_volume = volume * signed_series(close, 1)     # > 0
-    signed_volume[signed_volume < 0] = -signed_volume    # < 0
-    signed_volume = signed_volume.apply(zero)            # ~ 0
-    cvd = signed_volume * close.diff(drift)
+    size = volume.abs()
+    size = size.mask(size < float_info.epsilon, 0.0)
+    change = close.diff(drift)
+    previous = close.shift(1)
 
-    tsv = cvd.rolling(length).sum()
-    if all(isnan(tsv)):
-        return  # Emergency Break
+    # Bar 0 has no previous close, there only the change decides
+    unknown = previous.isna()
+    unknown.iloc[0] = False
+    unknown |= change.isna() | size.isna()
 
-    signal_ = ma(mamode, tsv, length=signal)
-    if signal_ is None:
-        return  # Not enough data
-    ratio = tsv / signal_
+    flow = (size * change).mask(close == previous, 0.0).mask(unknown)
+    total = flow.rolling(length).sum()
+    if total.isna().all():
+        return None
 
-    # Offset
-    if offset != 0:
-        tsv = tsv.shift(offset)
-        signal_ = signal_.shift(offset)
-        ratio = ratio.shift(offset)
+    average = ma(mamode, total, length=signal)
+    if average is None:
+        return None
 
-    # Fill
-    if "fillna" in kwargs:
-        tsv.fillna(kwargs["fillna"], inplace=True)
-        signal_.fillna(kwargs["fillna"], inplace=True)
-        ratio.fillna(kwargs["fillna"], inplace=True)
-
-    # Name and Category
-    _props = f"_{length}_{signal}"
-    tsv.name = f"TSV{_props}"
-    signal_.name = f"TSVs{_props}"
-    ratio.name = f"TSVr{_props}"
-    tsv.category = signal_.category = ratio.category = "volume"
-
-    data = {tsv.name: tsv, signal_.name: signal_, ratio.name: ratio}
-    df = DataFrame(data, index=close.index)
-    df.name = f"TSV{_props}"
-    df.category = tsv.category
-
-    return df
+    suffix = f"_{length}_{signal}"
+    columns = {
+        f"TSV{suffix}": total,
+        f"TSVs{suffix}": average,
+        f"TSVr{suffix}": total / average,
+    }
+    return finish(
+        columns, f"TSV{suffix}", "volume", close.index,
+        v_offset(offset), kwargs
+    )

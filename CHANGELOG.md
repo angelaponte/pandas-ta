@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.5.8 - 2026-12-27
+
+Indicators written again from published formulas.
+
+### Changed
+
+* 27 indicators that linked to a TradingView script, most of them with an unclear license, are written again without using existing code. Each one comes from a specification with only the formula, the parameters and the names of the results: `alphatrend`, `amat`, `aobv`, `cdl_inside`, `cmo`, `hilo`, `inertia`, `kama`, `long_run`, `macd`, `mama`, `qqe`, `rvi`, `short_run`, `sinwma`, `smc`, `smi`, `squeeze`, `squeeze_pro`, `ssf`, `ssf3`, `ssl_channel`, `thermo`, `tmo`, `tsv`, `vhm` and `vidya`. The specifications, and how it was done, are in [docs/cleanroom](docs/cleanroom/README.md). The results are the same as in 0.5.7, except for `ssl_channel` and the fixes below. Their documentation names the published sources.
+* `ssl_channel` uses the published formula of the Gann HiLo Activator by Robert Krausz (1998). By default, it compares the close with the averages of the previous bar, as published and like `hilo`, so the trend can change on another bar than in 0.5.7. For the results of 0.5.7 use `drift=0`.
+* `vidya` is about 8 times faster and `tsv` about 4 times.
+
+### Fixed
+
+* `macd` with `signal_indicators=True` and an `offset` shifted the columns of the signals twice.
+* `mama` has its name and category also with an `offset`.
+* `amat` returns `None` if there are not enough bars for one of its averages, instead of empty columns.
+* `aobv` with a negative `offset` does not lose the first values of the lowest and highest OBV.
+
 ## 0.5.7 - 2026-12-27
 
 Indicators from other open source packages, and support for Polars.

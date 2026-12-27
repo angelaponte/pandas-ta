@@ -231,7 +231,7 @@ Every indicator is a function, `ta.name()`, and a method of a DataFrame, `df.ta.
 | `rwi` | Random Walk Index |
 | `sarext` | Parabolic SAR - Extended |
 | `short_run` | Short Run |
-| `ssl_channel` | SSL Channel |
+| `ssl_channel` | SSL Channel: both lines of the Gann HiLo Activator |
 | `swings` | Swing Highs and Lows, with their trend |
 | `trendflex` | Trendflex |
 | `tsignals` | Trend Signals |
@@ -299,7 +299,7 @@ Every indicator is a function, `ta.name()`, and a method of a DataFrame, `df.ta.
 | `pvt` | Price-Volume Trend |
 | `rvol` | Relative Volume |
 | `sobv` | Smoothed On-Balance Volume |
-| `tsv` | Time Segmented Value |
+| `tsv` | Time Segmented Volume |
 | `vfi` | Volume Flow Indicator |
 | `vhm` | Volume Heatmap |
 | `vosc` | Volume Oscillator |

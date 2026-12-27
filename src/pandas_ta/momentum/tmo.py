@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
-from numpy import isnan, zeros
+from numpy import zeros
 from pandas import DataFrame, Series
-
 from pandas_ta._typing import DictLike, Int
 from pandas_ta.ma import ma
 from pandas_ta.utils import (
@@ -12,21 +11,28 @@ from pandas_ta.utils import (
     v_pos_default,
     v_series
 )
+from pandas_ta.utils._result import finish
 
 
 def tmo(
-    open_: Series, close: Series,
-    tmo_length: Int = None, calc_length: Int = None, smooth_length: Int = None,
-    momentum: bool = None, normalize: bool = None, exclusive: bool = None,
-    mamode: str = None, offset: Int = None, **kwargs: DictLike,
+    open_: Series,
+    close: Series,
+    tmo_length: Int = None,
+    calc_length: Int = None,
+    smooth_length: Int = None,
+    momentum: bool = None,
+    normalize: bool = None,
+    exclusive: bool = None,
+    mamode: str = None,
+    offset: Int = None,
+    **kwargs: DictLike
 ) -> DataFrame:
     """True Momentum Oscillator
 
     This indicator attempts to quantify momentum.
 
     Sources:
-        * [tradingview A](https://www.tradingview.com/script/VRwDppqd-True-Momentum-Oscillator/)
-        * [tradingview B](https://www.tradingview.com/script/65vpO7T5-True-Momentum-Oscillator-Universal-Edition/)
+        * The thinkorswim study "TMO True Momentum Oscillator" by Mobius, 2018
 
     Parameters:
         open_ (pd.Series): ```open``` Series
@@ -47,84 +53,46 @@ def tmo(
     Returns:
         (pd.DataFrame): 4 columns
     """
-    # Validate
     tmo_length = v_pos_default(tmo_length, 14)
     calc_length = v_pos_default(calc_length, 5)
     smooth_length = v_pos_default(smooth_length, 3)
-    _length = max(tmo_length, calc_length, smooth_length)
-
-    open_ = v_series(open_, _length)
-    close = v_series(close, _length)
-    offset = v_offset(offset)
-
-    if "length" in kwargs:
-        kwargs.pop("length")
-
+    minimum = max(tmo_length, calc_length, smooth_length)
+    open_ = v_series(open_, minimum)
+    close = v_series(close, minimum)
     if open_ is None or close is None:
         return None
 
     mamode = v_mamode(mamode, "ema")
-    compute_momentum = v_bool(momentum, False)
-    normalize_signal = v_bool(normalize, False)
-    exclusive = v_bool(exclusive, True)
-
-    signed_diff_sum = sum_signed_rolling_deltas(
-        open_, close, tmo_length, exclusive=exclusive
+    stage = sum_signed_rolling_deltas(
+        open_, close, tmo_length, exclusive=v_bool(exclusive, True)
     )
-    if all(isnan(signed_diff_sum)):
-        return None  # Emergency Break
+    if stage is None or stage.isna().all():
+        return None
 
-    initial_ma = ma(mamode, signed_diff_sum, length=calc_length)
-    if initial_ma is None or all(isnan(initial_ma)):
-        return None  # Emergency Break
+    # Each average is taken of the one before it.
+    stages = []
+    for period in (calc_length, smooth_length, smooth_length):
+        stage = ma(mamode, stage, length=period)
+        if stage is None or stage.isna().all():
+            return None
+        stages.append(stage)
+    main, smooth = stages[1:]
 
-    main = ma(mamode, initial_ma, length=smooth_length)
-    if main is None or all(isnan(main)):
-        return None  # Emergency Break
-
-    smooth = ma(mamode, main, length=smooth_length)
-    if smooth is None or all(isnan(smooth)):
-        return None  # Emergency Break
-
-    if compute_momentum:
-        mom_main = main - main.shift(tmo_length)
-        mom_smooth = smooth - smooth.shift(tmo_length)
+    if v_bool(momentum, False):
+        main_change = main.diff(tmo_length)
+        smooth_change = smooth.diff(tmo_length)
     else:
-        zero_array = zeros(main.size)
-        mom_main = Series(zero_array, index=main.index)
-        mom_smooth = Series(zero_array, index=smooth.index)
+        main_change = zeros(close.size)
+        smooth_change = zeros(close.size)
 
-    # Offset
-    if offset != 0:
-        main = main.shift(offset)
-        smooth = smooth.shift(offset)
-        mom_main = mom_main.shift(offset)
-        mom_smooth = mom_smooth.shift(offset)
-
-    # Fill
-    if "fillna" in kwargs:
-        main.fillna(kwargs["fillna"], inplace=True)
-        smooth.fillna(kwargs["fillna"], inplace=True)
-        mom_main.fillna(kwargs["fillna"], inplace=True)
-        mom_smooth.fillna(kwargs["fillna"], inplace=True)
-
-    # Name and Category
-    _props = f"_{tmo_length}_{calc_length}_{smooth_length}"
-    main.name = f"TMO{_props}"
-    smooth.name = f"TMOs{_props}"
-    mom_main.name = f"TMOM{_props}"
-    mom_smooth.name = f"TMOMs{_props}"
-    main.category = smooth.category = "momentum"
-    mom_main.category = mom_smooth.category = main.category
-
-    data = {
-        main.name: main,
-        smooth.name: smooth,
-        mom_main.name: mom_main,
-        mom_smooth.name: mom_smooth,
+    suffix = f"_{tmo_length}_{calc_length}_{smooth_length}"
+    columns = {
+        f"TMO{suffix}": main,
+        f"TMOs{suffix}": smooth,
+        f"TMOM{suffix}": main_change,
+        f"TMOMs{suffix}": smooth_change,
     }
-    df = DataFrame(data, index=close.index)
-    df.name = f"TMO{_props}"
-    df.category = main.category
-
-    return df
+    return finish(
+        columns, f"TMO{suffix}", "momentum", close.index, v_offset(offset),
+        kwargs
+    )

@@ -1,5 +1,4 @@
 # -*- coding: utf-8 -*-
-from numpy import isnan
 from pandas import Series
 from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.overlap import linreg
@@ -12,16 +11,23 @@ from pandas_ta.utils import (
     v_scalar,
     v_series
 )
+from pandas_ta.utils._result import finish
 from pandas_ta.volatility import rvi
 
 
-
 def inertia(
-    close: Series, high: Series = None, low: Series = None,
-    length: Int = None, rvi_length: Int = None, scalar: IntFloat = None,
-    refined: bool = None, thirds: bool = None,
-    drift: Int = None, mamode: str = None,
-    offset: Int = None, **kwargs: DictLike
+    close: Series,
+    high: Series = None,
+    low: Series = None,
+    length: Int = None,
+    rvi_length: Int = None,
+    scalar: IntFloat = None,
+    refined: bool = None,
+    thirds: bool = None,
+    drift: Int = None,
+    mamode: str = None,
+    offset: Int = None,
+    **kwargs: DictLike
 ) -> Series:
     """Inertia
 
@@ -29,9 +35,9 @@ def inertia(
     MA.
 
     Sources:
-        * Donald Dorsey, some article in September, 1995.
+        * Donald Dorsey, "Refining the Relative Volatility Index", Stocks &
+            Commodities V13:9, 1995
         * [sierrachart](https://www.sierrachart.com/index.php?page=doc/StudiesReference.php&ID=285&Name=Inertia)
-        * [tradingview](https://www.tradingview.com/script/mLZJqxKn-Relative-Volatility-Index/)
 
     Parameters:
         high (pd.Series): ```high``` Series
@@ -55,64 +61,36 @@ def inertia(
         * Negative Inertia when less than 50.
         * Positive Inertia when greater than 50.
     """
-    # Validate
     length = v_pos_default(length, 20)
     rvi_length = v_pos_default(rvi_length, 14)
-    _length = 2 * max(length, rvi_length) - min(length, rvi_length) // 2 - 1
-    close = v_series(close, _length)
-
-    if close is None:
-        return
-
     refined = v_bool(refined, False)
-    thirds = v_bool(thirds, False)
+    thirds = v_bool(thirds, False) and not refined
 
+    shorter, longer = sorted((length, rvi_length))
+    minimum = 2 * longer - shorter // 2 - 1
+
+    close = v_series(close, minimum)
+    if close is None:
+        return None
     if refined or thirds:
-        high = v_series(high, _length)
-        low = v_series(low, _length)
+        high, low = v_series(high, minimum), v_series(low, minimum)
         if high is None or low is None:
-            return
+            return None
 
-    scalar = v_scalar(scalar, 100)
-    mamode = v_mamode(mamode, "ema")
-    drift = v_drift(drift)
-    offset = v_offset(offset)
+    volatility = rvi(
+        close, high=high, low=low, length=rvi_length,
+        scalar=v_scalar(scalar, 100), refined=refined, thirds=thirds,
+        mamode=v_mamode(mamode, "ema"), drift=v_drift(drift)
+    )
+    if volatility is None or volatility.isna().all():
+        return None
 
-    # Calculate
-    if refined:
-        _mode = "r"
-        rvi_ = rvi(
-                    close, high=high, low=low, length=rvi_length,
-                    scalar=scalar, refined=refined, mamode=mamode, drift=drift
-                )
-    elif thirds:
-        _mode = "t"
-        rvi_ = rvi(
-                    close, high=high, low=low, length=rvi_length,
-                    scalar=scalar, thirds=thirds, mamode=mamode, drift=drift
-                )
-    else:
-        _mode = ""
-        rvi_ = rvi(close, length=rvi_length, scalar=scalar, mamode=mamode, drift=drift)
+    line_end = linreg(volatility, length=length)
+    if line_end is None or line_end.isna().all():
+        return None
 
-    if rvi_ is None or all(isnan(rvi_)):
-        return  # Emergency Break
-
-    inertia = linreg(rvi_, length=length)
-    if inertia is None or all(isnan(inertia)):
-        return  # Emergency Break
-
-    # Offset
-    if offset != 0:
-        inertia = inertia.shift(offset)
-
-    # Fill
-    if "fillna" in kwargs:
-        inertia.fillna(kwargs["fillna"], inplace=True)
-
-    # Name and Category
-    _props = f"_{length}_{rvi_length}"
-    inertia.name = f"INERTIA{_mode}{_props}"
-    inertia.category = "momentum"
-
-    return inertia
+    variant = "r" if refined else "t" if thirds else ""
+    return finish(
+        line_end, f"INERTIA{variant}_{length}_{rvi_length}", "momentum",
+        close.index, v_offset(offset), kwargs
+    )

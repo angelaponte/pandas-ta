@@ -1,19 +1,27 @@
 # -*- coding: utf-8 -*-
 from pandas import DataFrame, Series
+
 from pandas_ta._typing import DictLike, Int
 from pandas_ta.ma import ma
 from pandas_ta.trend.long_run import long_run
 from pandas_ta.trend.short_run import short_run
 from pandas_ta.utils import v_mamode, v_offset, v_pos_default, v_series
+from pandas_ta.utils._result import finish
+
 from .obv import obv
 
 
-
 def aobv(
-    close: Series, volume: Series, fast: Int = None, slow: Int = None,
-    max_lookback: Int = None, min_lookback: Int = None,
-    mamode: str = None, run_length: Int = None,
-    offset: Int = None, **kwargs: DictLike
+    close: Series,
+    volume: Series,
+    fast: Int = None,
+    slow: Int = None,
+    max_lookback: Int = None,
+    min_lookback: Int = None,
+    mamode: str = None,
+    run_length: Int = None,
+    offset: Int = None,
+    **kwargs: DictLike
 ) -> DataFrame:
     """Archer On Balance Volume
 
@@ -24,7 +32,6 @@ def aobv(
 
     Sources:
         * Kevin Johnson
-        * [tradingview](https://www.tradingview.com/script/Co1ksara-Trade-Archer-On-balance-Volume-Moving-Averages-v1/)
 
     Parameters:
         close (pd.Series): ```close``` Series
@@ -41,72 +48,57 @@ def aobv(
         fillna (value): ```pd.DataFrame.fillna(value)```
 
     Returns:
-        (pd.DataFrame): 6 columns
+        (pd.DataFrame): 7 columns
 
     Note:
         * See ```help(ta.long_run)```
         * See ```help(ta.short_run)```
     """
-    # Validate
-    fast = v_pos_default(fast, 4)
-    slow = v_pos_default(slow, 12)
-    min_lookback = v_pos_default(min_lookback, 2)
+    fast, slow = sorted((v_pos_default(fast, 4), v_pos_default(slow, 12)))
     max_lookback = v_pos_default(max_lookback, 2)
-
-    if slow < fast:
-        fast, slow = slow, fast
-    _length = max(max_lookback, min_lookback) + slow
-
-    close = v_series(close, _length)
-    volume = v_series(volume, _length)
-
-    if close is None or volume is None:
-        return
-
-    mamode = v_mamode(mamode, "ema")
+    min_lookback = v_pos_default(min_lookback, 2)
     run_length = v_pos_default(run_length, 2)
-    offset = v_offset(offset)
-    # remove length so it doesn't override ema length
-    if "length" in kwargs:
-        kwargs.pop("length")
+    mamode = v_mamode(mamode, "ema")
 
-    # fillna is only applied to the final result
-    _kwargs = {k: v for k, v in kwargs.items() if k not in ["fillna", "length"]}
+    # After sorting, slow is the larger period
+    needed = max(max_lookback, min_lookback) + slow
+    close = v_series(close, needed)
+    volume = v_series(volume, needed)
+    if close is None or volume is None:
+        return None
 
-    # Calculate
-    obv_ = obv(close=close, volume=volume, **_kwargs)
-    maf = ma(mamode, obv_, length=fast, **_kwargs)
-    mas = ma(mamode, obv_, length=slow, **_kwargs)
-
-    obv_long = long_run(maf, mas, length=run_length)
-    obv_short = short_run(maf, mas, length=run_length)
-
-    # Offset
-    if offset != 0:
-        obv_ = obv_.shift(offset)
-        maf = maf.shift(offset)
-        mas = mas.shift(offset)
-        obv_long = obv_long.shift(offset)
-        obv_short = obv_short.shift(offset)
-
-    _mode = mamode.lower()[0] if len(mamode) else ""
-    data = {
-        obv_.name: obv_,
-        f"OBV_min_{min_lookback}": obv_.rolling(min_lookback).min(),
-        f"OBV_max_{max_lookback}": obv_.rolling(max_lookback).max(),
-        f"OBV{_mode}_{fast}": maf,
-        f"OBV{_mode}_{slow}": mas,
-        f"AOBV_LR_{run_length}": obv_long,
-        f"AOBV_SR_{run_length}": obv_short
+    options = {
+        key: value for key, value in kwargs.items()
+        if key not in ("fillna", "length")
     }
-    df = DataFrame(data, index=close.index)
+    balance = obv(close=close, volume=volume, **options)
+    if balance is None:
+        return None
 
-    # Fill
-    if "fillna" in kwargs:
-        df = df.fillna(kwargs["fillna"])
+    fast_average = ma(mamode, balance, length=fast, **options)
+    slow_average = ma(mamode, balance, length=slow, **options)
+    if fast_average is None or slow_average is None:
+        return None
 
-    # Name and Category
-    df.name = f"AOBV{_mode}_{fast}_{slow}_{min_lookback}_{max_lookback}_{run_length}"
-    df.category = "volume"
+    longs = long_run(fast_average, slow_average, length=run_length)
+    shorts = short_run(fast_average, slow_average, length=run_length)
+    if longs is None or shorts is None:
+        return None
 
-    return df
+    letter = mamode[0].lower()
+    columns = {
+        balance.name: balance,
+        f"OBV_min_{min_lookback}": balance.rolling(min_lookback).min(),
+        f"OBV_max_{max_lookback}": balance.rolling(max_lookback).max(),
+        f"OBV{letter}_{fast}": fast_average,
+        f"OBV{letter}_{slow}": slow_average,
+        f"AOBV_LR_{run_length}": longs,
+        f"AOBV_SR_{run_length}": shorts,
+    }
+    name = (
+        f"AOBV{letter}_{fast}_{slow}"
+        f"_{min_lookback}_{max_lookback}_{run_length}"
+    )
+    return finish(
+        columns, name, "volume", close.index, v_offset(offset), kwargs
+    )

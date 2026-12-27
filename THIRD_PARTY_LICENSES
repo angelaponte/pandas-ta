@@ -67,11 +67,9 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 stockstats - https://github.com/jealous/stockstats
 ================================================================================
 
-The following files were adapted from it. Its SSL channel is after the one of
-Erwin Beckers.
+The following files were adapted from it:
 
   src/pandas_ta/momentum/cr.py, dma.py
-  src/pandas_ta/trend/ssl_channel.py
   src/pandas_ta/volume/vr.py
 
 Some prices and results in tests/fixtures/packages.json and in

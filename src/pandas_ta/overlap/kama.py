@@ -1,29 +1,32 @@
 # -*- coding: utf-8 -*-
+import numpy as np
 from numba import njit
-from numpy import full, nan
 from pandas import Series
+
 from pandas_ta._typing import DictLike, Int
 from pandas_ta.ma import ma
 from pandas_ta.utils import (
-    non_zero_range,
-    v_drift,
-    v_mamode,
-    v_offset,
-    v_pos_default,
-    v_series
+    non_zero_range, v_drift, v_mamode, v_offset, v_pos_default, v_series
 )
+from pandas_ta.utils._result import finish
 
 
 @njit(cache=True)
-def nb_kama(x, sc, start, value):
-    """```sc``` is the smoothing constant of each bar, and ```value``` the
-    average of the bar before ```start```."""
-    m = x.size
-    result = full(m, nan)
-    result[start - 1] = value
-    for i in range(start, m):
-        result[i] = sc[i] * x[i] + (1 - sc[i]) * result[i - 1]
-    return result
+def _adaptive_average(x, weight, begin, value):
+    """Exponential average with a weight per bar. ```value``` is the average
+    at the bar before ```begin```."""
+    out = np.full(x.size, np.nan)
+    out[begin - 1] = value
+    for t in range(begin, x.size):
+        value += weight[t] * (x[t] - value)
+        out[t] = value
+    return out
+
+
+def _first_valid(values):
+    """Position of the first value that is not missing, or None"""
+    present = np.flatnonzero(~np.isnan(values))
+    return int(present[0]) if present.size else None
 
 
 def kama(
@@ -37,8 +40,8 @@ def kama(
     adapting to volatility.
 
     Sources:
+        * Perry J. Kaufman, "Smarter Trading", 1995
         * [stockcharts](https://stockcharts.com/school/doku.php?id=chart_school:technical_indicators:kaufman_s_adaptive_moving_average)
-        * [tradingview](https://www.tradingview.com/script/wZGOIz9r-REPOST-Indicators-3-Different-Adaptive-Moving-Averages/)
 
     Parameters:
         close (pd.Series): ```close``` Series
@@ -55,64 +58,43 @@ def kama(
     Returns:
         (pd.Series): 1 column
     """
-    # Validate
     length = v_pos_default(length, 10)
     fast = v_pos_default(fast, 2)
     slow = v_pos_default(slow, 30)
     drift = v_drift(drift)
-    # The first bar with an efficiency ratio
-    start = length + drift - 1
-    close = v_series(close, max(fast, slow, start))
-
+    warmup = length + drift - 1
+    close = v_series(close, max(fast, slow, warmup))
     if close is None:
-        return
+        return None
 
     mamode = v_mamode(mamode, "sma")
     offset = v_offset(offset)
 
-    # fillna is only applied to the final result
-    _kwargs = {k: v for k, v in kwargs.items() if k not in ["fillna", "length"]}
+    options = {
+        key: value for key, value in kwargs.items()
+        if key not in ("fillna", "length")
+    }
+    average = ma(mamode, close.iloc[drift - 1:], length=length, **options)
+    if average is None:
+        return None
+    start = np.full(close.size, np.nan)
+    start[drift - 1:] = average.to_numpy()
+    start_valid = _first_valid(start)
+    if start_valid is None:
+        return None
 
-    # Calculate
-    def weight(length: int) -> float:
-        return 2 / (length + 1)
+    travel = non_zero_range(close, close.shift(length)).abs()
+    path = non_zero_range(close, close.shift(drift)).abs()
+    efficiency = travel / path.rolling(length).sum()
+    quickest, slowest = 2 / (fast + 1), 2 / (slow + 1)
+    weight = (efficiency * (quickest - slowest) + slowest) ** 2
+    weight = weight.to_numpy()
 
-    fr = weight(fast)
-    sr = weight(slow)
-
-    abs_diff = non_zero_range(close, close.shift(length)).abs()
-    peer_diff = non_zero_range(close, close.shift(drift)).abs()
-    peer_diff_sum = peer_diff.rolling(length).sum()
-    er = abs_diff / peer_diff_sum
-    x = er * (fr - sr) + sr
-    sc = x * x
-
-    average = ma(mamode, close.iloc[drift - 1:], length=length, **_kwargs)
-    if average is None or average.isna().all():
-        return  # Not enough data
-
-    # Starts with the first value of the moving average. Some of them need
-    # more bars than length.
-    m, first = close.size, int(average.notna().to_numpy().argmax())
-    start = max(start, first + drift)
-    if sc.notna().any():
-        start = max(start, int(sc.notna().to_numpy().argmax()))
-    result = nb_kama(
-        close.to_numpy(), sc.to_numpy(), start, average.iloc[start - drift]
+    begin = max(warmup, start_valid + 1, _first_valid(weight) or 0)
+    result = _adaptive_average(
+        close.to_numpy(), weight, begin, start[begin - 1]
     )
-
-    kama = Series(result, index=close.index)
-
-    # Offset
-    if offset != 0:
-        kama = kama.shift(offset)
-
-    # Fill
-    if "fillna" in kwargs:
-        kama.fillna(kwargs["fillna"], inplace=True)
-
-    # Name and Category
-    kama.name = f"KAMA_{length}_{fast}_{slow}"
-    kama.category = "overlap"
-
-    return kama
+    return finish(
+        result, f"KAMA_{length}_{fast}_{slow}", "overlap", close.index,
+        offset, kwargs
+    )
