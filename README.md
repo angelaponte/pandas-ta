@@ -3,7 +3,7 @@
 </p>
 
 # Pandas TA
-A popular and comprehensive Technical Analysis Library in Python 3 that leverages [_numba_](http://numba.pydata.org/) and [_numpy_](https://numpy.org/) for accuracy and performance, and [_pandas_](https://pandas.pydata.org/) for simplicity and bulk processing. It also works with [_Polars_](https://pola.rs/). The library contains about 490 indicators, including chart and harmonic patterns, 62 candlestick patterns, 32 math functions and 10 performance measures.
+A popular and comprehensive Technical Analysis Library in Python 3 that leverages [_numba_](http://numba.pydata.org/) and [_numpy_](https://numpy.org/) for accuracy and performance, and [_pandas_](https://pandas.pydata.org/) for simplicity and bulk processing. It also works with [_Polars_](https://pola.rs/). The library contains about 550 indicators, including chart and harmonic patterns, 62 candlestick patterns, 32 math functions and 10 performance measures.
 
 * [Installation](#installation)
 * [Usage](#usage), [Polars](#polars) and [studies](#studies)

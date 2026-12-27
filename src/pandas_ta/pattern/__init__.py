@@ -39,6 +39,12 @@ from ._fibonacci import (
     fib_zones,
     golden_pocket
 )
+from ._gann import (
+    gann_fan,
+    gann_levels,
+    gann_square9,
+    gann_time
+)
 from ._harmonic import (
     harmonic_abcd,
     harmonic_bat,
@@ -61,6 +67,13 @@ from ._kline import (
     chart_rounded,
     chart_v
 )
+from ._levels import (
+    chart_vcp,
+    correction,
+    level_touches,
+    sr_levels,
+    trendlines
+)
 
 __all__ = [
     "chart_broadening",
@@ -80,7 +93,9 @@ __all__ = [
     "chart_triangle",
     "chart_triple",
     "chart_v",
+    "chart_vcp",
     "chart_wedge",
+    "correction",
     "fib_arcs",
     "fib_auto",
     "fib_channel",
@@ -90,6 +105,10 @@ __all__ = [
     "fib_projection",
     "fib_retracement",
     "fib_zones",
+    "gann_fan",
+    "gann_levels",
+    "gann_square9",
+    "gann_time",
     "golden_pocket",
     "harmonic_abcd",
     "harmonic_bat",
@@ -99,6 +118,8 @@ __all__ = [
     "harmonic_gartley",
     "harmonic_shark",
     "harmonic_three_drives",
+    "level_touches",
+    "sr_levels",
     "td_camouflage",
     "td_clop",
     "td_clopwin",
@@ -115,4 +136,5 @@ __all__ = [
     "td_risk",
     "td_sequential",
     "td_trap",
+    "trendlines",
 ]

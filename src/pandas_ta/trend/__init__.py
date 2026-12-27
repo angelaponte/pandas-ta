@@ -1,4 +1,12 @@
 # -*- coding: utf-8 -*-
+from ._direction import (
+    bull_bear,
+    consensus,
+    cusum,
+    madrid,
+    trend_detect,
+    trend_vigor
+)
 from ._stops import (
     atr_ratchet,
     kase_devstop,
@@ -59,10 +67,13 @@ __all__ = [
     "amat",
     "aroon",
     "atr_ratchet",
+    "bull_bear",
     "chop",
     "choptr",
     "cksp",
+    "consensus",
     "cpr",
+    "cusum",
     "decay",
     "decreasing",
     "dpo",
@@ -74,6 +85,7 @@ __all__ = [
     "kase_devstop",
     "long_run",
     "ma_stop",
+    "madrid",
     "minus_dm",
     "nrtr",
     "pfe",
@@ -92,8 +104,10 @@ __all__ = [
     "tii",
     "time_stop",
     "tlb",
+    "trend_detect",
     "trend_label",
     "trend_strength",
+    "trend_vigor",
     "trendflex",
     "ttm_trend",
     "vhf",

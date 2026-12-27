@@ -10,6 +10,15 @@ from ._bands import (
     quartile_bands,
     stderr_bands
 )
+from ._channels import (
+    apz,
+    gkyz,
+    hurst_bands,
+    kcp,
+    madr,
+    offset_hv,
+    pbands
+)
 from ._estimates import (
     bpv,
     ewma_vol,
@@ -58,6 +67,7 @@ __all__ = [
     "aberration",
     "accbands",
     "adr",
+    "apz",
     "atr",
     "atr_bands",
     "atrstop",
@@ -75,17 +85,23 @@ __all__ = [
     "fcb",
     "garch",
     "garman_klass",
+    "gkyz",
+    "hurst_bands",
     "hurst_channel",
     "hvol",
     "hwc",
     "jump",
     "kc",
+    "kcp",
     "linreg_channel",
+    "madr",
     "maenv",
     "massi",
     "median_channel",
     "natr",
+    "offset_hv",
     "parkinson",
+    "pbands",
     "pdist",
     "projection_bands",
     "quartile_bands",

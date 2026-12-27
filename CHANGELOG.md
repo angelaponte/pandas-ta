@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.6.1 - 2026-12-27
+
+Indicators that so far only packages with a copyleft license had, written from published formulas.
+
+### Added
+
+* 61 indicators. They work with pandas and Polars.
+
+  | Category | New |
+  | --- | --- |
+  | Candle | `cdl_long_row`, `cdl_outside`, `cdl_stomach`, `fuzzy_candles`, `shadow_trends` |
+  | Cycle | `hurst_cycle` |
+  | Momentum | `accel`, `cycle_rsi`, `dv2`, `dvi`, `eam`, `glrsi`, `ift_rsi`, `msr`, `pzo`, `siroc`, `snr`, `tke`, `traders_dynamic`, `value_charts`, `vbm` |
+  | Overlap | `dickson`, `ehlers_filter`, `gframa`, `gmma`, `laguerre`, `pma`, `polyreg`, `trama`, `vama`, `zlec` |
+  | Pattern | `chart_vcp`, `correction`, `gann_fan`, `gann_levels`, `gann_square9`, `gann_time`, `level_touches`, `sr_levels`, `trendlines` |
+  | Trend | `bull_bear`, `consensus`, `cusum`, `madrid`, `trend_detect`, `trend_vigor` |
+  | Volatility | `apz`, `gkyz`, `hurst_bands`, `kcp`, `madr`, `offset_hv`, `pbands` |
+  | Volume | `basp`, `cfi`, `evmacd`, `evstc`, `fve`, `pressure`, `vpci`, `wobv` |
+
+  They contain no code of those packages, so the license stays the same. Each one comes from a specification with only the formula, the parameters and the names of the results. The specifications, and how it was done, are in [docs/cleanroom](docs/cleanroom/README.md). The defaults are suitable for backtests: no result uses later bars. The results can differ from the ones of the other packages.
+
+### Changed
+
+* `df.ta.study()` and `df.ta.study("all")` also run the new indicators, so with enough bars they add 974 columns instead of 821.
+
+### Fixed
+
+* `hma` passes `talib` to its averages, so `talib=False` has an effect, and fewer results are empty after a missing price. `hma` with `length=1` returns the price.
+
 ## 0.6.0 - 2026-12-27
 
 Indicators from R packages with a permissive license.

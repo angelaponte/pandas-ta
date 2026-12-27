@@ -13,6 +13,18 @@ from ._levels import (
     pivot_reversal,
     vwsr
 )
+from ._smoothers import (
+    dickson,
+    ehlers_filter,
+    gframa,
+    gmma,
+    laguerre,
+    pma,
+    polyreg,
+    trama,
+    vama,
+    zlec
+)
 from .alligator import alligator
 from .alma import alma
 from .avgprice import avgprice
@@ -75,13 +87,17 @@ __all__ = [
     "avgprice",
     "bbi",
     "dema",
+    "dickson",
+    "ehlers_filter",
     "ehma",
     "ema",
     "evwma",
     "frama",
     "fwma",
     "gd",
+    "gframa",
     "gma",
+    "gmma",
     "hilo",
     "hl2",
     "hlc3",
@@ -91,6 +107,7 @@ __all__ = [
     "ichimoku",
     "jma",
     "kama",
+    "laguerre",
     "linreg",
     "linregangle",
     "linregintercept",
@@ -107,6 +124,8 @@ __all__ = [
     "pitchfork",
     "pivot_reversal",
     "pivots",
+    "pma",
+    "polyreg",
     "pwma",
     "rainbow",
     "renko",
@@ -123,14 +142,17 @@ __all__ = [
     "swma",
     "t3",
     "tema",
+    "trama",
     "trima",
     "tsf",
     "typprice",
     "usf",
+    "vama",
     "vegas",
     "vidya",
     "vwsr",
     "wcp",
     "wma",
+    "zlec",
     "zlma",
 ]

@@ -42,7 +42,46 @@ other sources and corrections.
 A language model may have seen public implementations of these indicators in its
 training. So this is a record of how the files were written, not a legal guarantee.
 
-## Changes after the specifications
+## Version 0.6.1
+
+These specifications are for 61 indicators that the library did not have, but packages
+with a copyleft license, like TTR, IKTrading, DSTrading, backtrader, finta, technical,
+jhTAlib, nautilus_trader and candlesticks.
+
+| Specification | Files |
+| --- | --- |
+| [smoothers](smoothers.md) | `overlap/_smoothers.py` |
+| [ratings](ratings.md) | `momentum/_normalized.py` |
+| [direction](direction.md) | `momentum/_composite.py`, `trend/_direction.py` |
+| [pressure](pressure.md) | `volume/_pressure.py`, `volatility/_channels.py` |
+| [levels](levels.md) | `pattern/_levels.py`, `pattern/_gann.py`, `candle/_shapes.py`, `cycle/_dominant.py` |
+
+[MODULES](MODULES.md) adds the functions that these authors could call. The way was the
+same, with these differences:
+
+* The first session had read the lists of functions and the documentation of those
+  packages, and parts of the code of some of them: short ones like `PMA`, `CycleRSI` and
+  the nonlinear Laguerre filter of DSTrading, `Pressure` of nautilus_trader, and the first
+  lines of some functions of finta, technical and jhTAlib. It wrote the specifications from
+  the published formulas, if there are any, and otherwise in its own words.
+* Nothing was compared with the results of those packages, and none of their code was run.
+  The first session wrote the tests (`tests/test_cleanroom.py`) from the same formulas
+  before it saw the new files, and corrected three of them afterwards (`tke`, `correction`
+  and `hurst_cycle`).
+* The defaults and some details differ from those packages on purpose, e.g. `vama` does
+  not use the volume of later bars.
+
+After the files were delivered, the first session changed this, and the specifications too:
+
+* `hurst_cycle`: the autocorrelation is not divided by the number of products. Before, a
+  multiple of the cycle could win.
+* `cdl_long_row`: a body has to be larger than the average by more than a rounding error.
+* `evmacd`, `evstc`: averages that differ only by a rounding error are equal. `evstc` needs
+  at least `2 * slow - 1` bars.
+* `dvi` needs `length + 106` bars instead of one less.
+* The sources of `snr`, `trama` and `fve`, because the first ones were not certain.
+
+## Changes after the specifications of version 0.5.8
 
 The authors got these corrections as messages. Most of them are mistakes of version
 0.5.7 that the comparison showed.

@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+from ._dominant import hurst_cycle
 from ._ehlers_more import (
     acp,
     adaptive_cycle,
@@ -39,6 +40,7 @@ __all__ = [
     "ht_phasor",
     "ht_sine",
     "ht_trendmode",
+    "hurst_cycle",
     "itrend",
     "msw",
     "reflex",

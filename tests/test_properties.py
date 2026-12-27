@@ -216,9 +216,10 @@ def test_dataframe_method_passes_every_argument(name, monkeypatch):
 
 @pytest.mark.parametrize("scale", [2.0 ** -14, 2.0 ** 14])
 @pytest.mark.parametrize("name", [
-    # Decreases by a fixed amount per bar, the angle of a slope, and distances
-    # with one unit per bar
-    x for x in NAMES if x not in ["decay", "linregangle", "pfe"]
+    # Decreases by a fixed amount per bar, the angle of a slope, distances with
+    # one unit per bar, and steps on a spiral of prices
+    x for x in NAMES
+    if x not in ["decay", "gann_square9", "linregangle", "pfe"]
 ])
 def test_does_not_depend_on_the_price_unit(name, scale, talib):
     # A price in another currency has the same signals. A column is either a

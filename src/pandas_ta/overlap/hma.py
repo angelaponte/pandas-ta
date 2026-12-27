@@ -50,12 +50,13 @@ def hma(
     _ma = getattr(module_[__name__], mamode)
 
     # Calculate
-    half_length = int(length / 2)
+    half_length = max(int(length / 2), 1)
     sqrt_length = int(sqrt(length))
+    talib = kwargs.get("talib")
 
-    maf = _ma(close, length=half_length)
-    mas = _ma(close, length=length)
-    hma = _ma(close=2 * maf - mas, length=sqrt_length)
+    maf = _ma(close, length=half_length, talib=talib)
+    mas = _ma(close, length=length, talib=talib)
+    hma = _ma(close=2 * maf - mas, length=sqrt_length, talib=talib)
 
     # Offset
     if offset != 0:

@@ -28,15 +28,19 @@ They show how many assets of a market take part in a move. The function `breadth
 | `cdl_doji` | Doji |
 | `cdl_frying_pan` | Candle Type: Frying Pan Bottom and Dumpling Top |
 | `cdl_inside` | Inside Bar |
+| `cdl_long_row` | Long Candles in a Row |
 | `cdl_longshadow` | Long Shadow |
 | `cdl_new_price` | Candle Type: New Price Lines |
+| `cdl_outside` | Outside Bar |
 | `cdl_pattern` | Candle Pattern |
 | `cdl_rising_sun` | Rising Sun and Downpour |
+| `cdl_stomach` | Above and Below the Stomach |
 | `cdl_tower` | Candle Type: Tower Top and Tower Bottom |
 | `cdl_tweezer` | Candle Type: Tweezer Top and Tweezer Bottom |
 | `cdl_z` | Z Candles |
 | `dollar_bars` | Dollar Bars |
 | `equivolume` | Equivolume |
+| `fuzzy_candles` | Fuzzy Candles |
 | `ha` | Heikin Ashi Candles |
 | `ha_osc` | Heikin Ashi Oscillator |
 | `ha_smooth` | Smoothed Heikin Ashi |
@@ -46,6 +50,7 @@ They show how many assets of a market take part in a move. The function `breadth
 | `pnf` | Point and Figure Chart |
 | `range_bars` | Range Bars |
 | `run_bars` | Run Bars |
+| `shadow_trends` | Shadow Trends |
 | `tick_bars` | Tick Bars |
 | `volume_bars` | Volume Bars |
 
@@ -67,6 +72,7 @@ They show how many assets of a market take part in a move. The function `breadth
 | `ht_phasor` | Hilbert Transform - Phasor Components |
 | `ht_sine` | Hilbert Transform - Sine Wave |
 | `ht_trendmode` | Hilbert Transform - Trend vs Cycle Mode |
+| `hurst_cycle` | Hurst Cycle Length |
 | `itrend` | Instantaneous Trendline |
 | `msw` | MESA Sine Wave |
 | `reflex` | Reflex |
@@ -119,6 +125,7 @@ For trades, quotes and order books. Most of them need more columns, like `side`,
 | Name | Description |
 | --- | --- |
 | `ac` | Accelerator Oscillator |
+| `accel` | Price Acceleration |
 | `acci` | Adaptive CCI |
 | `ao` | Awesome Oscillator |
 | `aoh` | Awesome Oscillator Histogram |
@@ -136,10 +143,14 @@ For trades, quotes and order books. Most of them need more columns, like `side`,
 | `cr` | Energy Index (CR) |
 | `crsi` | Connors Relative Strength Index |
 | `cti` | Correlation Trend Indicator |
+| `cycle_rsi` | Cycle RSI |
 | `dm` | Directional Movement |
 | `dma` | Difference of Moving Averages |
 | `dosc` | Derivative Oscillator |
+| `dv2` | DV2 |
+| `dvi` | DV Intermediate Oscillator |
 | `dymi` | Dynamic Momentum Index |
+| `eam` | Error-Adjusted Momentum |
 | `er` | Efficiency Ratio |
 | `eri` | Elder Ray Index |
 | `exhc` | Exhaustion Count |
@@ -147,7 +158,9 @@ For trades, quotes and order books. Most of them need more columns, like `side`,
 | `fisher_rsi` | Fisher RSI |
 | `fosc` | Forecast Oscillator |
 | `gator` | Gator Oscillator |
+| `glrsi` | Generalized Laguerre RSI |
 | `ibs` | Internal Bar Strength |
+| `ift_rsi` | Inverse Fisher Transform of the RSI |
 | `imi` | Intraday Momentum Index |
 | `impulse` | Elder's Impulse System |
 | `inertia` | Inertia |
@@ -160,6 +173,7 @@ For trades, quotes and order books. Most of them need more columns, like `side`,
 | `macdfix` | MACD Fix 12/26 |
 | `macdv` | MACD-V: volatility normalized MACD |
 | `mom` | Momentum |
+| `msr` | MSR |
 | `pgo` | Pretty Good Oscillator |
 | `pmo` | DecisionPoint Price Momentum Oscillator |
 | `po` | Projection Oscillator |
@@ -167,6 +181,7 @@ For trades, quotes and order books. Most of them need more columns, like `side`,
 | `prs` | Price Relative Strength (requires `benchmark`) |
 | `psl` | Psychological Line |
 | `pso` | Premier Stochastic Oscillator |
+| `pzo` | Price Zone Oscillator |
 | `qqe` | Quantitative Qualitative Estimation |
 | `rmi` | Relative Momentum Index |
 | `roc` | Rate of Change |
@@ -179,10 +194,12 @@ For trades, quotes and order books. Most of them need more columns, like `side`,
 | `rsx` | Relative Strength Xtra |
 | `rvgi` | Relative Vigor Index |
 | `si` | Swing Index |
+| `siroc` | Smoothed Indexed Rate of Change |
 | `slope` | Slope |
 | `smc` | Smart Money Concept |
 | `smc_sweep` | Liquidity Sweep |
 | `smi` | SMI Ergodic Indicator |
+| `snr` | Signal to Noise Ratio |
 | `squeeze` | Squeeze |
 | `squeeze_pro` | Squeeze Pro |
 | `stc` | Schaff Trend Cycle |
@@ -192,12 +209,16 @@ For trades, quotes and order books. Most of them need more columns, like `side`,
 | `stochf` | Fast Stochastic |
 | `stochrsi` | Stochastic RSI |
 | `td_seq` | TD Sequential |
+| `tke` | TKE |
 | `tmo` | True Momentum Oscillator |
+| `traders_dynamic` | Traders Dynamic Index |
 | `trix` | Trix |
 | `trixh` | Trix Histogram |
 | `tsfosc` | Time Series Forecast Oscillator |
 | `tsi` | True Strength Index |
 | `uo` | Ultimate Oscillator |
+| `value_charts` | Value Charts |
+| `vbm` | Volatility-Based Momentum |
 | `vwmacd` | Volume Weighted MACD |
 | `wave_pm` | Wave PM |
 | `wavetrend` | WaveTrend Oscillator |
@@ -214,13 +235,17 @@ For trades, quotes and order books. Most of them need more columns, like `side`,
 | `avgprice` | Average Price |
 | `bbi` | Bull and Bear Index |
 | `dema` | Double Exponential Moving Average |
+| `dickson` | Dickson Moving Average |
+| `ehlers_filter` | Ehlers Filter |
 | `ehma` | Exponential Hull Moving Average |
 | `ema` | Exponential Moving Average |
 | `evwma` | Elastic Volume Weighted Moving Average |
 | `frama` | Fractal Adaptive Moving Average |
 | `fwma` | Fibonacci's Weighted Moving Average |
 | `gd` | Generalized DEMA |
+| `gframa` | Generalized Fractal Adaptive Moving Average |
 | `gma` | Geometric Moving Average |
+| `gmma` | Guppy Multiple Moving Averages |
 | `hilo` | Gann HiLo Activator |
 | `hl2` | HL2 |
 | `hlc3` | HLC3 |
@@ -230,6 +255,7 @@ For trades, quotes and order books. Most of them need more columns, like `side`,
 | `ichimoku` | Ichimoku Kinkō Hyō |
 | `jma` | Jurik Moving Average |
 | `kama` | Kaufman's Adaptive Moving Average |
+| `laguerre` | Laguerre Filter |
 | `linreg` | Linear Regression Moving Average |
 | `linregangle` | Linear Regression Angle |
 | `linregintercept` | Linear Regression Intercept |
@@ -246,6 +272,8 @@ For trades, quotes and order books. Most of them need more columns, like `side`,
 | `pitchfork` | Andrews's Pitchfork |
 | `pivot_reversal` | Pivot Reversal |
 | `pivots` | Pivot Points |
+| `pma` | Predictive Moving Average |
+| `polyreg` | Polynomial Regression |
 | `pwma` | Pascal's Weighted Moving Average |
 | `rainbow` | Rainbow Moving Averages |
 | `renko` | Renko bricks (only `ta.renko()`) |
@@ -262,15 +290,18 @@ For trades, quotes and order books. Most of them need more columns, like `side`,
 | `swma` | Symmetric Weighted Moving Average |
 | `t3` | T3 |
 | `tema` | Triple Exponential Moving Average |
+| `trama` | Trend Regularity Adaptive Moving Average |
 | `trima` | Triangular Moving Average |
 | `tsf` | Time Series Forecast |
 | `typprice` | Typical Price |
 | `usf` | Ehlers's Ultimate Smoother |
+| `vama` | Volume Adjusted Moving Average |
 | `vegas` | Vegas Tunnel |
 | `vidya` | Variable Index Dynamic Average |
 | `vwsr` | Volume Weighted Support and Resistance |
 | `wcp` | Weighted Closing Price |
 | `wma` | Weighted Moving Average |
+| `zlec` | Zero Lag Indicator (Error Correcting) |
 | `zlma` | Zero Lag Moving Average |
 
 ## Pattern
@@ -296,7 +327,9 @@ Chart patterns, harmonic patterns, Fibonacci levels, and the indicators of Tom D
 | `chart_triangle` | Chart Pattern: Triangle |
 | `chart_triple` | Chart Pattern: Triple Top and Triple Bottom |
 | `chart_v` | V Top and Bottom |
+| `chart_vcp` | Volatility Contraction Pattern |
 | `chart_wedge` | Chart Pattern: Wedge |
+| `correction` | Last Major Correction |
 | `fib_arcs` | Fibonacci Arcs |
 | `fib_auto` | Auto Fibonacci |
 | `fib_channel` | Fibonacci Channel |
@@ -306,6 +339,10 @@ Chart patterns, harmonic patterns, Fibonacci levels, and the indicators of Tom D
 | `fib_projection` | Fibonacci Projection |
 | `fib_retracement` | Fibonacci Retracement |
 | `fib_zones` | Fibonacci Time Zones |
+| `gann_fan` | Gann Fan |
+| `gann_levels` | Gann Levels |
+| `gann_square9` | Gann Square of Nine |
+| `gann_time` | Gann Time Cycles |
 | `golden_pocket` | Golden Pocket |
 | `harmonic_abcd` | Harmonic Pattern: AB=CD |
 | `harmonic_bat` | Harmonic Pattern: Bat |
@@ -315,6 +352,8 @@ Chart patterns, harmonic patterns, Fibonacci levels, and the indicators of Tom D
 | `harmonic_gartley` | Harmonic Pattern: Gartley |
 | `harmonic_shark` | Harmonic Pattern: Shark |
 | `harmonic_three_drives` | Harmonic Pattern: Three Drives |
+| `level_touches` | Touches and Bounces of a Level |
+| `sr_levels` | Support and Resistance Levels |
 | `td_camouflage` | TD Camouflage |
 | `td_clop` | TD CLOP |
 | `td_clopwin` | TD CLOPWIN |
@@ -331,6 +370,7 @@ Chart patterns, harmonic patterns, Fibonacci levels, and the indicators of Tom D
 | `td_risk` | TD Risk Level |
 | `td_sequential` | TD Sequential |
 | `td_trap` | TD Trap |
+| `trendlines` | Trend Lines |
 
 ## Performance
 
@@ -440,10 +480,13 @@ They need an index with dates, and use its time zone.
 | `amat` | Archer Moving Averages Trends |
 | `aroon` | Aroon & Aroon Oscillator |
 | `atr_ratchet` | ATR Ratchet |
+| `bull_bear` | Bull and Bear Market |
 | `chop` | Choppiness Index |
 | `choptr` | Choppiness Index with True Range |
 | `cksp` | Chande Kroll Stop |
+| `consensus` | Consensus of Indicators |
 | `cpr` | Central Pivot Range |
+| `cusum` | CUSUM Filter |
 | `decay` | Decay |
 | `decreasing` | Decreasing |
 | `dpo` | Detrend Price Oscillator |
@@ -455,6 +498,7 @@ They need an index with dates, and use its time zone.
 | `kase_devstop` | Kase Dev Stop |
 | `long_run` | Long Run |
 | `ma_stop` | Modified Moving Average Stop |
+| `madrid` | Madrid Trend Squeeze |
 | `minus_dm` | Minus Directional Movement |
 | `nrtr` | Nick Rypock Trailing Reverse |
 | `pfe` | Polarized Fractal Efficiency |
@@ -473,8 +517,10 @@ They need an index with dates, and use its time zone.
 | `tii` | Trend Intensity Index |
 | `time_stop` | Time Stop |
 | `tlb` | Three Line Break |
+| `trend_detect` | Trend Detection Index |
 | `trend_label` | Trend Label |
 | `trend_strength` | Trend Strength Index |
+| `trend_vigor` | Trend Vigor |
 | `trendflex` | Trendflex |
 | `tsignals` | Trend Signals |
 | `ttm_trend` | TTM Trend |
@@ -492,6 +538,7 @@ They need an index with dates, and use its time zone.
 | `aberration` | Aberration |
 | `accbands` | Acceleration Bands |
 | `adr` | Average Daily Range |
+| `apz` | Adaptive Price Zone |
 | `atr` | Average True Range |
 | `atr_bands` | ATR Bands |
 | `atrstop` | ATR Trailing Stop |
@@ -509,17 +556,23 @@ They need an index with dates, and use its time zone.
 | `fcb` | Fractal Chaos Bands |
 | `garch` | GARCH(1,1) Volatility |
 | `garman_klass` | Garman-Klass Volatility |
+| `gkyz` | Garman-Klass-Yang-Zhang Volatility |
+| `hurst_bands` | Hurst Exponent Bands |
 | `hurst_channel` | Hurst Channel |
 | `hvol` | Historical Volatility |
 | `hwc` | Holt-Winter Channel |
 | `jump` | Jump Indicator |
 | `kc` | Keltner Channels |
+| `kcp` | Keltner Channel Position |
 | `linreg_channel` | Linear Regression Channel |
+| `madr` | Moving Average Deviation Rate |
 | `maenv` | Moving Average Envelope |
 | `massi` | Mass Index |
 | `median_channel` | Median Channel |
 | `natr` | Normalized Average True Range |
+| `offset_hv` | Offset Historical Volatility |
 | `parkinson` | Parkinson Volatility |
+| `pbands` | Smoothed Bollinger Bands |
 | `pdist` | Price Distance |
 | `projection_bands` | Projection Bands |
 | `quartile_bands` | Quartile Bands |
@@ -548,13 +601,18 @@ They need an index with dates, and use its time zone.
 | `adosc` | Accumulation/Distribution Oscillator |
 | `aobv` | Archer On Balance Volume |
 | `avwap` | Anchored VWAP |
+| `basp` | Buying and Selling Pressure |
 | `better_volume` | Better Volume |
+| `cfi` | Cumulative Force Index |
 | `cmf` | Chaikin Money Flow |
 | `cyq` | Cost Distribution, "Chips" (requires `turnover`) |
 | `demand_index` | Demand Index |
 | `efi` | Elder's Force Index |
 | `emv` | Ease of Movement |
 | `eom` | Ease of Movement |
+| `evmacd` | Elastic Volume MACD |
+| `evstc` | Elastic Volume Schaff Trend Cycle |
+| `fve` | Finite Volume Element |
 | `intraday_intensity` | Intraday Intensity |
 | `kvo` | Klinger Volume Oscillator |
 | `marketfi` | Market Facilitation Index |
@@ -562,6 +620,7 @@ They need an index with dates, and use its time zone.
 | `naked_poc` | Naked Point of Control |
 | `nvi` | Negative Volume Index |
 | `obv` | On Balance Volume |
+| `pressure` | Pressure |
 | `pvi` | Positive Volume Index |
 | `pvo` | Percentage Volume Oscillator |
 | `pvol` | Price-Volume |
@@ -578,6 +637,7 @@ They need an index with dates, and use its time zone.
 | `vhm` | Volume Heatmap |
 | `vosc` | Volume Oscillator |
 | `vp` | Volume Profile (only `ta.vp()`) |
+| `vpci` | Volume Price Confirmation Indicator |
 | `vr` | Volume Variation Index |
 | `vrsi` | Volume RSI |
 | `vwap` | Volume Weighted Average Price |
@@ -586,6 +646,7 @@ They need an index with dates, and use its time zone.
 | `vzo` | Volume Zone Oscillator |
 | `wad` | Williams Accumulation/Distribution |
 | `wad_osc` | Williams A/D Oscillator |
+| `wobv` | Weighted On-Balance Volume |
 
 ## Candlestick patterns
 

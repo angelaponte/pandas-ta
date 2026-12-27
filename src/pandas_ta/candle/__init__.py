@@ -25,6 +25,13 @@ from ._kline import (
     cdl_cannon,
     cdl_rising_sun
 )
+from ._shapes import (
+    cdl_long_row,
+    cdl_outside,
+    cdl_stomach,
+    fuzzy_candles,
+    shadow_trends
+)
 from .cdl_doji import cdl_doji
 from .cdl_inside import cdl_inside
 from .cdl_longshadow import cdl_longshadow
@@ -43,15 +50,19 @@ __all__ = [
     "cdl_doji",
     "cdl_frying_pan",
     "cdl_inside",
+    "cdl_long_row",
     "cdl_longshadow",
     "cdl_new_price",
+    "cdl_outside",
     "cdl_pattern",
     "cdl_rising_sun",
+    "cdl_stomach",
     "cdl_tower",
     "cdl_tweezer",
     "cdl_z",
     "dollar_bars",
     "equivolume",
+    "fuzzy_candles",
     "ha",
     "ha_osc",
     "ha_smooth",
@@ -61,6 +72,7 @@ __all__ = [
     "pnf",
     "range_bars",
     "run_bars",
+    "shadow_trends",
     "tick_bars",
     "volume_bars",
 ]

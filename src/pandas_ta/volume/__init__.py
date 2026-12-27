@@ -11,6 +11,16 @@ from ._flow import (
     vzo,
     wad_osc
 )
+from ._pressure import (
+    basp,
+    cfi,
+    evmacd,
+    evstc,
+    fve,
+    pressure,
+    vpci,
+    wobv
+)
 from ._profile import (
     naked_poc,
     value_area
@@ -51,13 +61,18 @@ __all__ = [
     "adosc",
     "aobv",
     "avwap",
+    "basp",
     "better_volume",
+    "cfi",
     "cmf",
     "cyq",
     "demand_index",
     "efi",
     "emv",
     "eom",
+    "evmacd",
+    "evstc",
+    "fve",
     "intraday_intensity",
     "kvo",
     "marketfi",
@@ -65,6 +80,7 @@ __all__ = [
     "naked_poc",
     "nvi",
     "obv",
+    "pressure",
     "pvi",
     "pvo",
     "pvol",
@@ -81,6 +97,7 @@ __all__ = [
     "vhm",
     "vosc",
     "vp",
+    "vpci",
     "vr",
     "vrsi",
     "vwap",
@@ -89,4 +106,5 @@ __all__ = [
     "vzo",
     "wad",
     "wad_osc",
+    "wobv",
 ]
