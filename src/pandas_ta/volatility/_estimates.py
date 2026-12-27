@@ -235,7 +235,7 @@ def nb_garch(returns, omega, alpha, beta):
 
 def garman_klass(
     open_: Series, high: Series, low: Series, close: Series,
-    length: Int = None, annualization: Int = None, offset: Int = None,
+    length: Int = None, annualization: IntFloat = None, offset: Int = None,
     **kwargs: DictLike
 ) -> Series:
     """Garman-Klass Volatility
@@ -257,7 +257,7 @@ def garman_klass(
         low (pd.Series): ```low``` Series
         close (pd.Series): ```close``` Series
         length (int): The period. Default: ```20```
-        annualization (int): Bars per year. Default: ```252```
+        annualization (float): Bars per year. Default: ```252```
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
@@ -286,7 +286,7 @@ def garman_klass(
 
 
 def parkinson(
-    high: Series, low: Series, length: Int = None, annualization: Int = None,
+    high: Series, low: Series, length: Int = None, annualization: IntFloat = None,
     offset: Int = None, **kwargs: DictLike
 ) -> Series:
     """Parkinson Volatility
@@ -305,7 +305,7 @@ def parkinson(
         high (pd.Series): ```high``` Series
         low (pd.Series): ```low``` Series
         length (int): The period. Default: ```20```
-        annualization (int): Bars per year. Default: ```252```
+        annualization (float): Bars per year. Default: ```252```
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
@@ -334,7 +334,7 @@ def parkinson(
 
 def yang_zhang(
     open_: Series, high: Series, low: Series, close: Series,
-    length: Int = None, annualization: Int = None, offset: Int = None,
+    length: Int = None, annualization: IntFloat = None, offset: Int = None,
     **kwargs: DictLike
 ) -> Series:
     """Yang-Zhang Volatility
@@ -353,7 +353,7 @@ def yang_zhang(
         low (pd.Series): ```low``` Series
         close (pd.Series): ```close``` Series
         length (int): The period. Default: ```20```
-        annualization (int): Bars per year. Default: ```252```
+        annualization (float): Bars per year. Default: ```252```
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:

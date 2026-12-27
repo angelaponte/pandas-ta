@@ -69,7 +69,7 @@ def vidya(
     """
     length = v_pos_default(length, 14)
     drift = v_drift(drift)
-    close = v_series(close, length + drift)
+    close = v_series(close, length + abs(drift))
     if close is None:
         return None
 
@@ -86,7 +86,8 @@ def vidya(
         else:
             ratio = _momentum_ratio(close, length, drift).to_numpy()
         weight = 2 / (length + 1) * np.abs(ratio)
-        begin = int(present[0]) + length + drift - 1
+        # Without a negative drift: the first changes are not missing then
+        begin = int(present[0]) + length + max(drift, 0) - 1
         result = _variable_average(price, weight, begin)
     else:
         result = np.full(price.size, np.nan)

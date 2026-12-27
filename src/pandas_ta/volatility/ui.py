@@ -1,14 +1,14 @@
 # -*- coding: utf-8 -*-
 from numpy import sqrt
 from pandas import Series
-from pandas_ta._typing import DictLike, Int
+from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.overlap import sma
 from pandas_ta.utils import v_offset, v_pos_default, v_series
 
 
 
 def ui(
-    close: Series, length: Int = None, scalar: Int = None,
+    close: Series, length: Int = None, scalar: IntFloat = None,
     offset: Int = None, **kwargs: DictLike
 ) -> Series:
     """Ulcer Index

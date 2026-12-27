@@ -1,6 +1,16 @@
 # -*- coding: utf-8 -*-
 from numba import njit
-from numpy import full, isnan, nan, zeros
+from numpy import (
+    floor,
+    full,
+    inf,
+    isfinite,
+    isnan,
+    log2,
+    nan,
+    rint,
+    zeros
+)
 from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.utils import v_pos_default, v_series
@@ -68,6 +78,70 @@ def _weight(j, a, peak, b):
     return 1 - 0.125 / left - 0.125 / right
 
 
+@njit(cache=True, error_model="numpy")
+def _part_until(j, a, peak, b, total):
+    """Part of the triangle at the prices until ```j```"""
+    if j < a:
+        return 0.0
+    if j >= b:
+        return 1.0
+    if j < peak:
+        return (j - a + 1) * ((j - a + 1) / (2 * (peak - a) + 1)) / total
+    return 1 - (b - j) * ((b - j) / (2 * (b - peak) + 1)) / total
+
+
+@njit(cache=True, error_model="numpy")
+def nb_cyq_bars(high, low, close, turnover, cost, step):
+    """The same as ```nb_cyq()```, without a table of all prices: it keeps the
+    triangle of each bar. The work depends on the number of bars, and hardly on
+    the number of prices."""
+    m = close.size
+    winner, price = full(m, nan), full(m, nan)
+    first, middle, last = zeros(m), zeros(m), zeros(m)
+    total, held = zeros(m), zeros(m)
+    begin = count = 0
+    for i in range(m):
+        if isnan(high[i] + low[i] + close[i] + turnover[i]):
+            continue
+        a, b = rint(low[i] / step), rint(high[i] / step)
+        peak = min(max(rint((high[i] + low[i] + close[i]) / 3 / step), a), b)
+        first[count], middle[count], last[count] = a, peak, b
+        left, right = 2 * (peak - a) + 1, 2 * (b - peak) + 1
+        # In this order the squares of large numbers do not overflow
+        total[count] = 1 - 0.25 / left - 0.25 / right \
+            + (peak - a) * ((peak - a) / left) \
+            + (b - peak) * ((b - peak) / right)
+        part = min(max(turnover[i], 0.0), 1.0) if count > 0 else 1.0
+        for k in range(begin, count):
+            held[k] *= 1 - part
+        held[count] = part
+        count += 1
+        while held[begin] == 0 and begin < count - 1:
+            begin += 1  # Nobody holds the shares of this bar any more
+
+        def until(j):
+            result = 0.0
+            for k in range(begin, count):
+                result += held[k] * _part_until(
+                    j, first[k], middle[k], last[k], total[k]
+                )
+            return result
+
+        winner[i] = min(until(floor(close[i] / step + 1e-9)), 1.0)
+        # The first price with enough shares is in lower < x <= upper
+        lower, upper = first[begin:count].min() - 1, last[begin:count].max()
+        while True:
+            j = floor(lower + (upper - lower) / 2)
+            if not lower < j < upper:
+                break
+            if until(j) >= cost - 1e-12:
+                upper = j
+            else:
+                lower = j
+        price[i] = upper * step
+    return winner, price
+
+
 def cyq(
     high: Series, low: Series, close: Series, turnover: Series,
     cost: IntFloat = None, step: IntFloat = None,
@@ -123,15 +197,21 @@ def cyq(
     _step = v_pos_default(step, 0)
     if _step <= 0:
         _step = 0.002 * abs(close.dropna().iloc[0])
-    if not _step > 0 or (high.max() - low.min()) / _step > 1_000_000:
-        return  # The prices are zero, or the table would be too large
+    _step = float(_step)
+    if not 0 < _step < inf:
+        return
 
     # Calculate
     np_close = close.to_numpy()
     np_high, np_low = high.to_numpy(), low.to_numpy()
     np_turnover = turnover.to_numpy()
     v_sizes(np_close, np_high, np_low, np_turnover)
-    winner, price = nb_cyq(np_high, np_low, np_close, np_turnover, cost, _step)
+    prices = float(high.max() - low.min()) / _step
+    if not isfinite(float(high.abs().max()) / _step + prices):
+        return  # Without a number of prices
+    # A table of the prices is faster, unless there are many more than bars
+    nb = nb_cyq if prices <= close.size * log2(prices + 2) else nb_cyq_bars
+    winner, price = nb(np_high, np_low, np_close, np_turnover, cost, _step)
 
     # Offset, Fill, Name and Category
     data = {f"CYQw_{cost}": winner, f"CYQc_{cost}": price}

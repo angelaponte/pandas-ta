@@ -4,7 +4,7 @@
 """Candlestick patterns of the R package klineR that TA-Lib does not have"""
 from numpy import isnan, maximum, minimum, nan, sign, where
 from pandas import Series
-from pandas_ta._typing import DictLike, Int
+from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.utils import v_pos_default
 from pandas_ta.utils._arrays import shift, v_arrays
 from pandas_ta.utils._result import finish
@@ -17,7 +17,7 @@ __all__ = [
 
 def cdl_cannon(
     open_: Series, high: Series, low: Series, close: Series,
-    scalar: Int = None, offset: Int = None, **kwargs: DictLike
+    scalar: IntFloat = None, offset: Int = None, **kwargs: DictLike
 ) -> Series:
     """Cannon
 
@@ -33,7 +33,7 @@ def cdl_cannon(
         high (pd.Series): ```high``` Series
         low (pd.Series): ```low``` Series
         close (pd.Series): ```close``` Series
-        scalar (int): How much to magnify. Default: ```100```
+        scalar (float): How much to magnify. Default: ```100```
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
@@ -65,7 +65,7 @@ def cdl_cannon(
 
 def cdl_rising_sun(
     open_: Series, high: Series, low: Series, close: Series,
-    scalar: Int = None, offset: Int = None, **kwargs: DictLike
+    scalar: IntFloat = None, offset: Int = None, **kwargs: DictLike
 ) -> Series:
     """Rising Sun and Downpour
 
@@ -84,7 +84,7 @@ def cdl_rising_sun(
         high (pd.Series): ```high``` Series
         low (pd.Series): ```low``` Series
         close (pd.Series): ```close``` Series
-        scalar (int): How much to magnify. Default: ```100```
+        scalar (float): How much to magnify. Default: ```100```
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:

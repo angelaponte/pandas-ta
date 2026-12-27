@@ -50,6 +50,8 @@ def nb_rolling_extreme(x, n, largest):
     """
     m = x.size
     result, queue = full(m, nan), empty(m, dtype=int64)
+    if not 1 <= n <= m:
+        return result
     head = tail = 0
     missing = -n  # The last one
     for i in range(m):
@@ -81,6 +83,8 @@ def nb_rolling_mean(x, n, weighted):
     """
     m = x.size
     result = full(m, nan)
+    if not 1 <= n <= m:  # No window, so no memory for one either
+        return result
     right, right_weighted = empty(n), empty(n)
     weights = 0.5 * n * (n + 1) if weighted else n
     for b in range(0, m, n):
@@ -135,6 +139,8 @@ def nb_rolling_rank(x, n):
     """Percentage of the ```n``` previous values that are less than each value"""
     m = x.size
     result = full(m, nan)
+    if n < 1:
+        return result
     for i in range(n, m):
         count = 0
         for j in range(i - n, i):
@@ -158,6 +164,8 @@ def nb_rolling_linreg(y, n, correlation):
     """
     m = y.size
     slopes, intercepts = full(m, nan), full(m, nan)
+    if not 1 <= n <= m:
+        return slopes, intercepts
     x_sum = 0.5 * n * (n + 1)
     x2_sum = x_sum * (2 * n + 1) / 3
     divisor = n * x2_sum - x_sum * x_sum

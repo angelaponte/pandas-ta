@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.6.2 - 2026-12-27
+
+Fixes from a security audit.
+
+### Security
+
+* `vidya` with a large negative `drift`, and `ta.utils.percent_rank()` with a negative `length`, wrote outside of their arrays, which could end the program. `drift` could come from the configuration of a study. A negative `drift` of `vidya` now gives results, that use later bars like in the other indicators, instead of only missing values.
+* `pvi`, `sarext` and `zigzag` read outside of their arrays if one Series was shorter than the other. Now they raise a `ValueError`.
+* A period between 0 and 1, like `length=0.5`, was used as 0 by many indicators. Some read outside of their arrays, and others had strange results or errors. Now it is replaced by the default, for all arguments that are whole numbers.
+* The memory and the time that indicators need does not depend on the size of these settings any more: `bins` of `value_area`, `naked_poc` and `shannon`, `step` of `cyq`, `tick` of `footprint`, `lines` of `tlb`, `bucket` of `vpin`, and periods that are longer than the data. The results for normal settings are the same.
+* `range_bars` and `renko` raise a `MemoryError` before they start, if the result needs more memory than is free.
+
+[SECURITY.md](SECURITY.md) has more about names of columns, results that are larger than the data, and time limits.
+
+### Changed
+
+* `range_bars`, `renko`, `kagi`, `pnf`, `footprint` and `cyq` do not have a fixed limit of a million price steps any more.
+* `renko` is about twice as fast.
+* `acp` returns `None` if `fast` is longer than the data, instead of an empty column.
+* `annualization`, `divisor`, `initial`, `intervals` and `scalar` are documented as numbers that can be a fraction.
+
 ## 0.6.1 - 2026-12-27
 
 Indicators that so far only packages with a copyleft license had, written from published formulas.

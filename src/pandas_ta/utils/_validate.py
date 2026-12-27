@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 from functools import partial
+from inspect import Parameter, signature
 from pandas import DataFrame, Series, isnull
 from pandas.api.types import (
     is_bool_dtype,
@@ -7,6 +8,9 @@ from pandas.api.types import (
     is_numeric_dtype
 )
 from pandas_ta._typing import (
+    Any,
+    Callable,
+    DictLike,
     Float,
     Int,
     IntFloat,
@@ -14,6 +18,7 @@ from pandas_ta._typing import (
     MaybeSeriesFrame,
     Optional,
     SeriesFrame,
+    Tuple,
     np_floating,
     np_integer
 )
@@ -145,6 +150,37 @@ def v_percent(x: IntFloat) -> bool:
     if isinstance(x, (float, int, np_floating, np_integer)):
         return x is not None and 0 <= x <= 100
     return False
+
+
+def v_periods(function: Callable) -> Callable:
+    """A function that prepares the arguments of ```function```
+
+    As a whole number, an argument between ```0``` and ```1``` would be ```0```.
+    There is no period without bars, so it is replaced by the default. This is
+    for the arguments with the type ```Int```, not for ```IntFloat```.
+    """
+    parameters = signature(function).parameters
+    names = list(parameters)
+    defaults = {
+        x: p.default for x, p in parameters.items()
+        if p.annotation == Int and p.default is not Parameter.empty
+    }
+
+    def value(name: str, x: Any) -> Any:
+        if isinstance(x, (float, np_floating)) and 0 < x < 1 \
+            and name in defaults:
+            return defaults[name]
+        return x
+
+    def arguments(args: Tuple, kwargs: DictLike) -> Tuple[Tuple, DictLike]:
+        if args:
+            args = (
+                *(value(x, y) for x, y in zip(names, args)), *args[len(names):]
+            )
+        return args, {x: value(x, y) for x, y in kwargs.items()}
+
+    return arguments
+
 
 
 def v_pos_default(

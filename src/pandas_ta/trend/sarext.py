@@ -4,6 +4,7 @@ from numba import njit
 from pandas import Series
 from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.utils import v_offset, v_pos_default, v_scalar, v_series
+from pandas_ta.utils._windows import v_sizes
 
 
 
@@ -124,8 +125,10 @@ def sarext(
     offset = v_offset(offset)
 
     # Calculate
+    np_high, np_low = high.to_numpy(), low.to_numpy()
+    v_sizes(np_high, np_low)
     result = nb_sarext(
-        high.to_numpy(), low.to_numpy(), startvalue, offsetonreverse,
+        np_high, np_low, startvalue, offsetonreverse,
         af0_long, af_long, max_af_long, af0_short, af_short, max_af_short
     )
     sarext = Series(result, index=high.index)

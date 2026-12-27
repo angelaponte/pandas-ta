@@ -4,28 +4,24 @@
 from decimal import Decimal
 
 from numba import njit
-from numpy import array, empty
+from numpy import empty, floor, isfinite, isnan, zeros
 from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.utils import v_bool, v_pos_default, v_series
+from pandas_ta.utils._memory import v_memory
 from pandas_ta.utils._result import finish
 from pandas_ta.utils._windows import v_sizes
 
 
 
 @njit(cache=True)
-def nb_renko(high, low, close, volume, first, brick, wicks, columns):
-    """Bricks: the position of the bar, open, high, low, close, volume and
-    direction. Without ```columns``` it only counts them."""
-    result = empty((columns, 7))
+def nb_renko_steps(high, low, close, first, brick, wicks):
+    """Number of bricks that each bar completes, negative if they go down"""
+    result = zeros(close.size)
     top = bottom = first
-    highest, lowest, total = -1e308, 1e308, 0.0
-    count = 0
     for i in range(1, close.size):
-        if close[i] != close[i]:
+        if isnan(close[i]):
             continue
-        highest, lowest = max(highest, high[i]), min(lowest, low[i])
-        total += volume[i]
         if wicks:
             up, down = (high[i] - top) / brick, (bottom - low[i]) / brick
             if up < down:
@@ -35,21 +31,46 @@ def nb_renko(high, low, close, volume, first, brick, wicks, columns):
         else:
             up, down = (close[i] - top) / brick, (bottom - close[i]) / brick
         # A brick that is only missing because of rounding is complete
-        n = int(max(up, down) + 1e-9)
-        if n <= 0:
+        steps = floor(max(up, down) + 1e-9)
+        if not steps > 0:
             continue
-        direction = 1 if up > down else -1
+        if up > down:
+            result[i], top = steps, top + steps * brick
+            bottom = top - brick
+        else:
+            result[i], bottom = -steps, bottom - steps * brick
+            top = bottom + brick
+    return result
+
+
+@njit(cache=True)
+def nb_renko(high, low, close, volume, first, brick, steps, columns):
+    """Bricks: the position of the bar, open, high, low, close, volume and
+    direction."""
+    result = empty((columns, 7))
+    top = bottom = first
+    highest, lowest, total = -1e308, 1e308, 0.0
+    count = 0
+    for i in range(1, close.size):
+        if isnan(close[i]):
+            continue
+        highest, lowest = max(highest, high[i]), min(lowest, low[i])
+        total += volume[i]
+        n = int(abs(steps[i]))
+        if n == 0:
+            continue
+        direction = 1 if steps[i] > 0 else -1
         for _ in range(n):
             open_ = top if direction > 0 else bottom
             end = open_ + direction * brick
-            if columns > 0:
-                result[count] = array([
-                    i, open_, highest, lowest, end, total / n, direction
-                ])
+            result[count, 0], result[count, 1] = i, open_
+            result[count, 2], result[count, 3] = highest, lowest
+            result[count, 4], result[count, 5] = end, total / n
+            result[count, 6] = direction
             count += 1
             top, bottom = max(open_, end), min(open_, end)
         highest, lowest, total = -1e308, 1e308, 0.0
-    return result, count
+    return result
 
 
 def renko(
@@ -76,6 +97,10 @@ def renko(
         length (int): Period of the ```atr```. Default: ```14```
         wicks (bool): Use the high and the low to complete bricks, instead of
             the close. Default: ```False```
+
+    Raises:
+        MemoryError: If the bricks need more memory than there is, because the
+            size is much too small for the prices.
 
     Returns:
         (pd.DataFrame): A row for each brick, with the index of the bar that
@@ -116,8 +141,8 @@ def renko(
         if not brick > 0:
             return
     brick = float(brick)
-    if not (high.max() - low.min()) / brick < 1_000_000:
-        return  # The bricks are much too small
+    if not isfinite(brick):
+        return
 
     first = int(close.notna().to_numpy().argmax())
     bars = [x.to_numpy()[first:] for x in (high, low, close)]
@@ -127,8 +152,11 @@ def renko(
     # The first price is rounded: to 250 if the size is 2.5
     decimals = max(-Decimal(str(brick)).as_tuple().exponent - 1, 0)
     start = round(float(bars[2][0]), decimals)
-    _, count = nb_renko(*bars, start, brick, wicks, 0)
-    result, _ = nb_renko(*bars, start, brick, wicks, count)
+    steps = nb_renko_steps(*bars[:3], start, brick, wicks)
+    # Six columns and two positions, that are copied once
+    count = abs(steps).sum()
+    v_memory(count, 2 * 8 * 8, f"renko(brick={brick:g})")
+    result = nb_renko(*bars, start, brick, steps, int(count))
 
     # Name and Category
     names = ["open", "high", "low", "close", "volume", "direction"]

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 from pandas import Series
-from pandas_ta._typing import DictLike, Int
+from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.overlap import hl2
 from pandas_ta.utils import v_drift, v_offset, v_pos_default, v_series
 
@@ -8,7 +8,7 @@ from pandas_ta.utils import v_drift, v_offset, v_pos_default, v_series
 
 def emv(
     high: Series, low: Series, volume: Series,
-    divisor: Int = None, drift: Int = None, offset: Int = None,
+    divisor: IntFloat = None, drift: Int = None, offset: Int = None,
     **kwargs: DictLike
 ) -> Series:
     """Ease of Movement
@@ -24,7 +24,7 @@ def emv(
         high (pd.Series): ```high``` Series
         low (pd.Series): ```low``` Series
         volume (pd.Series): ```volume``` Series
-        divisor (int): Scales the volume. Default: ```10_000```
+        divisor (float): Scales the volume. Default: ```10_000```
         drift (int): Difference amount. Default: ```1```
         offset (int): Post shift. Default: ```0```
 

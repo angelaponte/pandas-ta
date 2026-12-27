@@ -29,6 +29,7 @@ from pandas_ta.utils._arrays import (
     sma,
     v_arrays
 )
+from pandas_ta.utils._memory import v_memory
 from pandas_ta.utils._result import finish
 
 __all__ = [
@@ -443,14 +444,14 @@ def acp(
     """
     # Validate
     fast = v_lowerbound(fast, 1, 10)
-    slow = v_lowerbound(slow, 4, 48)
+    slow = max(fast, v_lowerbound(slow, 4, 48))
     data = v_arrays(slow+3, close)
     if data is None:
         return
 
     # Calculate
     c = data[0]
-    slow = max(fast, slow)
+    v_memory(slow + 1, 16 * (slow + 1), "acp(slow)")  # Two tables
 
     # Offset, Fill, Name and Category
     return finish(

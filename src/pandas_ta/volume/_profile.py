@@ -3,7 +3,21 @@
 # THIRD_PARTY_LICENSES.
 """Volume at price from the R community"""
 from numba import njit
-from numpy import full, inf, isnan, nan, where, zeros
+from numpy import (
+    arange,
+    ceil,
+    concatenate,
+    floor,
+    full,
+    inf,
+    int64,
+    isnan,
+    nan,
+    searchsorted,
+    unique,
+    where,
+    zeros
+)
 from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.utils import (
@@ -90,20 +104,35 @@ def naked_poc(
 @njit(cache=True)
 def nb_histogram(high, low, volume, bins):
     """Volume at each price, number of bars there, lowest price, and size of
-    the bins. The volume of a bar is spread over all prices of its range."""
-    counts, bars = zeros(bins), zeros(bins)
+    the bins. The volume of a bar is spread over all prices of its range.
+
+    Group ```k``` has the bins from ```edges[k]``` until before
+    ```edges[k + 1]```, and each of them has the volume ```counts[k]```. If
+    there are many bins, most of them have the same volume as their neighbors:
+    ```n``` bars have at most ```2 * n``` groups. So the work depends on the
+    number of bars, and not on the number of bins.
+    """
+    n = high.size
     lowest = low.min()
     width = (high.max() - lowest) / bins
-    for i in range(high.size):
-        if width > 0:
-            first = min(int((low[i] - lowest) / width), bins - 1)
-            last = min(int((high[i] - lowest) / width), bins - 1)
-        else:
-            first = last = 0
-        for k in range(first, last + 1):
-            counts[k] += volume[i] / (last - first + 1)
+    first, last = zeros(n), zeros(n)
+    if width > 0:
+        for i in range(n):
+            first[i] = min(floor((low[i] - lowest) / width), bins - 1.0)
+            last[i] = min(floor((high[i] - lowest) / width), bins - 1.0)
+    if bins <= 2 * n * n:  # Less than ```n``` bars times ```2 * n``` groups
+        edges = arange(0.0, bins + 1.0)
+        begin, end = first.astype(int64), last.astype(int64) + 1
+    else:
+        edges = unique(concatenate((first, last + 1)))
+        begin = searchsorted(edges, first)
+        end = searchsorted(edges, last + 1)
+    counts, bars = zeros(edges.size - 1), zeros(edges.size - 1)
+    for i in range(n):
+        for k in range(begin[i], end[i]):
+            counts[k] += volume[i] / (last[i] - first[i] + 1)
             bars[k] += 1
-    return counts, bars, lowest, width
+    return edges, counts, bars, lowest, width
 
 
 @njit(cache=True)
@@ -116,10 +145,10 @@ def nb_naked_poc(high, low, close, volume, group, bins, fixed):
     count, start = 0, 0
     for i in range(m):
         if not fixed and i > 0 and group[i] != group[i - 1]:
-            counts, _, lowest, width = nb_histogram(
+            edges, counts, _, lowest, width = nb_histogram(
                 high[start:i], low[start:i], volume[start:i], bins
             )
-            prices[count] = lowest + (counts.argmax() + 0.5) * width
+            prices[count] = lowest + (edges[counts.argmax()] + 0.5) * width
             count, start = count + 1, i
         kept = 0
         for k in range(count):
@@ -128,10 +157,10 @@ def nb_naked_poc(high, low, close, volume, group, bins, fixed):
                 kept += 1
         count = kept
         if fixed and i + 1 - start == fixed:
-            counts, _, lowest, width = nb_histogram(
+            edges, counts, _, lowest, width = nb_histogram(
                 high[start:i + 1], low[start:i + 1], volume[start:i + 1], bins
             )
-            prices[count] = lowest + (counts.argmax() + 0.5) * width
+            prices[count] = lowest + (edges[counts.argmax()] + 0.5) * width
             count, start = count + 1, i + 1
         best = inf
         for k in range(count):
@@ -212,25 +241,42 @@ def nb_value_area(high, low, volume, n, bins, part):
         v = volume[i - n + 1:i + 1]
         if isnan(h.sum() + l.sum() + v.sum()):
             continue
-        counts, bars, lowest, width = nb_histogram(h, l, v, bins)
-        poc = counts.argmax()
-        inside, target = counts[poc], part * counts.sum()
+        edges, counts, bars, lowest, width = nb_histogram(h, l, v, bins)
+        sizes = edges[1:] - edges[:-1]
+        group = counts.argmax()
+        poc = edges[group]
+        inside, target = counts[group], part * (counts * sizes).sum()
         if not inside > 0:
             continue
+        # The groups of the first and of the last bin of the value area
+        down = up = group
         first = last = poc
-        while inside < target and (first > 0 or last < bins - 1):
-            above = counts[last + 1] if last < bins - 1 else -inf
-            below = counts[first - 1] if first > 0 else -inf
+        while inside < target:
+            # The groups of the next bins
+            lower = down if first > edges[down] else down - 1
+            upper = up if last + 1 < edges[up + 1] else up + 1
+            below = counts[lower] if lower >= 0 else -inf
+            above = counts[upper] if upper < counts.size else -inf
+            if above == below == -inf:
+                break
+            # Until the end of a group, each bin adds the same volume
             if above >= below:
-                last, inside = last + 1, inside + above
+                size, more = edges[upper + 1] - last - 1, above
             else:
-                first, inside = first - 1, inside + below
-        least = where(counts > 0, counts, inf).argmin()
+                size, more = first - edges[lower], below
+            if more > 0:
+                size = min(size, max(ceil((target - inside) / more), 1.0))
+            inside += size * more
+            if above >= below:
+                last, up = last + size, upper
+            else:
+                first, down = first - size, lower
+        least = edges[where(counts > 0, counts, inf).argmin()]
         shape = 1.0 * (poc >= bins - bins // 3) - (poc < bins // 3)
         result[0, i] = lowest + width * first
         result[1, i] = lowest + width * (poc + 0.5)
         result[2, i] = lowest + width * (last + 1)
         result[3, i] = lowest + width * (least + 0.5)
         result[4, i] = shape if width > 0 else 0.0
-        result[5, i] = (bars == 1).sum() if width > 0 else 0.0
+        result[5, i] = sizes[bars == 1].sum() if width > 0 else 0.0
     return result

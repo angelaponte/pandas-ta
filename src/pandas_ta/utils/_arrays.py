@@ -190,6 +190,8 @@ def nb_rolling_medad(x, n):
     """Median, and median absolute deviation from it, of each window"""
     m = x.size
     medians, deviations = full(m, nan), full(m, nan)
+    if n < 1:
+        return medians, deviations
     for i in range(n - 1, m):
         window = sort(x[i - n + 1:i + 1])
         if isnan(window).any():

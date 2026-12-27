@@ -2,7 +2,7 @@
 from numba import njit
 from numpy import empty, float64, nan, zeros_like
 from pandas import DataFrame, Series
-from pandas_ta._typing import DictLike, Int
+from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.ma import ma
 from pandas_ta.utils import (
     v_bool,
@@ -11,6 +11,7 @@ from pandas_ta.utils import (
     v_pos_default,
     v_series
 )
+from pandas_ta.utils._windows import v_sizes
 
 
 @njit(cache=True)
@@ -31,7 +32,7 @@ def nb_pvi(np_close, np_volume, initial):
 
 def pvi(
     close: Series, volume: Series,
-    length: Int = None, initial: Int = None, mamode: str = None,
+    length: Int = None, initial: IntFloat = None, mamode: str = None,
     overlay: bool = None, offset: Int = None, average: bool = None,
     **kwargs: DictLike
 ) -> DataFrame:
@@ -47,7 +48,7 @@ def pvi(
         close (pd.Series): ```close``` Series
         volume (pd.Series): ```volume``` Series
         length (int): The period. Default: ```255```
-        initial (int): Initial value. Default: ```100```
+        initial (float): Initial value. Default: ```100```
         mamode (str): See ```help(ta.ma)```. Default: ```"ema"```
         overlay (bool): Overlay ```initial```. Default: ```False```
         average (bool): Include the moving average. Default: ```True```
@@ -80,6 +81,7 @@ def pvi(
 
     # Calculate
     np_close, np_volume = close.to_numpy(), volume.to_numpy()
+    v_sizes(np_close, np_volume)
     _pvi = nb_pvi(np_close, np_volume, initial)
 
     pvi = Series(_pvi, index=close.index)

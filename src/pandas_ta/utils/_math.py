@@ -571,7 +571,7 @@ def percent_rank(x: Series, length: int) -> Series:
 
     Parameters:
         x (Series): ```x``` values
-        length (int): The period.
+        length (int): The period, at least ```1```.
 
     Returns:
         (Series): Percent Rank values.

@@ -230,7 +230,8 @@ def tlb(
 
     # Offset, Fill, Name and Category
     return finish(
-        nb_line_break(c, lines), f"TLB_{lines}", "trend", close.index, offset,
+        # There can not be more lines than bars
+        nb_line_break(c, min(lines, c.size)), f"TLB_{lines}", "trend", close.index, offset,
         kwargs
     )
 

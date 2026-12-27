@@ -3,7 +3,7 @@
 # THIRD_PARTY_LICENSES.
 """Trades, quotes and order books from the R community"""
 from numba import njit
-from numpy import floor, full, isnan, log, nan, ones, sign, sqrt, where, zeros
+from numpy import full, isnan, log, nan, ones, sign, sqrt, where, zeros
 from pandas import DataFrame, Series
 from pandas_ta._typing import Array, DictLike, Int, IntFloat
 from pandas_ta.utils import v_lowerbound, v_pos_default
@@ -632,10 +632,12 @@ def nb_vpin(volume, side, size, n):
         if isnan(volume[i]) or isnan(side[i]):
             continue
         direction, rest = sign(side[i]), max(volume[i], 0.0)
-        whole = floor(rest / size)
-        if whole > n + 1:  # Only the last ones matter
-            rest -= (whole - n - 1) * size
-            count += n
+        if rest / size > n + 1:  # Fills all of the last buckets
+            total += rest % size
+            if total >= size * (1 - 1e-12):
+                total = max(total - size, 0.0)
+            imbalances[:] = abs(direction) * size
+            count, signed, rest = count + n, direction * total, 0.0
         while rest > 0:
             part = min(rest, size - total)
             total, rest = total + part, rest - part

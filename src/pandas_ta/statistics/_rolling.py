@@ -3,7 +3,19 @@
 # THIRD_PARTY_LICENSES.
 """Rolling statistics of one Series from the R community"""
 from numba import njit
-from numpy import clip, full, isnan, log, log2, nan, sqrt, zeros
+from numpy import (
+    clip,
+    floor,
+    full,
+    isnan,
+    log,
+    log2,
+    minimum,
+    nan,
+    sort,
+    sqrt,
+    zeros
+)
 from pandas import Series
 from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.utils import v_lowerbound, v_pos_default
@@ -477,9 +489,17 @@ def nb_shannon(x, n, bins):
         width = (window.max() - low) / bins
         result[i] = 0.0
         if width > 0:
-            counts = zeros(bins)
-            for value in window:
-                counts[min(int((value - low) / width), bins - 1)] += 1
+            parts = minimum(floor((window - low) / width), bins - 1.0)
+            counts = zeros(min(bins, n))
+            if bins <= n:
+                for part in parts:
+                    counts[int(part)] += 1
+            else:  # Only the bins with a price
+                parts, k = sort(parts), 0
+                for j in range(n):
+                    if j > 0 and parts[j] != parts[j - 1]:
+                        k += 1
+                    counts[k] += 1
             for count in counts:
                 if count > 0:
                     result[i] -= count / n * log2(count / n)

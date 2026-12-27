@@ -25,6 +25,7 @@ from math import pi, sqrt
 from pandas import DataFrame, Series
 from pandas_ta._polars import call, is_polars
 from pandas_ta._typing import Any, Callable, Dict, List, Tuple
+from pandas_ta.utils._validate import v_periods
 
 __all__ = ["DEFAULTS", "get_defaults", "set_defaults"]
 
@@ -235,6 +236,7 @@ def with_defaults(function: Callable) -> Callable:
     """
     name = function.__name__
     parameters = signature(function).parameters
+    periods = v_periods(function)
     keywords = [
         x for x, p in parameters.items() if p.kind is Parameter.VAR_KEYWORD
     ]
@@ -248,6 +250,7 @@ def with_defaults(function: Callable) -> Callable:
         if not nested and is_polars(args, kwargs):
             return call(indicator, args, kwargs)
 
+        args, kwargs = periods(args, kwargs)
         defaults = kwargs.pop("defaults", None)
         if defaults is not None:
             defaults = v_defaults(defaults)

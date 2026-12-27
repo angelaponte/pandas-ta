@@ -9,10 +9,14 @@ each of the new bars was complete. The last one is only included if it is.
 from numba import njit
 from numpy import (
     append,
+    abs as np_abs,
     array,
+    copysign,
     empty,
     flatnonzero,
     floor,
+    inf,
+    isfinite,
     isnan,
     maximum,
     minimum,
@@ -22,6 +26,7 @@ from pandas import DataFrame, Series
 from pandas_ta._typing import Any, Array, DictLike, Int, IntFloat, List
 from pandas_ta.utils import v_pos_default
 from pandas_ta.utils._arrays import v_arrays
+from pandas_ta.utils._memory import v_memory
 from pandas_ta.utils._result import finish
 
 __all__ = [
@@ -309,8 +314,8 @@ def _close(close: Series, size: IntFloat, part: IntFloat) -> Any:
         return None, None, None
     x = data[0]
     size = float(v_pos_default(size, part * abs(x[0])))
-    if not size > 0 or not (x.max() - x.min()) / size < 1_000_000:
-        return None, None, None  # The bars would be much too small
+    if not 0 < size < inf or not isfinite(float(np_abs(x).max()) / size):
+        return None, None, None  # There is no number of bars
     return x, index, size
 
 
@@ -329,6 +334,10 @@ def range_bars(
         close (pd.Series): ```close``` Series
         size (float): Size of the bars. Default: 2% of the first ```close```
 
+    Raises:
+        MemoryError: If the bars need more memory than there is, because the
+            size is much too small for the prices.
+
     Returns:
         (pd.DataFrame): A row for each new bar, with the index of the one that
             completed it, and 3 columns: open, close and direction, which is
@@ -340,8 +349,10 @@ def range_bars(
         return
 
     # Calculate
-    count = nb_range_bars(x, size, 0)[0]
-    _, bars, opens, closes = nb_range_bars(x, size, count)
+    # Three columns and two positions, that are copied once
+    count = nb_count_range_bars(x, size)
+    v_memory(count, 2 * 5 * 8, f"range_bars(size={size:g})")
+    bars, opens, closes = nb_range_bars(x, size, int(count))
     data = {
         "open": opens, "close": closes, "direction": (closes > opens) * 2.0 - 1
     }
@@ -349,22 +360,31 @@ def range_bars(
 
 
 @njit(cache=True)
+def nb_count_range_bars(close, size):
+    """Number of bars, without making them"""
+    count = level = 0.0
+    for i in range(1, close.size):
+        distance = (close[i] - close[0]) / size - level
+        steps = floor(abs(distance) + 1e-9)
+        count, level = count + steps, level + copysign(steps, distance)
+    return count
+
+
+@njit(cache=True)
 def nb_range_bars(close, size, columns):
-    """Without ```columns``` it only counts them"""
     bars = zeros(columns, "int64")
     opens, closes = empty(columns), empty(columns)
-    count, level = 0, 0  # The price is close[0] + level * size
+    count, level = 0, 0.0  # The price is close[0] + level * size
     for i in range(1, close.size):
         distance = (close[i] - close[0]) / size - level
         # A bar that is only missing because of rounding is complete
-        step = 1 if distance > 0 else -1
-        for _ in range(int(abs(distance) + 1e-9)):
-            if columns > 0:
-                bars[count] = i
-                opens[count] = close[0] + level * size
-                closes[count] = close[0] + (level + step) * size
+        step = copysign(1.0, distance)
+        for _ in range(int(floor(abs(distance) + 1e-9))):
+            bars[count] = i
+            opens[count] = close[0] + level * size
+            closes[count] = close[0] + (level + step) * size
             count, level = count + 1, level + step
-    return count, bars, opens, closes
+    return bars, opens, closes
 
 
 def kagi(

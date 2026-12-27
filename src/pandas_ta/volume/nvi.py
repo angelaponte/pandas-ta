@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 from pandas import Series
-from pandas_ta._typing import DictLike, Int
+from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.momentum import roc
 from pandas_ta.utils import (
     signed_series,
@@ -14,7 +14,7 @@ from pandas_ta.utils import (
 
 def nvi(
     close: Series, volume: Series,
-    length: Int = None, initial: Int = None, offset: Int = None,
+    length: Int = None, initial: IntFloat = None, offset: Int = None,
     compound: bool = None, **kwargs: DictLike
 ) -> Series:
     """Negative Volume Index
@@ -29,7 +29,7 @@ def nvi(
         close (pd.Series): ```close``` Series
         volume (pd.Series): ```volume``` Series
         length (int): The period. Default: ```1```
-        initial (int): Initial value. Default: ```1000```
+        initial (float): Initial value. Default: ```1000```
         compound (bool): Multiply by the changes of the price, like
             ```pvi```, instead of adding them as percentages.
             Default: ```False```

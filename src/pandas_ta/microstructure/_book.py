@@ -2,7 +2,19 @@
 # Adapted from Wickra (MIT License), rewritten in Python with changes. See
 # THIRD_PARTY_LICENSES.
 """Volume at all prices of trades and order books"""
-from numpy import array, bincount, cumsum, float64, isfinite, nan, round, where
+from numpy import (
+    array,
+    bincount,
+    cumsum,
+    errstate,
+    float64,
+    inf,
+    isfinite,
+    nan,
+    round,
+    unique,
+    where
+)
 from pandas import DataFrame, Index, Series
 from pandas_ta._typing import Array, DictLike, Int, IntFloat
 from pandas_ta.utils import v_pos_default
@@ -50,25 +62,25 @@ def footprint(
     if c.size == 0:
         return
     tick = float(v_pos_default(tick, (c.max() - c.min()) / 50 or abs(c[0])))
-    if not tick > 0 or not (c.max() - c.min()) / tick < 1_000_000:
+    if not 0 < tick < inf:
         return
 
     # Calculate
-    level = round(c / tick).astype(int)
-    first = level.min()
-    total = bincount(level - first)
-    buy = bincount(level - first, where(x > 0, v, 0.0))
-    sell = bincount(level - first, where(x > 0, 0.0, v))
-    traded = total > 0
+    # Only the prices of trades, so a small tick does not need more memory
+    with errstate(over="ignore"):
+        price = round(c / tick) * tick
+    price, level = unique(where(isfinite(price), price, c), return_inverse=True)
+    buy = bincount(level, where(x > 0, v, 0.0))
+    sell = bincount(level, where(x > 0, 0.0, v))
 
     # Name and Category
     data = {
-        "price": (array(range(total.size)) + first)[traded] * tick,
-        "sell_volume": sell[traded],
-        "buy_volume": buy[traded]
+        "price": price,
+        "sell_volume": sell,
+        "buy_volume": buy
     }
     return finish(
-        data, f"FOOTPRINT_{tick:g}", "microstructure", Index(range(traded.sum()))
+        data, f"FOOTPRINT_{tick:g}", "microstructure", Index(range(price.size))
     )
 
 

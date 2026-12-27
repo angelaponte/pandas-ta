@@ -4,7 +4,7 @@
 """Data of futures and perpetual swaps from the R community"""
 from numpy import isnan, nan, where
 from pandas import DataFrame, Series
-from pandas_ta._typing import DictLike, Int
+from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.utils import v_lowerbound, v_pos_default
 from pandas_ta.utils._arrays import (
     accumulate,
@@ -63,7 +63,7 @@ def basis(
 
 
 def funding(
-    rate: Series, length: Int = None, intervals: Int = None,
+    rate: Series, length: Int = None, intervals: IntFloat = None,
     offset: Int = None, **kwargs: DictLike
 ) -> DataFrame:
     """Funding Rate
@@ -78,7 +78,7 @@ def funding(
         rate (pd.Series): Funding rate per interval
         length (int): The period of the average and the standard deviation.
             Default: ```30```
-        intervals (int): Intervals per year. The default is one every 8 hours.
+        intervals (float): Intervals per year. The default is one every 8 hours.
             Default: ```1095```
         offset (int): Post shift. Default: ```0```
 

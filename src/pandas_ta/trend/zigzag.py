@@ -9,6 +9,7 @@ from pandas_ta.utils import (
     v_pos_default,
     v_series,
 )
+from pandas_ta.utils._windows import v_sizes
 
 
 # Find high and low pivots using a centered rolling window.
@@ -301,6 +302,7 @@ def zigzag(
 
     # Calculation
     np_high, np_low = high.to_numpy(), low.to_numpy()
+    v_sizes(np_high, np_low)
     hli, hls, hlv = nb_rolling_hl(np_high, np_low, legs)
 
     if hli.size == 0:  # No swings
