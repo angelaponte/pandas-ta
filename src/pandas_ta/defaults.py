@@ -23,6 +23,7 @@ from inspect import Parameter, signature
 from math import pi, sqrt
 
 from pandas import DataFrame, Series
+from pandas_ta._polars import call, is_polars
 from pandas_ta._typing import Any, Callable, Dict, List, Tuple
 
 __all__ = ["DEFAULTS", "get_defaults", "set_defaults"]
@@ -243,10 +244,14 @@ def with_defaults(function: Callable) -> Callable:
 
     @wraps(function)
     def indicator(*args, **kwargs):
+        nested = _active.get()
+        if not nested and is_polars(args, kwargs):
+            return call(indicator, args, kwargs)
+
         defaults = kwargs.pop("defaults", None)
         if defaults is not None:
             defaults = v_defaults(defaults)
-        elif _active.get():
+        elif nested:
             defaults = DEFAULTS[0]
         else:
             defaults = _selected
@@ -279,7 +284,7 @@ def with_defaults(function: Callable) -> Callable:
         finally:
             _active.reset(token)
 
-    indicator.has_defaults = True
+    indicator.has_defaults = indicator.has_polars = True
     return indicator
 
 

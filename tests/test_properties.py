@@ -24,10 +24,10 @@ DIFFERS_FROM_TALIB = ["stdev", "variance", "vidya", "zscore"]
 # Every value depends on the previous one (or on the whole Series), so they
 # end at a missing bar. With TA Lib this applies to most indicators.
 NEEDS_EVERY_BAR = [
-    "alligator", "ebsw", "fisher", "frama", "ha", "ht_dcperiod", "ht_dcphase",
-    "ht_phasor", "ht_sine", "ht_trendline", "hwc", "hwma", "jma", "kama",
-    "lrsi", "mama", "reflex", "smma", "ssf", "ssf3", "swak_2php", "swak_bp",
-    "swak_butter", "swak_gauss", "swak_hp", "trendflex", "vidya"
+    "alligator", "ebsw", "fisher", "frama", "gator", "ha", "ht_dcperiod",
+    "ht_dcphase", "ht_phasor", "ht_sine", "ht_trendline", "hwc", "hwma", "jma",
+    "kama", "lrsi", "mama", "reflex", "smma", "ssf", "ssf3", "swak_2php",
+    "swak_bp", "swak_butter", "swak_gauss", "swak_hp", "trendflex", "vidya"
 ]
 
 
@@ -41,8 +41,13 @@ def talib(request, monkeypatch):
 def arguments(name: str, df: DataFrame) -> dict:
     if name in ["long_run", "short_run"]:
         return {"fast": ta.sma(df.close, 5), "slow": ta.sma(df.close, 20)}
-    if name in ["beta", "correl"]:
+    if name in ["beta", "correl", "prs"]:
         return {"close": df.close.copy(), "benchmark": df.open.copy()}
+    if name == "cyq":
+        return {
+            **{x: df[x].copy() for x in ["high", "low", "close"]},
+            "turnover": df.volume / 2_000_000_000
+        }
     if name == "mavp":
         # Between 5 and 25 bars
         periods = 5.0 + np.arange(df.shape[0]) % 21
@@ -67,6 +72,7 @@ def series_names(name: str) -> list[str]:
     """Additional Series that are required, besides ohlcv"""
     return {
         "beta": ["benchmark"], "correl": ["benchmark"], "mavp": ["periods"],
+        "cyq": ["turnover"], "prs": ["benchmark"],
         "long_run": ["fast", "slow"], "short_run": ["fast", "slow"]
     }.get(name, [])
 
@@ -86,8 +92,8 @@ def has(name: str, parameter: str) -> bool:
 
 def test_every_indicator_is_listed():
     # Every module of a category is an indicator that is also in Category
-    # Patterns are listed as cdl_pattern, vp has it's own index
-    helpers = ["cdl_doji", "cdl_inside", "vp"]
+    # Patterns are listed as cdl_pattern, renko and vp have their own index
+    helpers = ["cdl_doji", "cdl_inside", "renko", "vp"]
     for category, names in Category.items():
         files = set(ta.category_files(category)) - set(helpers)
         assert files == set(names)

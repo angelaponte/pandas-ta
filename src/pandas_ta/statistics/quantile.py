@@ -1,4 +1,6 @@
 # -*- coding: utf-8 -*-
+from math import ceil
+
 from pandas import Series
 from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.utils import v_offset, v_pos_default, v_series
@@ -7,7 +9,7 @@ from pandas_ta.utils import v_offset, v_pos_default, v_series
 
 def quantile(
     close: Series, length: Int = None, q: IntFloat = None,
-    offset: Int = None, **kwargs: DictLike
+    offset: Int = None, method: str = None, **kwargs: DictLike
 ) -> Series:
     """Rolling Quantile
 
@@ -18,6 +20,9 @@ def quantile(
         length (int): The period. Default: ```30```
         q (float): The quantile. Default: ```0.5```
         offset (int): Post shift. Default: ```0```
+        method (str): ```"linear"``` interpolates between two values.
+            ```"nearest_rank"``` always returns a value of the window, like
+            PERCENTILE of TA Lib. Default: ```"linear"```
 
     Other Parameters:
         fillna (value): ```pd.DataFrame.fillna(value)```
@@ -40,7 +45,14 @@ def quantile(
     offset = v_offset(offset)
 
     # Calculate
-    quantile = close.rolling(length, min_periods=min_periods).quantile(q)
+    rolling = close.rolling(length, min_periods=min_periods)
+    if method == "nearest_rank":
+        rank = max(ceil(q * length - 1e-9), 1)
+        quantile = rolling.quantile(
+            (rank - 1) / max(length - 1, 1), interpolation="nearest"
+        )
+    else:
+        quantile = rolling.quantile(q)
 
     # Offset
     if offset != 0:
@@ -52,6 +64,8 @@ def quantile(
 
     # Name and Category
     quantile.name = f"QTL_{length}_{q}"
+    if method == "nearest_rank":
+        quantile.name = f"QTLn_{length}_{q}"
     quantile.category = "statistics"
 
     return quantile

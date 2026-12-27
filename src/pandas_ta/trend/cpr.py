@@ -137,7 +137,10 @@ def cpr(
 
     freq = TIMEFRAMES[timeframe]
     if freq is not None and not isinstance(close.index, DatetimeIndex):
-        print(f"[X] cpr requires a DatetimeIndex for timeframe='{timeframe}'.")
+        print(
+            f"[X] cpr requires a DatetimeIndex for timeframe='{timeframe}', "
+            "or \"timestamps\" with Polars."
+        )
         return
 
     # Calculate

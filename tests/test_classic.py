@@ -134,7 +134,7 @@ def test_functions_are_still_normal_functions():
 
 @pytest.mark.parametrize("name", sorted(
     {x for y in Category.values() for x in y} - {
-        "beta", "correl", "long_run", "mavp", "short_run", "tsignals", "xsignals"
+        "beta", "correl", "cyq", "prs", "long_run", "mavp", "short_run", "tsignals", "xsignals"
     }
 ))
 def test_every_indicator_accepts_defaults(name):

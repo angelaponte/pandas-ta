@@ -2,6 +2,7 @@
 from .alligator import alligator
 from .alma import alma
 from .avgprice import avgprice
+from .bbi import bbi
 from .dema import dema
 from .ema import ema
 from .frama import frama
@@ -29,7 +30,9 @@ from .ohlc4 import ohlc4
 from .pivots import pivots
 from .pwma import pwma
 from .rainbow import rainbow
+from .renko import renko
 from .rma import rma
+from .rolling_pivots import rolling_pivots
 from .sinwma import sinwma
 from .sma import sma
 from .smma import smma
@@ -44,6 +47,8 @@ from .tema import tema
 from .trima import trima
 from .tsf import tsf
 from .typprice import typprice
+from .usf import usf
+from .vegas import vegas
 from .vidya import vidya
 from .wcp import wcp
 from .wma import wma
@@ -53,6 +58,7 @@ __all__ = [
     "alligator",
     "alma",
     "avgprice",
+    "bbi",
     "dema",
     "ema",
     "frama",
@@ -80,7 +86,9 @@ __all__ = [
     "pivots",
     "pwma",
     "rainbow",
+    "renko",
     "rma",
+    "rolling_pivots",
     "sinwma",
     "sma",
     "smma",
@@ -95,6 +103,8 @@ __all__ = [
     "trima",
     "tsf",
     "typprice",
+    "usf",
+    "vegas",
     "vidya",
     "wcp",
     "wma",

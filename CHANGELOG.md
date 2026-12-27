@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.5.7 - 2026-12-27
+
+Indicators from other open source packages, and support for Polars.
+
+### Added
+
+* **Polars.** All of the indicators, candlestick patterns, math functions, performance measures and utilities accept a Polars Series, and a Polars DataFrame has `df.ta`, with `append=True`, studies and `chain()`. The results are the same as with pandas. See [Polars](README.md#polars). Install it with `pip install polars`; it is optional.
+* 35 functions that other packages with a permissive license have, and this one did not:
+
+  | Category | New |
+  | --- | --- |
+  | Candle | `cdl_longshadow` |
+  | Cycle | `roofing`, `uniosc` |
+  | Momentum | `cr`, `dma`, `gator`, `macdv`, `pmo`, `prs`, `rocwb` |
+  | Overlap | `bbi`, `renko`, `rolling_pivots`, `usf`, `vegas` |
+  | Performance | `maxdd`, `sharpe`, `sortino` |
+  | Statistics | `hurst`, `mape` |
+  | Trend | `fractal`, `ssl_channel`, `swings` |
+  | Volatility | `atrstop`, `fcb`, `maenv`, `sdc`, `sfx`, `starc`, `vstop` |
+  | Volume | `cyq`, `sobv`, `vr`, `vwema` |
+  | Math | `cumsum` |
+
+  They are from [TA-Lib](https://github.com/TA-Lib/ta-lib), [Stock Indicators](https://github.com/facioquo/stock-indicators-dotnet), [talipp](https://github.com/nardew/talipp), [stockstats](https://github.com/jealous/stockstats), [polars_ta](https://github.com/wukan1986/polars_ta), [kand](https://github.com/rust-ta/kand) and [ta-numba](https://github.com/JadenJ09/ta-numba). See [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES).
+* Optional arguments, with the same results as before by default: `mamode` and `signal_mamode` (`kst`), `std_length` (`rvi`) and `method="nearest_rank"` (`quantile`).
+
+The defaults of the new indicators are suitable for backtests. `fractal` and `sdc` can use later bars, but only with `lookahead=True`.
+
+### Fixed
+
+* `df.ta.ichimoku()` only adds its columns to the DataFrame with `append=True`, like every other indicator. It always added them.
+
 ## 0.5.6 - 2026-12-27
 
 Studies run in one process by default, long averages are faster, and there is less to compile.

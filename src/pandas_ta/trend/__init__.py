@@ -13,6 +13,7 @@ from .decreasing import decreasing
 from .dpo import dpo
 from .dx import dx
 from .edecay import edecay
+from .fractal import fractal
 from .ht_trendline import ht_trendline
 from .increasing import increasing
 from .long_run import long_run
@@ -24,6 +25,8 @@ from .qstick import qstick
 from .rwi import rwi
 from .sarext import sarext
 from .short_run import short_run
+from .ssl_channel import ssl_channel
+from .swings import swings
 from .trendflex import trendflex
 from .ttm_trend import ttm_trend
 from .vhf import vhf
@@ -45,6 +48,7 @@ __all__ = [
     "dpo",
     "dx",
     "edecay",
+    "fractal",
     "ht_trendline",
     "increasing",
     "long_run",
@@ -56,6 +60,8 @@ __all__ = [
     "rwi",
     "sarext",
     "short_run",
+    "ssl_channel",
+    "swings",
     "trendflex",
     "ttm_trend",
     "vhf",

@@ -32,6 +32,10 @@ from pandas_ta import defaults as _defaults
 from pandas_ta.defaults import DEFAULTS, get_defaults, set_defaults
 _defaults.install(sys.modules[__name__], [*Category])
 
+# Utilities that also accept a Polars Series or DataFrame
+from pandas_ta import _polars
+_polars.install(sys.modules[__name__])
+
 # Performance measures: ta.sharpe_ratio() or ta.metrics.sharpe_ratio()
 from pandas_ta import metrics
 from pandas_ta.metrics import *
@@ -40,6 +44,7 @@ from pandas_ta.metrics import __all__ as metrics_all
 # Common Averages useful for Indicators
 # with a mamode argument, like ta.adx()
 from pandas_ta.ma import ma
+ma = _polars.with_polars(ma)
 
 # Custom External Directory Commands. See help(import_dir)
 from pandas_ta.custom import create_dir, import_dir

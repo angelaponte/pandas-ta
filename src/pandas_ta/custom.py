@@ -7,6 +7,7 @@ from contextlib import contextmanager
 from os.path import abspath, basename, exists, isdir, join, splitext
 
 import pandas_ta
+from pandas_ta._polars import with_polars
 from pandas_ta._typing import DictLike
 
 
@@ -53,7 +54,8 @@ def bind(name: str, fn: types.FunctionType, method: types.MethodType = None):
     if _is_reserved(name):
         raise ValueError(f"An indicator can not have the name {name!r}")
 
-    setattr(pandas_ta, name, fn)
+    # It also accepts a Polars Series
+    setattr(pandas_ta, name, with_polars(fn))
     if method is not None:
         # So that it can be used with df.ta.chain()
         method = pandas_ta.core._indicator_method(name, method, fn)

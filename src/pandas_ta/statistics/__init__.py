@@ -2,8 +2,10 @@
 from .beta import beta
 from .correl import correl
 from .entropy import entropy
+from .hurst import hurst
 from .kurtosis import kurtosis
 from .mad import mad
+from .mape import mape
 from .md import md
 from .median import median
 from .percentrank import percentrank
@@ -19,8 +21,10 @@ __all__ = [
     "beta",
     "correl",
     "entropy",
+    "hurst",
     "kurtosis",
     "mad",
+    "mape",
     "md",
     "median",
     "percentrank",

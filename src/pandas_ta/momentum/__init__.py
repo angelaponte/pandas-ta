@@ -11,15 +11,18 @@ from .cfo import cfo
 from .cg import cg
 from .cmo import cmo
 from .coppock import coppock
+from .cr import cr
 from .crsi import crsi
 from .cti import cti
 from .dm import dm
+from .dma import dma
 from .dosc import dosc
 from .er import er
 from .eri import eri
 from .exhc import exhc
 from .fisher import fisher
 from .fosc import fosc
+from .gator import gator
 from .ibs import ibs
 from .imi import imi
 from .inertia import inertia
@@ -29,10 +32,13 @@ from .lrsi import lrsi
 from .macd import macd
 from .macdext import macdext
 from .macdfix import macdfix
+from .macdv import macdv
 from .mom import mom
 from .pgo import pgo
+from .pmo import pmo
 from .po import po
 from .ppo import ppo
+from .prs import prs
 from .psl import psl
 from .pso import pso
 from .qqe import qqe
@@ -40,6 +46,7 @@ from .roc import roc
 from .rocp import rocp
 from .rocr import rocr
 from .rocr100 import rocr100
+from .rocwb import rocwb
 from .rsi import rsi
 from .rsx import rsx
 from .rvgi import rvgi
@@ -78,15 +85,18 @@ __all__ = [
     "cg",
     "cmo",
     "coppock",
+    "cr",
     "crsi",
     "cti",
     "dm",
+    "dma",
     "dosc",
     "er",
     "eri",
     "exhc",
     "fisher",
     "fosc",
+    "gator",
     "ibs",
     "imi",
     "inertia",
@@ -96,10 +106,13 @@ __all__ = [
     "macd",
     "macdext",
     "macdfix",
+    "macdv",
     "mom",
     "pgo",
+    "pmo",
     "po",
     "ppo",
+    "prs",
     "psl",
     "pso",
     "qqe",
@@ -107,6 +120,7 @@ __all__ = [
     "rocp",
     "rocr",
     "rocr100",
+    "rocwb",
     "rsi",
     "rsx",
     "rvgi",

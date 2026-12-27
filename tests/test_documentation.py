@@ -19,7 +19,7 @@ def test_every_indicator_is_documented():
         *(x for names in ta.Category.values() for x in names),
         *(f"cdl_{x}" for x in ta.CDL_PATTERN_NAMES),
         *ta.metrics.__all__, *ta.math.__all__,
-        "tsignals", "vp", "xsignals"
+        "renko", "tsignals", "vp", "xsignals"
     }
 
 

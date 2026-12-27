@@ -3,10 +3,10 @@
 </p>
 
 # Pandas TA
-A popular and comprehensive Technical Analysis Library in Python 3 that leverages [_numba_](http://numba.pydata.org/) and [_numpy_](https://numpy.org/) for accuracy and performance, and [_pandas_](https://pandas.pydata.org/) for simplicity and bulk processing. The library contains more than 220 indicators and utilities, 62 candlestick patterns, 31 math functions and 10 performance measures.
+A popular and comprehensive Technical Analysis Library in Python 3 that leverages [_numba_](http://numba.pydata.org/) and [_numpy_](https://numpy.org/) for accuracy and performance, and [_pandas_](https://pandas.pydata.org/) for simplicity and bulk processing. It also works with [_Polars_](https://pola.rs/). The library contains more than 250 indicators and utilities, 62 candlestick patterns, 32 math functions and 10 performance measures.
 
 * [Installation](#installation)
-* [Usage](#usage) and [studies](#studies)
+* [Usage](#usage), [Polars](#polars) and [studies](#studies)
 * [Compatibility with Pandas TA Classic](#compatibility-with-pandas-ta-classic)
 * [List of indicators](INDICATORS.md)
 * [Changelog](CHANGELOG.md)
@@ -103,12 +103,36 @@ These settings use later bars. They are useful for charts, but not for a backtes
 | `cpr` | `virgin_cpr=True` | Whether the next bars do not touch the central range |
 | `cube`, `ifisher` | `signal_offset` below 0 | A signal line that is ahead |
 | `dpo` | `centered=True` | The centered oscillator |
+| `fractal` | `lookahead=True` | Each fractal on its own bar, before it is confirmed |
 | `ichimoku` | `include_chikou=True` | The Chikou span, `ICS_26`, which is the close of a later bar |
 | `ifisher` | `lookahead=True` | Values outside of -1 to 1 are scaled by the range of all bars |
+| `sdc` | `lookahead=True` | One straight channel for each group of bars |
 | `tos_stdevall` | `lookahead=True` | One straight channel through all bars |
 | `zigzag` | `backtest=False` | Each swing on the bar of its high or low, before it is confirmed |
 
 A negative `offset` also moves later values to earlier bars. The [`"classic"` defaults](#compatibility-with-pandas-ta-classic) include some of these settings. `vp` and the performance measures, like `ta.sharpe_ratio()`, summarize all of the data that you pass.
+
+### Polars
+
+Every function also takes a Polars Series, and then returns a Polars Series or DataFrame. A Polars DataFrame has the same `df.ta` as one of pandas. Polars 1.20 or later is required.
+
+```python
+import polars as pl
+
+pf = pl.read_csv("data/TEST_D.csv", try_parse_dates=True)
+
+pf.ta.macd(append=True)
+pf.ta.study("momentum")
+pf = pf.with_columns(ta.sma(pf["close"], length=50), *ta.bbands(pf["close"]))
+```
+
+* The values are the same as with pandas. Missing values are `null`, not `NaN`.
+* Polars has no index. Indicators that need dates, like `vwap` and `pivots`, use the column of type `Date` or `Datetime`. If there are several, select it with `pf.ta.timestamps = "name"`. The functions have an argument for it: `ta.vwap(high, low, close, volume, timestamps=pf["date"])`.
+* If a result has other rows than the DataFrame, like the future span of `ichimoku` or the bricks of `renko`, its first column has their dates or numbers.
+* For several symbols, use `group_by("symbol").map_groups(lambda x: x.with_columns(x.ta.rsi()))`.
+* Expressions and a LazyFrame need `map_batches`: `pl.col("close").map_batches(ta.rsi, return_dtype=pl.Float64)`.
+
+The calculations use pandas and NumPy, so each column that an indicator needs is converted. That takes much less than a millisecond for a few thousand bars.
 
 ### Studies
 
@@ -179,4 +203,4 @@ df.ta.alias_columns()                     # Now df["LRm_14"] also works
 
 [License](LICENSE) - Copyright © 2025 - Pandas TA, © 2024 - pandas-ta-classic contributors, © 2026 - Angel Aponte
 
-[Third-party licenses](THIRD_PARTY_LICENSES)
+[Third-party licenses](THIRD_PARTY_LICENSES) - Some files are adapted from other projects, with the MIT, BSD 3-Clause or Apache 2.0 license

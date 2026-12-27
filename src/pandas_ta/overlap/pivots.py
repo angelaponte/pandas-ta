@@ -168,7 +168,7 @@ def pivots(
         return  # Emergency Break
 
     if not v_datetime_ordered(close):
-        print("[!] Pivots requires an ordered DatetimeIndex.")
+        print("[!] Pivots requires an ordered DatetimeIndex, or \"timestamps\" with Polars.")
         return
 
     dt_index = close.index

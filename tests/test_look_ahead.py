@@ -18,6 +18,7 @@ DAILY = sample_data[OHLCV].iloc[-900:].astype(float)
 LATER_BARS = [
     ("cdl_z", {"full": True}), ("cpr", {"virgin_cpr": True}),
     ("dpo", {"centered": True}), ("ichimoku", {"include_chikou": True}),
+    ("fractal", {"lookahead": True}), ("sdc", {"lookahead": True}),
     ("ichimoku", {"lookahead": True}), ("ifisher", {"lookahead": True}),
     ("tos_stdevall", {"lookahead": True}), ("zigzag", {"backtest": False})
 ]
@@ -49,6 +50,11 @@ def arguments(name: str, df: DataFrame) -> dict:
     close = df.close
     special = {
         "beta": lambda: {"close": close, "benchmark": df.open},
+        "cyq": lambda: {
+            "high": df.high, "low": df.low, "close": close,
+            "turnover": df.volume / 200_000_000
+        },
+        "prs": lambda: {"close": close, "benchmark": df.open},
         "cube": lambda: {"src": close.pct_change()},
         "ifisher": lambda: {"x": 500 * close.pct_change()},
         "mavp": lambda: {

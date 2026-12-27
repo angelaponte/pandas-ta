@@ -1,6 +1,6 @@
 # Indicators
 
-Every indicator is a function, `ta.name()`, and a method of a DataFrame, `df.ta.name()`. For its arguments and results, use `help(ta.name)`. The category is also a [study](README.md#studies), i.e. `df.ta.study("momentum")`.
+Every indicator is a function, `ta.name()`, and a method of a DataFrame, `df.ta.name()`, of pandas and of [Polars](README.md#polars). For its arguments and results, use `help(ta.name)`. The category is also a [study](README.md#studies), i.e. `df.ta.study("momentum")`.
 
 ## Candle
 
@@ -8,6 +8,7 @@ Every indicator is a function, `ta.name()`, and a method of a DataFrame, `df.ta.
 | --- | --- |
 | `cdl_doji` | Doji |
 | `cdl_inside` | Inside Bar |
+| `cdl_longshadow` | Long Shadow |
 | `cdl_pattern` | Candle Pattern |
 | `cdl_z` | Z Candles |
 | `ha` | Heikin Ashi Candles |
@@ -25,9 +26,11 @@ Every indicator is a function, `ta.name()`, and a method of a DataFrame, `df.ta.
 | `ht_trendmode` | Hilbert Transform - Trend vs Cycle Mode |
 | `msw` | MESA Sine Wave |
 | `reflex` | Reflex |
+| `roofing` | Ehlers's Roofing Filter |
 | `swak_2php` | Two Pole High Pass Filter |
 | `swak_bp` | Band Pass Filter |
 | `swak_hp` | High Pass Filter |
+| `uniosc` | Ehlers's Universal Oscillator |
 
 ## Momentum
 
@@ -45,15 +48,18 @@ Every indicator is a function, `ta.name()`, and a method of a DataFrame, `df.ta.
 | `cg` | Center of Gravity |
 | `cmo` | Chande Momentum Oscillator |
 | `coppock` | Coppock Curve |
+| `cr` | Energy Index (CR) |
 | `crsi` | Connors Relative Strength Index |
 | `cti` | Correlation Trend Indicator |
 | `dm` | Directional Movement |
+| `dma` | Difference of Moving Averages |
 | `dosc` | Derivative Oscillator |
 | `er` | Efficiency Ratio |
 | `eri` | Elder Ray Index |
 | `exhc` | Exhaustion Count |
 | `fisher` | Fisher Transform |
 | `fosc` | Forecast Oscillator |
+| `gator` | Gator Oscillator |
 | `ibs` | Internal Bar Strength |
 | `imi` | Intraday Momentum Index |
 | `inertia` | Inertia |
@@ -63,10 +69,13 @@ Every indicator is a function, `ta.name()`, and a method of a DataFrame, `df.ta.
 | `macd` | Moving Average Convergence Divergence |
 | `macdext` | MACD with Selectable Moving Averages |
 | `macdfix` | MACD Fix 12/26 |
+| `macdv` | MACD-V: volatility normalized MACD |
 | `mom` | Momentum |
 | `pgo` | Pretty Good Oscillator |
+| `pmo` | DecisionPoint Price Momentum Oscillator |
 | `po` | Projection Oscillator |
 | `ppo` | Percentage Price Oscillator |
+| `prs` | Price Relative Strength (requires `benchmark`) |
 | `psl` | Psychological Line |
 | `pso` | Premier Stochastic Oscillator |
 | `qqe` | Quantitative Qualitative Estimation |
@@ -74,6 +83,7 @@ Every indicator is a function, `ta.name()`, and a method of a DataFrame, `df.ta.
 | `rocp` | Rate of Change Percentage |
 | `rocr` | Rate of Change Ratio |
 | `rocr100` | Rate of Change Ratio, 100 Scale |
+| `rocwb` | Rate of Change with Bands |
 | `rsi` | Relative Strength Index |
 | `rsx` | Relative Strength Xtra |
 | `rvgi` | Relative Vigor Index |
@@ -106,6 +116,7 @@ Every indicator is a function, `ta.name()`, and a method of a DataFrame, `df.ta.
 | `alligator` | Bill Williams Alligator |
 | `alma` | Arnaud Legoux Moving Average |
 | `avgprice` | Average Price |
+| `bbi` | Bull and Bear Index |
 | `dema` | Double Exponential Moving Average |
 | `ema` | Exponential Moving Average |
 | `frama` | Fractal Adaptive Moving Average |
@@ -133,7 +144,9 @@ Every indicator is a function, `ta.name()`, and a method of a DataFrame, `df.ta.
 | `pivots` | Pivot Points |
 | `pwma` | Pascal's Weighted Moving Average |
 | `rainbow` | Rainbow Moving Averages |
+| `renko` | Renko bricks (only `ta.renko()`) |
 | `rma` | wildeR's Moving Average |
+| `rolling_pivots` | Rolling Pivot Points |
 | `sinwma` | Sine Weighted Moving Average |
 | `sma` | Simple Moving Average |
 | `smma` | SMoothed Moving Average |
@@ -148,6 +161,8 @@ Every indicator is a function, `ta.name()`, and a method of a DataFrame, `df.ta.
 | `trima` | Triangular Moving Average |
 | `tsf` | Time Series Forecast |
 | `typprice` | Typical Price |
+| `usf` | Ehlers's Ultimate Smoother |
+| `vegas` | Vegas Tunnel |
 | `vidya` | Variable Index Dynamic Average |
 | `wcp` | Weighted Closing Price |
 | `wma` | Weighted Moving Average |
@@ -159,7 +174,10 @@ Every indicator is a function, `ta.name()`, and a method of a DataFrame, `df.ta.
 | --- | --- |
 | `drawdown` | Drawdown |
 | `log_return` | Log Return |
+| `maxdd` | Rolling Maximum Drawdown |
 | `percent_return` | Percent Return |
+| `sharpe` | Rolling Sharpe Ratio |
+| `sortino` | Rolling Sortino Ratio |
 
 ## Statistics
 
@@ -168,8 +186,10 @@ Every indicator is a function, `ta.name()`, and a method of a DataFrame, `df.ta.
 | `beta` | Beta |
 | `correl` | Correlation Coefficient |
 | `entropy` | Entropy |
+| `hurst` | Hurst Exponent |
 | `kurtosis` | Rolling Kurtosis |
 | `mad` | Rolling Mean Absolute Deviation |
+| `mape` | Mean Absolute Percentage Error |
 | `md` | Mean Deviation |
 | `median` | Rolling Median |
 | `percentrank` | Percent Rank |
@@ -199,6 +219,7 @@ Every indicator is a function, `ta.name()`, and a method of a DataFrame, `df.ta.
 | `dpo` | Detrend Price Oscillator |
 | `dx` | Directional Movement Index |
 | `edecay` | Exponential Decay |
+| `fractal` | Williams Fractal |
 | `ht_trendline` | Hilbert Transform TrendLine |
 | `increasing` | Increasing |
 | `long_run` | Long Run |
@@ -210,6 +231,8 @@ Every indicator is a function, `ta.name()`, and a method of a DataFrame, `df.ta.
 | `rwi` | Random Walk Index |
 | `sarext` | Parabolic SAR - Extended |
 | `short_run` | Short Run |
+| `ssl_channel` | SSL Channel |
+| `swings` | Swing Highs and Lows, with their trend |
 | `trendflex` | Trendflex |
 | `tsignals` | Trend Signals |
 | `ttm_trend` | TTM Trend |
@@ -226,6 +249,7 @@ Every indicator is a function, `ta.name()`, and a method of a DataFrame, `df.ta.
 | `accbands` | Acceleration Bands |
 | `adr` | Average Daily Range |
 | `atr` | Average True Range |
+| `atrstop` | ATR Trailing Stop |
 | `atrts` | ATR Trailing Stop |
 | `avolume` | Annualized Volatility |
 | `bbands` | Bollinger Bands |
@@ -233,17 +257,23 @@ Every indicator is a function, `ta.name()`, and a method of a DataFrame, `df.ta.
 | `chandelier_exit` | Chandelier Exit |
 | `cvi` | Chaikin's Volatility |
 | `donchian` | Donchian Channels |
+| `fcb` | Fractal Chaos Bands |
 | `hvol` | Historical Volatility |
 | `hwc` | Holt-Winter Channel |
 | `kc` | Keltner Channels |
+| `maenv` | Moving Average Envelope |
 | `massi` | Mass Index |
 | `natr` | Normalized Average True Range |
 | `pdist` | Price Distance |
 | `rogerssatchell` | Rogers-Satchell Volatility |
 | `rvi` | Relative Volatility Index |
+| `sdc` | Standard Deviation Channels |
+| `sfx` | SFX TOR |
+| `starc` | STARC Bands |
 | `thermo` | Elders Thermometer |
 | `true_range` | True Range |
 | `ui` | Ulcer Index |
+| `vstop` | Wilder's Volatility System (Volatility Stop) |
 
 ## Volume
 
@@ -253,6 +283,7 @@ Every indicator is a function, `ta.name()`, and a method of a DataFrame, `df.ta.
 | `adosc` | Accumulation/Distribution Oscillator |
 | `aobv` | Archer On Balance Volume |
 | `cmf` | Chaikin Money Flow |
+| `cyq` | Cost Distribution, "Chips" (requires `turnover`) |
 | `efi` | Elder's Force Index |
 | `emv` | Ease of Movement |
 | `eom` | Ease of Movement |
@@ -267,12 +298,15 @@ Every indicator is a function, `ta.name()`, and a method of a DataFrame, `df.ta.
 | `pvr` | Price Volume Rank |
 | `pvt` | Price-Volume Trend |
 | `rvol` | Relative Volume |
+| `sobv` | Smoothed On-Balance Volume |
 | `tsv` | Time Segmented Value |
 | `vfi` | Volume Flow Indicator |
 | `vhm` | Volume Heatmap |
 | `vosc` | Volume Oscillator |
 | `vp` | Volume Profile (only `ta.vp()`) |
+| `vr` | Volume Variation Index |
 | `vwap` | Volume Weighted Average Price |
+| `vwema` | Volume Weighted Exponential Moving Average |
 | `vwma` | Volume Weighted Moving Average |
 | `wad` | Williams Accumulation/Distribution |
 
@@ -373,6 +407,7 @@ They are not included in `from pandas_ta import *`, since some have the names of
 | `ceil` | The smallest integer that is not less than each value |
 | `cos` | Cosine of an angle in radians |
 | `cosh` | Hyperbolic cosine |
+| `cumsum` | Sum of all the values until each bar |
 | `div` | Quotient of two Series |
 | `exp` | The number *e* raised to each value |
 | `floor` | The largest integer that is not greater than each value |

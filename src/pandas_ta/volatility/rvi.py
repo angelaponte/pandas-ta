@@ -8,6 +8,7 @@ from pandas_ta.utils import (
     unsigned_differences,
     v_bool,
     v_drift,
+    v_lowerbound,
     v_mamode,
     v_offset,
     v_pos_default,
@@ -16,8 +17,10 @@ from pandas_ta.utils import (
 
 
 
-def _rvi(source, length, scalar, mode, drift):
-    std = stdev(source, length)
+def _rvi(source, length, std_length, scalar, mode, drift):
+    std = stdev(source, std_length)
+    if std is None:
+        return Series(nan, index=source.index)  # Not enough data
     pos, neg = unsigned_differences(source, drift)
 
     pos_std = pos * std
@@ -37,7 +40,7 @@ def rvi(
     length: Int = None, scalar: IntFloat = None,
     refined: bool = None, thirds: bool = None,
     mamode: str = None, drift: Int = None,
-    offset: Int = None, **kwargs: DictLike
+    offset: Int = None, std_length: Int = None, **kwargs: DictLike
 ) -> Series:
     """Relative Volatility Index
 
@@ -60,6 +63,8 @@ def rvi(
             Default: ```False```
         mamode (str): See ```help(ta.ma)```. Default: ```"ema"```
         offset (int): Post shift. Default: ```0```
+        std_length (int): Period of the standard deviation. TA Lib uses
+            ```10```, and ```mamode="rma"```. Default: ```length```
 
     Other Parameters:
         fillna (value): ```pd.DataFrame.fillna(value)```
@@ -75,6 +80,7 @@ def rvi(
         return
 
     scalar = v_pos_default(scalar, 100)
+    std_length = v_lowerbound(std_length, 1, length)
     refined = v_bool(refined, False)
     thirds = v_bool(thirds, False)
     mamode = v_mamode(mamode, "ema")
@@ -90,18 +96,18 @@ def rvi(
     # Calculate
     _mode = ""
     if refined:
-        high_rvi = _rvi(high, length, scalar, mamode, drift)
-        low_rvi = _rvi(low, length, scalar, mamode, drift)
+        high_rvi = _rvi(high, length, std_length, scalar, mamode, drift)
+        low_rvi = _rvi(low, length, std_length, scalar, mamode, drift)
         rvi = 0.5 * (high_rvi + low_rvi)
         _mode = "r"
     elif thirds:
-        high_rvi = _rvi(high, length, scalar, mamode, drift)
-        low_rvi = _rvi(low, length, scalar, mamode, drift)
-        close_rvi = _rvi(close, length, scalar, mamode, drift)
+        high_rvi = _rvi(high, length, std_length, scalar, mamode, drift)
+        low_rvi = _rvi(low, length, std_length, scalar, mamode, drift)
+        close_rvi = _rvi(close, length, std_length, scalar, mamode, drift)
         rvi = (high_rvi + low_rvi + close_rvi) / 3.0
         _mode = "t"
     else:
-        rvi = _rvi(close, length, scalar, mamode, drift)
+        rvi = _rvi(close, length, std_length, scalar, mamode, drift)
 
     if all(isnan(rvi)):
         return  # Emergency Break
@@ -116,6 +122,8 @@ def rvi(
 
     # Name and Category
     rvi.name = f"RVI{_mode}_{length}"
+    if std_length != length:
+        rvi.name += f"_{std_length}"
     rvi.category = "volatility"
 
     return rvi

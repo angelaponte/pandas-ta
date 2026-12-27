@@ -7,6 +7,7 @@ from pandas_ta.utils._windows import nb_rolling_extreme
 
 __all__ = [
     "add",
+    "cumsum",
     "div",
     "maxindex",
     "minindex",
@@ -54,6 +55,15 @@ def add(
 
     result = series_a + series_b
     return _finish(result, "ADD", offset, kwargs)
+
+
+def cumsum(close: Series, offset: Int = None, **kwargs: DictLike) -> Series:
+    """Sum of all the values until each bar"""
+    close = v_series(close, 1)
+    if close is None:
+        return
+
+    return _finish(close.cumsum(), "CUMSUM", offset, kwargs)
 
 
 def sub(

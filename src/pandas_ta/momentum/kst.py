@@ -1,7 +1,14 @@
 # -*- coding: utf-8 -*-
 from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int
-from pandas_ta.utils import v_drift, v_offset, v_pos_default, v_series
+from pandas_ta.ma import ma
+from pandas_ta.utils import (
+    v_drift,
+    v_mamode,
+    v_offset,
+    v_pos_default,
+    v_series
+)
 from .roc import roc
 
 
@@ -11,7 +18,8 @@ def kst(
     roc1: Int = None, roc2: Int = None, roc3: Int = None, roc4: Int = None,
     sma1: Int = None, sma2: Int = None, sma3: Int = None, sma4: Int = None,
     drift: Int = None,
-    offset: Int = None, **kwargs: DictLike
+    offset: Int = None, mamode: str = None, signal_mamode: str = None,
+    **kwargs: DictLike
 ) -> DataFrame:
     """'Know Sure Thing'
 
@@ -35,6 +43,9 @@ def kst(
         signal (int): Signal period. Default: ```9```
         drift (int): Difference amount. Default: ```1```
         offset (int): Post shift. Default: ```0```
+        mamode (str): Average of the ROCs. See ```help(ta.ma)```.
+            Default: ```"sma"```
+        signal_mamode (str): Average of the signal. Default: ```mamode```
 
     Other Parameters:
         fillna (value): ```pd.DataFrame.fillna(value)```
@@ -64,15 +75,25 @@ def kst(
 
     drift = v_drift(drift)
     offset = v_offset(offset)
+    mamode = v_mamode(mamode, "sma")
+    signal_mamode = v_mamode(signal_mamode, mamode)
 
     # Calculate
-    rocma1 = roc(close, roc1).rolling(sma1).mean()
-    rocma2 = roc(close, roc2).rolling(sma2).mean()
-    rocma3 = roc(close, roc3).rolling(sma3).mean()
-    rocma4 = roc(close, roc4).rolling(sma4).mean()
+    def average(x, length, mode):
+        return x.rolling(length).mean() if mode == "sma" \
+            else ma(mode, x, length=length)
 
-    kst = (rocma1 + 2 * rocma2 + 3 * rocma3 + 4 * rocma4)
-    kst_signal = kst.rolling(signal).mean()
+    rocmas = [
+        average(roc(close, x), y, mamode) for x, y in
+        [(roc1, sma1), (roc2, sma2), (roc3, sma3), (roc4, sma4)]
+    ]
+    if any(x is None for x in rocmas):
+        return  # Not enough data
+
+    kst = rocmas[0] + 2 * rocmas[1] + 3 * rocmas[2] + 4 * rocmas[3]
+    kst_signal = average(kst, signal, signal_mamode)
+    if kst_signal is None:
+        return  # Not enough data
 
     # Offset
     if offset != 0:

@@ -6,6 +6,7 @@ skipped, and the result is ```None``` if there is not enough data.
 """
 from numpy import log, sqrt
 from pandas import DatetimeIndex, Series, Timedelta, concat
+from pandas_ta._polars import with_polars
 from pandas_ta._typing import Dict, Float, Int, IntFloat, Union
 from pandas_ta.maps import RATE
 from pandas_ta.performance import drawdown, log_return, percent_return
@@ -328,3 +329,8 @@ def volatility(
     if span <= 0:
         return
     return float(sqrt((close.size - 1) / span) * close.std())
+
+
+for _name in __all__:
+    globals()[_name] = with_polars(globals()[_name])
+del _name
