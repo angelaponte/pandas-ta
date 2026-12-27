@@ -81,16 +81,18 @@ def rsi(
 
         rsi = scalar * positive_avg / (positive_avg + negative_avg.abs())
 
-    # Offset
+    # Offset. The signals shift their own result
+    unshifted = rsi
     if offset != 0:
         rsi = rsi.shift(offset)
 
     # Fill
     if "fillna" in kwargs:
         rsi.fillna(kwargs["fillna"], inplace=True)
+        unshifted = unshifted.fillna(kwargs["fillna"])
 
     # Name and Category
-    rsi.name = f"RSI_{length}"
+    rsi.name = unshifted.name = f"RSI_{length}"
     rsi.category = "momentum"
 
     signal_indicators = kwargs.pop("signal_indicators", False)
@@ -101,7 +103,7 @@ def rsi(
             [
                 DataFrame({rsi.name: rsi}),
                 signals(
-                    indicator=rsi,
+                    indicator=unshifted,
                     xa=kwargs.pop("xa", 80),
                     xb=kwargs.pop("xb", 20),
                     xseries=kwargs.pop("xseries", None),

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.9 - 2026-12-27
+
+### Fixed
+
+* `rsi`, `rsx` and `er` with `signal_indicators=True` and an `offset` shifted the columns of the signals twice, like `macd` before 0.5.8. Results without an offset do not change.
+
 ## 0.5.8 - 2026-12-27
 
 Indicators written again from published formulas.

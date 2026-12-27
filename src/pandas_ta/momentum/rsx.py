@@ -118,16 +118,18 @@ def rsx(
     # Calculate
     rsx = Series(nb_rsx(close.to_numpy(), length), index=close.index)
 
-    # Offset
+    # Offset. The signals shift their own result
+    unshifted = rsx
     if offset != 0:
         rsx = rsx.shift(offset)
 
     # Fill
     if "fillna" in kwargs:
         rsx.fillna(kwargs["fillna"], inplace=True)
+        unshifted = unshifted.fillna(kwargs["fillna"])
 
     # Name and Category
-    rsx.name = f"RSX_{length}"
+    rsx.name = unshifted.name = f"RSX_{length}"
     rsx.category = "momentum"
 
     signal_indicators = kwargs.pop("signal_indicators", False)
@@ -138,7 +140,7 @@ def rsx(
             [
                 DataFrame({rsx.name: rsx}),
                 signals(
-                    indicator=rsx,
+                    indicator=unshifted,
                     xa=kwargs.pop("xa", 80),
                     xb=kwargs.pop("xb", 20),
                     xseries=kwargs.pop("xseries", None),

@@ -57,16 +57,18 @@ def er(
 
     er = abs_diff / abs_volatility_rsum
 
-    # Offset
+    # Offset. The signals shift their own result
+    unshifted = er
     if offset != 0:
         er = er.shift(offset)
 
     # Fill
     if "fillna" in kwargs:
         er.fillna(kwargs["fillna"], inplace=True)
+        unshifted = unshifted.fillna(kwargs["fillna"])
 
     # Name and Category
-    er.name = f"ER_{length}"
+    er.name = unshifted.name = f"ER_{length}"
     er.category = "momentum"
 
     signal_indicators = kwargs.pop("signal_indicators", False)
@@ -77,7 +79,7 @@ def er(
             [
                 DataFrame({er.name: er}),
                 signals(
-                    indicator=er,
+                    indicator=unshifted,
                     xa=kwargs.pop("xa", 80),
                     xb=kwargs.pop("xb", 20),
                     xseries=kwargs.pop("xseries", None),

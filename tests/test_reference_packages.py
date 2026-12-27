@@ -425,3 +425,26 @@ def test_macd_signals_offset(offset, asmode, talib):
     np.testing.assert_array_equal(
         result.astype(float), expected.astype(float).shift(offset)
     )
+
+
+@pytest.mark.parametrize("offset", [2, -3])
+@pytest.mark.parametrize("cross_values", [False, True])
+@pytest.mark.parametrize("name,kwargs", [
+    ("rsi", {"xa": 60, "xb": 40, "xseries": LC * 0 + 50}),
+    ("rsx", {"xa": 60, "xb": 40, "xseries": LC * 0 + 50}),
+    ("er", {"xa": 0.5, "xb": 0.2, "xseries": LC * 0 + 0.3}),
+])
+def test_signals_offset(name, kwargs, cross_values, offset):
+    function = getattr(ta, name)
+    kwargs = {"signal_indicators": True, "cross_values": cross_values, **kwargs}
+    result = function(LC, offset=offset, **kwargs)
+    expected = function(LC, **kwargs)
+    assert list(result.columns) == list(expected.columns)
+    assert len(result.columns) > 4
+    np.testing.assert_array_equal(
+        result.astype(float), expected.astype(float).shift(offset)
+    )
+    # The indicator is the same as without the signals
+    alone = function(LC, offset=offset)
+    assert alone.name == result.columns[0]
+    assert alone.equals(result.iloc[:, 0])
