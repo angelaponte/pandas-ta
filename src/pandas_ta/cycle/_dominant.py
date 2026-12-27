@@ -8,6 +8,7 @@ from pandas_ta._typing import DictLike, Int
 from pandas_ta.utils import v_lowerbound
 from pandas_ta.utils._arrays import v_arrays
 from pandas_ta.utils._result import finish
+from pandas_ta.utils._windows import nb_dot
 
 __all__ = ["hurst_cycle"]
 
@@ -99,14 +100,11 @@ def nb_hurst_cycle(close, n, low, high):
         if energy <= 1e-18 * squares:
             continue
 
+        # Not divided by the number of products: multiples of the cycle would
+        # fit as well as the cycle
         for i in range(r.size):
             k = low - 1 + i
-            product = 0.0
-            for j in range(k, n):
-                product += rest[j] * rest[j - k]
-            # Not divided by the number of products: multiples of the cycle
-            # would fit as well as the cycle
-            r[i] = product / energy
+            r[i] = nb_dot(rest[k:], rest[:n - k]) / energy
 
         best = 0.0
         for i in range(1, r.size - 1):

@@ -3,7 +3,19 @@
 # THIRD_PARTY_LICENSES.
 """Volatility estimates from the R community"""
 from numba import njit
-from numpy import full, isnan, log, maximum, minimum, nan, pi, sqrt, where
+from numpy import (
+    empty,
+    full,
+    isnan,
+    log,
+    maximum,
+    minimum,
+    nan,
+    pi,
+    searchsorted,
+    sqrt,
+    where
+)
 from pandas import DataFrame, Series
 from pandas_ta._typing import Array, DictLike, Int, IntFloat
 from pandas_ta.utils import v_lowerbound, v_pos_default
@@ -21,6 +33,7 @@ from pandas_ta.utils._arrays import (
     v_arrays
 )
 from pandas_ta.utils._result import finish
+from pandas_ta.utils._windows import nb_slide
 
 __all__ = [
     "bpv",
@@ -530,12 +543,12 @@ def vol_cone(
 
 @njit(cache=True)
 def nb_not_above(x, n):
-    """Percentage of the last ```n``` values that are not above the last one"""
     result = full(x.size, nan)
-    for i in range(n - 1, x.size):
-        window = x[i - n + 1:i + 1]
-        if not isnan(window).any():
-            result[i] = 100 * (window <= x[i]).sum() / n
+    ordered, size = empty(n), 0
+    for i in range(x.size):
+        size = nb_slide(ordered, size, x[i - n] if i >= n else nan, x[i])
+        if size == n:
+            result[i] = 100 * searchsorted(ordered, x[i], "right") / n
     return result
 
 

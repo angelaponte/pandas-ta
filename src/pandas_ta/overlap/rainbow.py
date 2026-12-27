@@ -3,6 +3,7 @@ from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int
 from pandas_ta.overlap.sma import sma
 from pandas_ta.utils import v_offset, v_pos_default, v_series, v_talib
+from pandas_ta.utils._result import frame
 
 
 
@@ -54,9 +55,9 @@ def rainbow(
 
     _props = "" if length == 2 else f"_{length}"
 
-    df = DataFrame({
+    df = frame({
         f"RAINBOW{_props}_{i}": ribbon for i, ribbon in enumerate(ribbons, 1)
-    }, index=close.index)
+    }, close.index)
 
     # Offset
     if offset != 0:

@@ -14,6 +14,7 @@ from numpy import (
     nan,
     sort,
     sqrt,
+    uint8,
     zeros
 )
 from pandas import Series
@@ -388,8 +389,9 @@ def sampen(
         fillna (value): ```pd.DataFrame.fillna(value)```
 
     Returns:
-        (pd.Series): 1 column. It is empty if no sequences match. If none still
-            matches with one more price, it is calculated as if there was one
+        (pd.Series): 1 column. It is empty if no sequences match, or if all prices
+            of the period are equal. If none still matches with one more price,
+            it is calculated as if there was one
     """
     # Validate
     length = v_lowerbound(length, 4, 30)
@@ -414,19 +416,32 @@ def sampen(
 @njit(cache=True)
 def nb_sampen(x, n, size, tolerance):
     result = full(x.size, nan)
+    near, match = zeros(n, dtype=uint8), zeros(n, dtype=uint8)
     for end in range(n, x.size + 1):
         window = x[end - n:end]
         limit = tolerance * window.std()
-        if not limit > 0:
+        # The deviation of equal prices can also be a rounding error
+        if not limit > 0 or window.min() == window.max():
             continue
         matches = longer = 0
-        for i in range(n - size):
-            for j in range(i + 1, n - size):
-                k = 0
-                while k <= size and abs(window[i + k] - window[j + k]) <= limit:
-                    k += 1
-                matches += k >= size
-                longer += k > size
+        for lag in range(1, n - size):  # All pairs with the same distance
+            for i in range(n - lag):
+                near[i] = abs(window[i + lag] - window[i]) <= limit
+            pairs = n - size - lag
+            count = 0
+            for i in range(pairs):
+                match[i] = near[i]
+                count += match[i]
+            for k in range(1, size + 1):
+                if count == 0:
+                    break
+                if k == size:
+                    matches += count
+                count = 0
+                for i in range(pairs):
+                    match[i] &= near[i + k]
+                    count += match[i]
+            longer += count
         if matches > 0:
             result[end - 1] = log(matches / max(longer, 1))
     return result

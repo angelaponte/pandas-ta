@@ -4,6 +4,8 @@ from math import ceil
 from pandas import Series
 from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.utils import v_offset, v_pos_default, v_series
+from pandas_ta.utils._arrays import quantile as rolling_quantile
+from pandas_ta.utils._windows import finite
 
 
 
@@ -51,6 +53,9 @@ def quantile(
         quantile = rolling.quantile(
             (rank - 1) / max(length - 1, 1), interpolation="nearest"
         )
+    elif min_periods == length and 0 <= q <= 1:
+        x = rolling_quantile(finite(close.to_numpy()), length, q)
+        quantile = Series(x, index=close.index)
     else:
         quantile = rolling.quantile(q)
 

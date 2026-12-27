@@ -3,7 +3,7 @@
 # THIRD_PARTY_LICENSES.
 """Trades, quotes and order books from the R community"""
 from numba import njit
-from numpy import full, isnan, log, nan, ones, sign, sqrt, where, zeros
+from numpy import empty, full, isnan, log, nan, sign, sqrt, where, zeros
 from pandas import DataFrame, Series
 from pandas_ta._typing import Array, DictLike, Int, IntFloat
 from pandas_ta.utils import v_lowerbound, v_pos_default
@@ -11,7 +11,6 @@ from pandas_ta.utils._arrays import (
     accumulate,
     deviation,
     divide,
-    nb_least_squares,
     shift,
     sma,
     total,
@@ -19,6 +18,11 @@ from pandas_ta.utils._arrays import (
 )
 from pandas_ta.utils._pivots import on_valid
 from pandas_ta.utils._result import finish
+from pandas_ta.utils._windows import (
+    nb_cross_products,
+    nb_eliminate,
+    nb_rolling_sum
+)
 
 __all__ = [
     "amihud",
@@ -210,26 +214,37 @@ def info_share(
     )
 
 
-@njit(cache=True)
+@njit(cache=True, error_model="numpy")
 def nb_info_share(x, y, n):
-    result = full(x.size, nan)
-    rows = ones((n, 4))
-    for end in range(n + 2, x.size + 1):
-        a, b = x[end - n - 2:end], y[end - n - 2:end]
-        rows[:, 1] = a[1:-1] - b[1:-1]
-        rows[:, 2] = a[1:-1] - a[:-2]
-        rows[:, 3] = b[1:-1] - b[:-2]
-        first = nb_least_squares(rows, a[2:] - a[1:-1])
-        second = nb_least_squares(rows, b[2:] - b[1:-1])
-        p, q = second[0][1], -first[0][1]
-        xx = (first[1] ** 2).mean()
-        xy = (first[1] * second[1]).mean()
-        yy = (second[1] ** 2).mean()
+    m = x.size
+    result, size, squares = full(m, nan), empty(5), empty((5, m - 2))
+    # The last changes and difference, and the changes that they explain
+    columns = empty((5, m - 2))
+    columns[0], columns[1] = x[1:-1] - x[:-2], y[1:-1] - y[:-2]
+    columns[2] = x[1:-1] - y[1:-1]
+    columns[3], columns[4] = x[2:] - x[1:-1], y[2:] - y[1:-1]
+    # Including the average: if all changes are equal, the differences from it
+    # are only rounding errors
+    for i in range(5):
+        squares[i] = nb_rolling_sum(columns[i] ** 2, n)
+    windows = empty((n, 5, 5))
+    for end in range(n - 1, m - 2):
+        k = end % n
+        if k == 0 or end == n - 1:
+            nb_cross_products(columns, n, end - k, windows)
+        a = windows[k]
+        size[:] = squares[:, end]
+        if not nb_eliminate(a, size, 0, 3):
+            continue
+        if min(a[3, 3] / size[3], a[4, 4] / size[4]) <= 1e-10:
+            continue  # Only rounding errors are left
+        p, q = a[2, 4] / a[2, 2], -a[2, 3] / a[2, 2]
+        xx, xy, yy = a[3, 3] / n, a[3, 4] / n, a[4, 4] / n
         total = p * p * xx + 2 * p * q * xy + q * q * yy
         if total > 0 and xx > 0 and yy > 0:
             upper = (p * sqrt(xx) + q * xy / sqrt(xx)) ** 2 / total
             lower = 1 - (q * sqrt(yy) + p * xy / sqrt(yy)) ** 2 / total
-            result[end - 1] = (
+            result[end + 2] = (
                 min(max(upper, 0.0), 1.0) + min(max(lower, 0.0), 1.0)
             ) / 2
     return result

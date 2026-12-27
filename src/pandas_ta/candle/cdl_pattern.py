@@ -3,6 +3,7 @@ from pandas import Series, DataFrame
 from pandas_ta._typing import DictLike, Int, IntFloat, List, Union
 from pandas_ta.maps import Imports
 from pandas_ta.utils import v_offset, v_scalar, v_series, v_talib
+from pandas_ta.utils._result import frame
 from pandas_ta.candle import cdl_doji, cdl_inside
 from pandas_ta.candle.patterns import PATTERNS
 from pandas_ta.candle.patterns._math import Candles
@@ -132,7 +133,7 @@ def cdl_pattern(
         return
 
     # Name and Category
-    df = DataFrame(result)
+    df = frame(result, close.index)
     df.name = "CDL_PATTERN"
     df.category = "candle"
     return df

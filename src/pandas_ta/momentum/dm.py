@@ -9,9 +9,9 @@ from pandas_ta.utils import (
     v_offset,
     v_pos_default,
     v_series,
-    v_talib,
-    zero
+    v_talib
 )
+from pandas_ta.utils._math import without_noise
 
 
 
@@ -72,8 +72,8 @@ def dm(
         pos_ = ((up > dn) & (up > 0)) * up
         neg_ = ((dn > up) & (dn > 0)) * dn
 
-        pos_ = pos_.apply(zero)
-        neg_ = neg_.apply(zero)
+        pos_ = without_noise(pos_)
+        neg_ = without_noise(neg_)
 
         # Wilder's (and TA Lib's) DM is a smoothed sum, not an average. The
         # initial values differ from TA Lib since they are not seeded with a sum

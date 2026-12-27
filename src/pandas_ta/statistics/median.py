@@ -2,6 +2,8 @@
 from pandas import Series
 from pandas_ta._typing import DictLike, Int
 from pandas_ta.utils import v_offset, v_pos_default, v_series
+from pandas_ta.utils._arrays import quantile
+from pandas_ta.utils._windows import finite
 
 
 
@@ -41,7 +43,11 @@ def median(
     offset = v_offset(offset)
 
     # Calculate
-    median = close.rolling(length, min_periods=min_periods).median()
+    if min_periods == length:
+        x = quantile(finite(close.to_numpy()), length, 0.5)
+        median = Series(x, index=close.index)
+    else:
+        median = close.rolling(length, min_periods=min_periods).median()
 
     # Offset
     if offset != 0:

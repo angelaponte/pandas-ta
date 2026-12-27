@@ -3,6 +3,7 @@ from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int
 from pandas_ta.overlap.ema import ema
 from pandas_ta.utils import v_offset, v_pos_default, v_series, v_talib
+from pandas_ta.utils._result import frame
 
 
 
@@ -51,10 +52,10 @@ def mmar(
     ]
     ribbons = {x: ema(close, length=x, talib=mode_tal) for x in lengths}
 
-    df = DataFrame({
+    df = frame({
         f"MMAR_{x}": ribbon for x, ribbon in ribbons.items()
         if ribbon is not None
-    }, index=close.index)
+    }, close.index)
 
     # Offset
     if offset != 0:

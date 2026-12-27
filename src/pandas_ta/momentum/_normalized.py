@@ -2,7 +2,7 @@
 """Normalized momentum: ranks, ratios to the volatility and bounded scales."""
 from numba import njit
 from numpy import abs as np_abs
-from numpy import empty, isnan, median, nan, tanh, where
+from numpy import empty, full, isnan, nan, tanh, where
 from pandas import DataFrame, Series
 
 from pandas_ta._typing import DictLike, Int, IntFloat
@@ -12,6 +12,7 @@ from pandas_ta.utils._arrays import (
     divide, ema, highest, shift, sma, total, v_arrays, wilder_atr, wilder_rsi
 )
 from pandas_ta.utils._result import finish
+from pandas_ta.utils._windows import nb_slide
 
 
 __all__ = [
@@ -352,22 +353,16 @@ def msr(
 
 @njit(cache=True)
 def nb_median(high, low, close, n):
-    """Median of all the highs, lows and closes of each window."""
-    size = close.size
-    result = empty(size)
-    window = empty(3 * n)
-    valid = 0
-    for i in range(size):
-        result[i] = nan
-        # A ring: the order does not matter for the median
-        k = 3 * (i % n)
-        window[k] = high[i]
-        window[k + 1] = low[i]
-        window[k + 2] = close[i]
-        missing = isnan(high[i]) or isnan(low[i]) or isnan(close[i])
-        valid = 0 if missing else valid + 1
-        if valid >= n:
-            result[i] = median(window)
+    m = close.size
+    result = full(m, nan)
+    ordered, size = empty(3 * n), 0
+    for i in range(m):
+        for x in (high, low, close):
+            size = nb_slide(ordered, size, x[i - n] if i >= n else nan, x[i])
+        if size == 3 * n:
+            k = size // 2
+            result[i] = ordered[k] if size % 2 \
+                else (ordered[k - 1] + ordered[k]) / 2
     return result
 
 

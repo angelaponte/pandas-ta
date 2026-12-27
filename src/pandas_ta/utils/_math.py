@@ -6,10 +6,9 @@ from operator import mul
 from sys import float_info as sflt
 
 from numpy import (
-    all, append, array, asarray, broadcast_to, concatenate, corrcoef, diff,
-    dot, exp, fabs, float64, isnan, log, logical_and, nan, nanmax,
-    nanmin, nansum, ndarray, newaxis, ones, pad, seterr, sign, sqrt, sum, triu,
-    zeros
+    all, append, array, asarray, concatenate, corrcoef, diff, dot, empty, exp,
+    fabs, float64, full, isnan, log, logical_and, nan, nanmax, nanmin, ndarray,
+    ones, searchsorted, seterr, sign, sqrt, sum, triu, zeros
 )
 from numpy.lib.stride_tricks import sliding_window_view
 
@@ -36,7 +35,7 @@ from pandas_ta.utils._validate import (
     v_scalar,
     v_series
 )
-from pandas_ta.utils._windows import nb_rolling_rank
+from pandas_ta.utils._windows import nb_rolling_rank, nb_slide
 
 __all__ = [
     "combination",
@@ -731,19 +730,27 @@ def sum_signed_rolling_deltas(
     if not exclusive:
         length -= 1
 
-    rolling_open = sliding_window_view(open_, window_shape=length)[:-1]
-
-    close_broadcasted = broadcast_to(
-        close[length:].to_numpy()[:, newaxis], rolling_open.shape
+    result = nb_signed_deltas(
+        open_.to_numpy(dtype=float64), close.to_numpy(dtype=float64), length
     )
+    return Series(result, index=close.index)
 
-    signed_deltas = sign(close_broadcasted - rolling_open)
-    sum_signed_deltas = nansum(signed_deltas, axis=1).astype(float)
 
-    return Series(
-        pad(sum_signed_deltas, (length, 0), mode="constant", constant_values=nan),
-        index=close.index,
-    )
+@njit(cache=True)
+def nb_signed_deltas(open_, close, n):
+    """How many of the ```n``` previous opens are below each close, minus how
+    many are above it. Missing values do not count."""
+    result = full(close.size, nan)
+    ordered, size = empty(n), 0
+    for i in range(close.size):
+        if i >= n:
+            result[i] = 0.0
+            if not isnan(close[i]):
+                below = searchsorted(ordered[:size], close[i])
+                above = size - searchsorted(ordered[:size], close[i], "right")
+                result[i] = below - above
+        size = nb_slide(ordered, size, open_[i - n] if i >= n else nan, open_[i])
+    return result
 
 
 def symmetric_triangle(
@@ -809,6 +816,11 @@ def weights(w: Array) -> Callable:
         return dot(w, x)
     return _dot
 
+
+
+def without_noise(x: Series) -> Series:
+    """```zero()``` of each value, without a call for each of them"""
+    return x.mask(x.abs() < sflt.epsilon, 0.0)
 
 
 def zero(x: IntFloat) -> IntFloat:

@@ -5,13 +5,12 @@
 from numba import njit
 from numpy import (
     clip,
+    empty,
     flatnonzero,
     full,
     isnan,
     log,
     nan,
-    ones,
-    sign,
     sqrt,
     where,
     zeros
@@ -30,6 +29,13 @@ from pandas_ta.utils._arrays import (
 )
 from pandas_ta.utils._pivots import on_valid
 from pandas_ta.utils._result import finish
+from pandas_ta.utils._windows import (
+    nb_cross_products,
+    nb_eliminate,
+    nb_rolling_products,
+    nb_rolling_sum,
+    nb_window_products
+)
 
 __all__ = [
     "cointegration",
@@ -239,22 +245,36 @@ def granger(
 
 @njit(cache=True)
 def nb_granger(y, x, n, lags):
+    m, p, count = y.size - lags, 2 * lags + 1, n - lags
     result = full(y.size, nan)
-    count = n - lags
-    rows, target = ones((count, 2 * lags + 1)), zeros(count)
-    for end in range(n, y.size + 1):
-        a, b = y[end - n:end], x[end - n:end]
-        a, b = a - a.mean(), b - b.mean()  # The result remains the same
-        for k in range(count):
-            target[k] = a[k + lags]
-            for lag in range(1, lags + 1):
-                rows[k, lag] = a[k + lags - lag]
-                rows[k, lags + lag] = b[k + lags - lag]
-        less = (nb_least_squares(rows[:, :lags + 1], target)[1] ** 2).sum()
-        more = (nb_least_squares(rows, target)[1] ** 2).sum()
-        if more > 0:
-            f = (less - more) / lags / (more / (count - 2 * lags - 1))
-            result[end - 1] = max(f, 0.0)
+    # The previous values of both, and the value that they explain
+    columns = empty((p, m))
+    for lag in range(1, lags + 1):
+        columns[lag - 1] = y[lags - lag:m + lags - lag]
+        columns[lags + lag - 1] = x[lags - lag:m + lags - lag]
+    columns[p - 1] = where(isnan(x[lags:]), nan, y[lags:])
+    # All windows of a block at once, if that needs less memory than the
+    # columns. Otherwise one after the other.
+    step = count if count * p <= m else 1
+    size, windows = empty(p), empty((step, p, p))
+    for b in range(0 if step > 1 else count - 1, m, step):
+        if step > 1:
+            nb_cross_products(columns, count, b, windows)
+        else:
+            nb_window_products(columns[:, b - count + 1:b + 1], windows[0])
+        for end in range(max(b, count - 1), min(b + step, m)):
+            a = windows[end - b]
+            for i in range(p):
+                size[i] = a[i, i]
+            if not nb_eliminate(a, size, 0, lags):
+                continue
+            less = a[p - 1, p - 1]
+            if not nb_eliminate(a, size, lags, p - 1):
+                continue
+            more = a[p - 1, p - 1]
+            if more > 1e-10 * size[p - 1]:  # Otherwise only a rounding error
+                f = (less - more) / lags / (more / (count - p))
+                result[end + lags] = max(f, 0.0)
     return result
 
 
@@ -385,21 +405,30 @@ def kendall(
 
 @njit(cache=True)
 def nb_kendall(x, y, n):
+    """Only the pairs of the value that leaves the window and of the new one
+    change. They are whole numbers, so there are no rounding errors."""
     result = full(x.size, nan)
-    for end in range(n, x.size + 1):
-        a, b = x[end - n:end], y[end - n:end]
-        if isnan(a).any() or isnan(b).any():
+    valid = both = first = second = 0
+    for i in range(x.size):
+        if isnan(x[i]) or isnan(y[i]):
+            valid = both = first = second = 0
             continue
-        both = first = second = 0.0
-        for i in range(1, n):
-            for j in range(i):
-                p, q = sign(a[i] - a[j]), sign(b[i] - b[j])
-                both += p * q
-                first += p * p
-                second += q * q
-        result[end - 1] = 0.0
-        if first * second > 0:
-            result[end - 1] = both / sqrt(first * second)
+        for bar, change in ((i - n, -1), (i, 1)):
+            if change < 0:
+                if valid < n:
+                    continue
+                valid -= 1
+            for j in range(i - valid, i):
+                p = int(x[bar] > x[j]) - int(x[bar] < x[j])
+                q = int(y[bar] > y[j]) - int(y[bar] < y[j])
+                both += change * p * q
+                first += change * p * p
+                second += change * q * q
+        valid += 1
+        if valid == n:
+            result[i] = 0.0
+            if first > 0 and second > 0:
+                result[i] = both / sqrt(float(first) * float(second))
     return result
 
 
@@ -456,23 +485,32 @@ def lead_lag(
 def nb_lead_lag(x, y, n, lags):
     m = x.size
     result, correlation = full(m, nan), full(m, nan)
-    for i in range(n + 2 * lags - 1, m):
-        start = i - lags - n + 1
-        a = x[start:start + n]
-        a = a - a.mean()
-        if isnan(a[0]) or isnan(y[start - lags:i + 1]).any():
-            continue
-        best, position = 0.0, 0
-        squares = (a * a).sum()
-        for k in range(2 * lags + 1):  # 0, -1, 1, -2, 2 ...
-            lag = -(k + 1) // 2 if k % 2 else k // 2
-            b = y[start + lag:start + lag + n]
-            b = b - b.mean()
-            scale = squares * (b * b).sum()
-            value = (a * b).sum() / sqrt(scale) if scale > 0 else 0.0
-            if abs(value) > abs(best) + 1e-12:
-                best, position = value, lag
-        result[i], correlation[i] = position, best
+    valid_x = valid_y = 0
+    for i in range(lags, m):
+        valid_x = 0 if isnan(x[i - lags]) else valid_x + 1
+        valid_y = 0 if isnan(y[i]) else valid_y + 1
+        if i == lags:  # The first ones
+            valid_y = 0
+            while valid_y <= i and not isnan(y[i - valid_y]):
+                valid_y += 1
+        if valid_x >= n and valid_y >= n + 2 * lags:
+            result[i] = correlation[i] = 0.0
+    squares_x, squares_y = nb_rolling_products(x, x, n), nb_rolling_products(y, y, n)
+    for k in range(2 * lags + 1):  # 0, -1, 1, -2, 2 ...
+        lag = -(k + 1) // 2 if k % 2 else k // 2
+        first, size = max(-lag, 0), m - abs(lag)  # Of both, for the same bars
+        products = nb_rolling_products(
+            x[first:first + size], y[first + lag:first + lag + size], n
+        )
+        for i in range(n + 2 * lags - 1, m):
+            if isnan(result[i]):
+                continue
+            end = i - lags
+            scale = squares_x[end] * squares_y[end + lag]
+            if scale > 0:
+                value = products[end - first] / sqrt(scale)
+                if abs(value) > abs(correlation[i]) + 1e-12:
+                    result[i], correlation[i] = lag, value
     return result, correlation
 
 
@@ -621,25 +659,39 @@ def spearman(
 
 
 @njit(cache=True)
-def nb_ranks(x):
-    """Ranks around zero, with the average rank for equal values"""
-    result = zeros(x.size)
-    for i in range(x.size):
-        for j in range(x.size):
-            result[i] += sign(x[i] - x[j]) / 2
-    return result
+def nb_move_ranks(values, ranks, count, old, new, position):
+    """Replaces a value of a window. Twice the ranks, relative to the middle
+    one, are whole numbers, so there are no rounding errors."""
+    for j in range(count):
+        ranks[j] += (values[j] > new) * 1.0 - (values[j] < new) * 1.0 \
+            - ((values[j] > old) * 1.0 - (values[j] < old) * 1.0)
+    values[position] = new
+    rank = 0.0
+    for j in range(max(count, position + 1)):
+        rank += (new > values[j]) * 1.0 - (new < values[j]) * 1.0
+    ranks[position] = rank
 
 
 @njit(cache=True)
 def nb_spearman(x, y, n):
     result = full(x.size, nan)
-    for end in range(n, x.size + 1):
-        a, b = nb_ranks(x[end - n:end]), nb_ranks(y[end - n:end])
-        scale = (a * a).sum() * (b * b).sum()
-        if not isnan(scale):
-            result[end - 1] = 0.0
+    a, b, ranks_a, ranks_b = zeros(n), zeros(n), zeros(n), zeros(n)
+    valid = 0
+    for i in range(x.size):
+        if isnan(x[i]) or isnan(y[i]):
+            valid = 0
+            continue
+        k, count = valid % n, min(valid, n)
+        # Compared with a missing value there is no difference
+        old = valid >= n
+        nb_move_ranks(a, ranks_a, count, a[k] if old else nan, x[i], k)
+        nb_move_ranks(b, ranks_b, count, b[k] if old else nan, y[i], k)
+        valid += 1
+        if valid >= n:
+            scale = (ranks_a * ranks_a).sum() * (ranks_b * ranks_b).sum()
+            result[i] = 0.0
             if scale > 0:
-                result[end - 1] = (a * b).sum() / sqrt(scale)
+                result[i] = (ranks_a * ranks_b).sum() / sqrt(scale)
     return result
 
 
@@ -745,21 +797,29 @@ def spread_hurst(
 
 @njit(cache=True)
 def nb_spread_hurst(spread, n):
-    result = full(spread.size, nan)
-    lags = max(n // 4, 2)
-    for end in range(n, spread.size + 1):
-        window = spread[end - n:end]
-        if isnan(window).any():
-            continue
-        x, y, count = zeros(lags), zeros(lags), 0
-        for lag in range(1, lags + 1):
-            variance = ((window[lag:] - window[:-lag]) ** 2).mean()
+    m = spread.size
+    result = full(m, nan)
+    # Sums for the regression of the logarithms of the variance and the lag
+    sums = zeros((5, m))
+    for lag in range(1, max(n // 4, 2) + 1):
+        x = log(lag)
+        squares = nb_rolling_sum((spread[lag:] - spread[:-lag]) ** 2, n - lag)
+        for i in range(n - 1, m):
+            variance = squares[i - lag] / (n - lag)
             if variance > 0:
-                x[count], y[count] = log(lag), log(variance)
-                count += 1
-        if count > 1:
-            slope = nb_regression(y[:count], x[:count])[0]
-            result[end - 1] = min(max(slope / 2, 0.0), 1.0)
+                y = log(variance)
+                sums[0, i] += 1
+                sums[1, i] += x
+                sums[2, i] += y
+                sums[3, i] += x * x
+                sums[4, i] += x * y
+    valid = 0
+    for i in range(m):
+        valid = 0 if isnan(spread[i]) else valid + 1
+        count, sx, sy, sxx, sxy = sums[:, i]
+        if valid >= n and count > 1:
+            slope = (count * sxy - sx * sy) / (count * sxx - sx * sx)
+            result[i] = min(max(slope / 2, 0.0), 1.0)
     return result
 
 
@@ -815,10 +875,12 @@ def spread_reversion(
 @njit(cache=True)
 def nb_first_order(spread, n):
     result = full(spread.size, nan)
-    for end in range(n, spread.size + 1):
-        window = spread[end - n:end]
-        if window[:-1].min() < window[:-1].max():
-            result[end - 1] = nb_regression(window[1:], window[:-1])[0]
+    before, after = spread[:-1], spread[1:]
+    products = nb_rolling_products(before, after, n - 1)
+    squares = nb_rolling_products(before, before, n - 1)
+    for i in range(n - 1, spread.size):
+        if squares[i - 1] > 0:
+            result[i] = products[i - 1] / squares[i - 1]
     return result
 
 

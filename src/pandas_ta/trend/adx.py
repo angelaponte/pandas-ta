@@ -12,9 +12,9 @@ from pandas_ta.utils import (
     v_pos_default,
     v_scalar,
     v_series,
-    v_talib,
-    zero
+    v_talib
 )
+from pandas_ta.utils._math import without_noise
 from pandas_ta.volatility import atr
 
 
@@ -102,8 +102,8 @@ def adx(
     # pos = ((up > dn) & (up > 0) * up & not_close) * up
     # neg = ((dn > up) & (dn > 0) * dn & not_close) * dn
 
-    pos = pos.apply(zero)
-    neg = neg.apply(zero)
+    pos = without_noise(pos)
+    neg = without_noise(neg)
 
     if not mode_tv and Imports["talib"] and mode_tal and length > 1 \
         and signal_length == length and scalar == 100 \

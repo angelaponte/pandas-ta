@@ -3,7 +3,7 @@
 # THIRD_PARTY_LICENSES.
 """Bands and channels from the R community"""
 from numba import njit
-from numpy import fabs, full, isnan, nan, sort, where
+from numpy import empty, full, isnan, nan, where
 from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.utils import v_lowerbound, v_pos_default
@@ -12,7 +12,6 @@ from pandas_ta.utils._arrays import (
     highest,
     linear,
     lowest,
-    nb_quantile,
     nb_rolling_medad,
     quantile,
     residual,
@@ -21,6 +20,7 @@ from pandas_ta.utils._arrays import (
     wilder_atr
 )
 from pandas_ta.utils._result import finish
+from pandas_ta.utils._windows import nb_distance, nb_slide
 
 __all__ = [
     "atr_bands",
@@ -128,12 +128,12 @@ def bomar(
 
 @njit(cache=True)
 def nb_coverage(x, middle, n, q):
-    """Quantile of the distances of each window from its average"""
     result = full(x.size, nan)
-    for i in range(n - 1, x.size):
-        if not isnan(middle[i]):
-            window = fabs(x[i - n + 1:i + 1] - middle[i])
-            result[i] = nb_quantile(sort(window), q)
+    ordered, size = empty(n), 0
+    for i in range(x.size):
+        size = nb_slide(ordered, size, x[i - n] if i >= n else nan, x[i])
+        if size == n and not isnan(middle[i]):
+            result[i] = nb_distance(ordered, middle[i], q)
     return result
 
 

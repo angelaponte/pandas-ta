@@ -8,7 +8,7 @@ from numba import njit
 from numpy import (
     array,
     cumsum,
-    fabs,
+    empty,
     float64,
     full,
     int64,
@@ -16,7 +16,6 @@ from numpy import (
     isnan,
     maximum,
     nan,
-    sort,
     sqrt,
     where,
     zeros
@@ -24,7 +23,15 @@ from numpy import (
 from pandas import DatetimeIndex, Index, Series
 from pandas_ta._typing import Any, Array, Int, IntFloat, List
 from ._validate import v_series
-from ._windows import nb_rolling_extreme, nb_rolling_linreg, nb_rolling_mean
+from ._windows import (
+    nb_distance,
+    nb_ordered,
+    nb_rolling_extreme,
+    nb_rolling_linreg,
+    nb_rolling_mean,
+    nb_rolling_quantiles,
+    nb_slide
+)
 
 
 
@@ -119,7 +126,7 @@ def deviation(x: Array, n: Int, ddof: Int = 0) -> Array:
 
 
 def quantile(x: Array, n: Int, q: IntFloat) -> Array:
-    return Series(x).rolling(n).quantile(q).to_numpy()
+    return nb_rolling_quantiles(x, n, array([float(q)]))[0]
 
 
 def linear(x: Array, n: Int) -> Any:
@@ -190,14 +197,14 @@ def nb_rolling_medad(x, n):
     """Median, and median absolute deviation from it, of each window"""
     m = x.size
     medians, deviations = full(m, nan), full(m, nan)
-    if n < 1:
+    if not 1 <= n <= m:
         return medians, deviations
-    for i in range(n - 1, m):
-        window = sort(x[i - n + 1:i + 1])
-        if isnan(window).any():
-            continue
-        medians[i] = nb_quantile(window, 0.5)
-        deviations[i] = nb_quantile(sort(fabs(window - medians[i])), 0.5)
+    ordered, size = empty(n), 0
+    for i in range(m):
+        size = nb_slide(ordered, size, x[i - n] if i >= n else nan, x[i])
+        if size == n:
+            medians[i] = nb_ordered(ordered, 0.5)
+            deviations[i] = nb_distance(ordered, medians[i], 0.5)
     return medians, deviations
 
 

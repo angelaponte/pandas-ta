@@ -1,5 +1,39 @@
 # Changelog
 
+## 0.6.3 - 2026-12-27
+
+Faster indicators that need less memory. All of them together take about 40% less time, and so does `study("all")`.
+
+### Changed
+
+* These indicators do not sort or read the whole window again for each bar any more. The longer the period, the larger the difference. With 200,000 bars and the default settings:
+
+  | Indicator | Before (ms) | After (ms) |
+  | --- | --- | --- |
+  | `acp` | 1471 | 216 |
+  | `cvar` | 472 | 15 |
+  | `lead_lag` | 305 | 26 |
+  | `granger` | 249 | 13 |
+  | `hurst_cycle` | 247 | 92 |
+  | `info_share` | 229 | 23 |
+  | `spread_hurst` | 209 | 23 |
+  | `sampen` | 184 | 77 |
+  | `median_channel` | 159 | 13 |
+  | `medad` | 132 | 12 |
+  | `spearman` | 92 | 26 |
+  | `bomar` | 92 | 11 |
+  | `kendall` | 52 | 11 |
+
+  `adx`, `adxr`, `common_sense`, `hurst`, `hurst_bands`, `iqr`, `median`, `msr`, `quantile`, `quartile_bands`, `spread_reversion`, `tail_ratio`, `value_at_risk` and `vol_regime` are faster too.
+* The memory that `tmo` needs does not depend on its periods any more. With a period of 500 and 200,000 bars it was 1.7 GB, now it is 6 MB.
+* Indicators with several columns do not copy their results a second time.
+
+### Fixed
+
+* `lead_lag` had rounding errors as results if the prices do not move.
+* `granger` and `info_share` have no result if the regression fits perfectly. It was one rounding error divided by another one.
+* `sampen` has no result if all prices of the period are equal. It was `0` or missing, depending on a rounding error.
+
 ## 0.6.2 - 2026-12-27
 
 Fixes from a security audit.

@@ -12,7 +12,9 @@ from numpy import (
     isfinite,
     isnan,
     nan,
-    where
+    searchsorted,
+    where,
+    zeros
 )
 from pandas_ta._typing import Array
 
@@ -207,3 +209,220 @@ def nb_rolling_linreg(y, n, correlation):
                 intercepts[end] = base \
                     + (y_sum * x2_sum - x_sum * xy_sum) / divisor
     return slopes, intercepts
+
+
+@njit(cache=True)
+def nb_slide(ordered, size, old, new):
+    """Replaces ```old``` by ```new``` in the first ```size``` values of
+    ```ordered```, which stay sorted. Missing values are not in there. Only the
+    values between both move, so a window does not have to be sorted again for
+    each bar. Returns the new size."""
+    if isnan(old):
+        if isnan(new):
+            return size
+        i, size = size, size + 1
+    else:
+        i = searchsorted(ordered[:size], old)
+        if isnan(new):
+            for j in range(i, size - 1):
+                ordered[j] = ordered[j + 1]
+            return size - 1
+    # The value at ```i``` is replaced
+    if i + 1 < size and ordered[i + 1] < new:
+        last = i + searchsorted(ordered[i + 1:size], new)
+        for j in range(i, last):
+            ordered[j] = ordered[j + 1]
+        ordered[last] = new
+    elif i > 0 and ordered[i - 1] > new:
+        first = searchsorted(ordered[:i], new)
+        for j in range(i, first, -1):
+            ordered[j] = ordered[j - 1]
+        ordered[first] = new
+    else:
+        ordered[i] = new
+    return size
+
+
+@njit(cache=True)
+def nb_ordered(ordered, q):
+    """Quantile with linear interpolation of values that are sorted"""
+    position = q * (ordered.size - 1)
+    k = int(position)
+    if k + 1 >= ordered.size:
+        return ordered[-1]
+    return ordered[k] + (position - k) * (ordered[k + 1] - ordered[k])
+
+
+@njit(cache=True)
+def nb_nearest(ordered, center, k):
+    """The distance from ```center``` of the k-th nearest value, from
+    ```0```. The nearest ones are next to each other in a sorted window, so it
+    is enough to find where they begin."""
+    n = ordered.size
+    low, high = 0, n - k - 1
+    while low < high:
+        middle = (low + high) // 2
+        if center - ordered[middle] > ordered[middle + k + 1] - center:
+            low = middle + 1
+        else:
+            high = middle
+    return max(center - ordered[low], ordered[low + k] - center)
+
+
+@njit(cache=True)
+def nb_distance(ordered, center, q):
+    """Quantile of the distances from ```center```"""
+    position = q * (ordered.size - 1)
+    k = int(position)
+    first = nb_nearest(ordered, center, k)
+    if k + 1 >= ordered.size:
+        return first
+    return first + (position - k) * (nb_nearest(ordered, center, k + 1) - first)
+
+
+@njit(cache=True)
+def nb_rolling_quantiles(x, n, quantiles):
+    """A row for each of the ```quantiles```, with linear interpolation"""
+    m = x.size
+    result = full((quantiles.size, m), nan)
+    if not 1 <= n <= m:
+        return result
+    ordered, size = empty(n), 0
+    for i in range(m):
+        size = nb_slide(ordered, size, x[i - n] if i >= n else nan, x[i])
+        if size == n:
+            for k in range(quantiles.size):
+                result[k, i] = nb_ordered(ordered, quantiles[k])
+    return result
+
+
+@njit(cache=True)
+def nb_rolling_products(x, y, n):
+    """Sum of the products of the differences from the average of each window:
+    ```n``` times the covariance. See ```nb_rolling_linreg()```, whatever the
+    length is there are two additions per bar and nothing is subtracted."""
+    m = x.size
+    result = full(m, nan)
+    if not 1 <= n <= m:
+        return result
+    right = empty((n, 3))
+    for b in range(0, m, n):
+        base_x = x[b] if isfinite(x[b]) else 0.0
+        base_y = y[b] if isfinite(y[b]) else 0.0
+        sx = sy = s = 0.0
+        for k in range(min(n, m - b)):
+            u, v = x[b + k] - base_x, y[b + k] - base_y
+            sx += u
+            sy += v
+            s += u * v
+            right[k, 0], right[k, 1], right[k, 2] = sx, sy, s
+        sx = sy = s = 0.0
+        for k in range(min(n, b + 1)):
+            if k > 0:
+                u, v = x[b - k] - base_x, y[b - k] - base_y
+                sx += u
+                sy += v
+                s += u * v
+            end = b - k + n - 1
+            if end < m:
+                r = n - 1 - k
+                result[end] = s + right[r, 2] \
+                    - (sx + right[r, 0]) * (sy + right[r, 1]) / n
+    return result
+
+
+@njit(cache=True)
+def nb_rolling_sum(x, n):
+    """Sum of each window of values that are not negative. It is only zero if
+    all of them are."""
+    m = x.size
+    result = full(m, nan)
+    if not 1 <= n <= m:
+        return result
+    right = empty(n)
+    for b in range(0, m, n):
+        s = 0.0
+        for k in range(min(n, m - b)):
+            s += x[b + k]
+            right[k] = s
+        s = 0.0
+        for k in range(min(n, b + 1)):
+            if k > 0:
+                s += x[b - k]
+            end = b - k + n - 1
+            if end < m:
+                result[end] = s + right[n - 1 - k]
+    return result
+
+
+@njit(cache=True, fastmath={"reassoc", "nsz"})
+def nb_dot(x, y):
+    """Sum of the products. The order of the sum can change, so the processor
+    can calculate several of them at once."""
+    result = 0.0
+    for i in range(x.size):
+        result += x[i] * y[i]
+    return result
+
+
+@njit(cache=True)
+def nb_cross_products(columns, n, b, result):
+    """The sums of the products of the differences from the averages of the
+    window, for each pair of the rows of ```columns```, for all of the windows
+    of ```n``` bars with the bar ```b```. ```result[k]``` is the one that ends
+    at ```b + k```. See ```nb_rolling_linreg()```."""
+    p, m = columns.shape
+    sums, right = zeros(p), zeros((n, p))
+    base, v, products = empty(p), empty(p), zeros((p, p))
+    for i in range(p):
+        base[i] = columns[i, b] if isfinite(columns[i, b]) else 0.0
+    for k in range(min(n, m - b)):
+        for i in range(p):
+            v[i] = columns[i, b + k] - base[i]
+            sums[i] += v[i]
+            right[k, i] = sums[i]
+            for j in range(i + 1):
+                products[i, j] += v[i] * v[j]
+                result[k, i, j] = products[i, j]
+    products[:], sums[:] = 0.0, 0.0
+    for k in range(min(n, b + 1)):
+        if k > 0:
+            for i in range(p):
+                v[i] = columns[i, b - k] - base[i]
+                sums[i] += v[i]
+                for j in range(i + 1):
+                    products[i, j] += v[i] * v[j]
+        r = n - 1 - k
+        if b + r >= m:
+            continue
+        for i in range(p):
+            for j in range(i + 1):
+                value = result[r, i, j] + products[i, j] \
+                    - (sums[i] + right[r, i]) * (sums[j] + right[r, j]) / n
+                result[r, i, j] = result[r, j, i] = value
+
+
+@njit(cache=True)
+def nb_window_products(columns, result):
+    """The same as ```nb_cross_products()``` for a single window"""
+    p, n = columns.shape
+    centered = empty((p, n))
+    for i in range(p):
+        centered[i] = columns[i] - columns[i].mean()
+        for j in range(i + 1):
+            result[i, j] = result[j, i] = nb_dot(centered[i], centered[j])
+
+
+@njit(cache=True)
+def nb_eliminate(a, size, first, last):
+    """Removes what follows from the rows ```first``` to ```last - 1``` with a
+    least squares fit from the others. False if they are not independent."""
+    n = a.shape[0]
+    for i in range(first, last):
+        if not a[i, i] > 1e-10 * size[i]:
+            return False
+        for k in range(i + 1, n):
+            factor = a[k, i] / a[i, i]
+            for j in range(i, n):
+                a[k, j] -= factor * a[i, j]
+    return True

@@ -3,7 +3,7 @@
 # THIRD_PARTY_LICENSES.
 """Performance of each window, for prices or the returns of a strategy"""
 from numba import njit
-from numpy import arange, empty, floor, full, isnan, maximum, minimum, nan, sort, sqrt, where
+from numpy import arange, empty, floor, full, isnan, maximum, minimum, nan, sqrt, where
 from pandas import DataFrame, Series
 from pandas_ta._typing import Array, DictLike, Int, IntFloat, List
 from pandas_ta.utils import v_bool, v_lowerbound, v_pos_default, v_scalar
@@ -17,6 +17,7 @@ from pandas_ta.utils._arrays import (
     v_arrays
 )
 from pandas_ta.utils._result import finish
+from pandas_ta.utils._windows import nb_slide
 
 __all__ = [
     "avgdd",
@@ -891,10 +892,11 @@ def nb_tail(x, n, worst):
     """Average of the ```worst``` smallest values of each window"""
     m = x.size
     result = full(m, nan)
-    for i in range(n - 1, m):
-        window = x[i - n + 1:i + 1]
-        if not isnan(window).any():
-            result[i] = sort(window)[:worst].mean()
+    ordered, size = empty(n), 0
+    for i in range(m):
+        size = nb_slide(ordered, size, x[i - n] if i >= n else nan, x[i])
+        if size == n:
+            result[i] = ordered[:worst].mean()
     return result
 
 

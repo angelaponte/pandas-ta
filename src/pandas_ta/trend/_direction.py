@@ -141,13 +141,14 @@ def consensus(
     h, l, c, v = arrays
     sh, sl, sc, sv = (Series(x, index=close.index) for x in arrays)
 
-    votes = []
-    for length in (10, 20, 30, 50, 100, 200):
-        for average in (ta_sma, ta_ema):
-            line = average(sc, length=length, talib=False)
-            if line is not None:
-                votes.append(_side(c - line.to_numpy(), c))
-    averages = _mean_vote(votes, c.size)
+    def votes():  # One after the other needs less memory
+        for length in (10, 20, 30, 50, 100, 200):
+            for average in (ta_sma, ta_ema):
+                line = average(sc, length=length, talib=False)
+                if line is not None:
+                    yield _side(c - line.to_numpy(), c)
+
+    averages = _mean_vote(votes(), c.size)
 
     strength = rsi(sc, length=14, talib=False)
     channel = cci(sh, sl, sc, length=20, talib=False)

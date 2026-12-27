@@ -468,31 +468,39 @@ def nb_periodogram(x, low, high):
     cosines, sines = zeros((high + 1, high + 1)), zeros((high + 1, high + 1))
     for p in range(low, high + 1):
         for k in range(size, high + 1):
-            cosines[p, k] = cos(2 * pi * k / p)
-            sines[p, k] = sin(2 * pi * k / p)
-
+            cosines[k, p] = cos(2 * pi * k / p)
+            sines[k, p] = sin(2 * pi * k / p)
+    real, imaginary = zeros(high + 1), zeros(high + 1)
     count, largest = 0, 0.0
     for i in range(m):
         if isnan(x[i]):
             continue
-        filtered[1:] = filtered[:-1].copy()  # The last one is the first
+        for k in range(filtered.size - 1, 0, -1):  # The last one is the first
+            filtered[k] = filtered[k - 1]
         filtered[0] = x[i]
         count += 1
         if count < high + size:
             continue
+        a0, a1, a2 = filtered[0], filtered[1], filtered[2]
+        sa = a0 + a1 + a2
+        square_a = size * (a0 * a0 + a1 * a1 + a2 * a2) - sa * sa
         for lag in range(high + 1):
-            a, b = filtered[:size], filtered[lag:lag + size]
-            sa, sb = a.sum(), b.sum()
-            square = (size * (a * a).sum() - sa * sa) * (size * (b * b).sum() - sb * sb)
-            correlation[lag] = 0.0
-            if square > 0:
-                correlation[lag] = (size * (a * b).sum() - sa * sb) / sqrt(square)
-
+            b0, b1, b2 = filtered[lag], filtered[lag + 1], filtered[lag + 2]
+            sb = b0 + b1 + b2
+            square = square_a * (size * (b0 * b0 + b1 * b1 + b2 * b2) - sb * sb)
+            product = size * (a0 * b0 + a1 * b1 + a2 * b2) - sa * sb
+            correlation[lag] = product / sqrt(square) if square > 0 else 0.0
+        # All of the periods at once
+        real[:], imaginary[:] = 0.0, 0.0
+        for k in range(size, high + 1):
+            value = correlation[k]
+            for p in range(low, high + 1):
+                real[p] += value * cosines[k, p]
+                imaginary[p] += value * sines[k, p]
         largest *= 0.995
         for p in range(low, high + 1):
-            real = (correlation[size:] * cosines[p, size:]).sum()
-            imaginary = (correlation[size:] * sines[p, size:]).sum()
-            power[p] = 0.2 * (real * real + imaginary * imaginary) ** 2 + 0.8 * power[p]
+            power[p] = 0.2 * (real[p] * real[p] + imaginary[p] * imaginary[p]) ** 2 \
+                + 0.8 * power[p]
             largest = max(largest, power[p])
         weights = weighted = 0.0
         for p in range(low, high + 1):

@@ -30,33 +30,32 @@ def chunk_sizes(length: Int) -> Array:
 
 @njit(cache=True, error_model="numpy")
 def nb_rolling_range(x, n, sizes):
-    """Average rescaled range of the parts of each window, a column for each
-    size"""
+    """A part of a window is also a part of the ones that follow, so its range
+    is only calculated once"""
     m = x.size
-    result = full((m, sizes.size), nan)
-    for end in range(n - 1, m):
-        for column in range(sizes.size):
-            size = sizes[column]
-            total, count = 0.0, 2 ** column
-            start = end + 1 - size * count
-            for part in range(count):
-                mean = 0.0
-                for i in range(start, start + size):
-                    mean += x[i]
-                mean /= size
-                s = squares = 0.0
-                highest, lowest = -1e308, 1e308
-                for i in range(start, start + size):
-                    d = x[i] - mean
-                    s += d
-                    squares += d * d
-                    highest, lowest = max(highest, s), min(lowest, s)
-                deviation = (squares / size) ** 0.5
-                if deviation > 0:
-                    total += (highest - lowest) / deviation
-                else:  # Also if a value is missing
-                    total = nan
-                start += size
+    result, ranges = full((m, sizes.size), nan), full(m, nan)
+    for column in range(sizes.size):
+        size, count = sizes[column], 2 ** column
+        for end in range(size - 1, m):
+            start = end + 1 - size
+            mean = 0.0
+            for i in range(start, end + 1):
+                mean += x[i]
+            mean /= size
+            s = squares = 0.0
+            highest, lowest = -1e308, 1e308
+            for i in range(start, end + 1):
+                d = x[i] - mean
+                s += d
+                squares += d * d
+                highest, lowest = max(highest, s), min(lowest, s)
+            deviation = (squares / size) ** 0.5
+            # Also not if a value is missing
+            ranges[end] = (highest - lowest) / deviation if deviation > 0 else nan
+        for end in range(n - 1, m):
+            total = 0.0
+            for part in range(count - 1, -1, -1):
+                total += ranges[end - part * size]
             result[end, column] = total / count
     return result
 

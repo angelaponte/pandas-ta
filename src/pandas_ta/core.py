@@ -308,14 +308,14 @@ class AnalysisIndicators(object):
                     return
             else:
                 for i, column in enumerate(result.columns):
-                    df.loc[:, (column)] = result.iloc[:, i]
+                    df[column] = result.iloc[:, i]
         else:
             ind_name = (
                 kwargs["col_names"][0]
                 if "col_names" in kwargs and isinstance(kwargs["col_names"], tuple)
                 else result.name
             )
-            df.loc[:, (ind_name)] = result
+            df[ind_name] = result
 
 
     def _check_na_columns(self):

@@ -4,7 +4,7 @@ from functools import partial
 from numpy import nan
 from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int, IntFloat, Union
-from pandas_ta.utils._math import zero
+from pandas_ta.utils._math import without_noise
 from pandas_ta.utils._validate import (
     v_bool,
     v_drift,
@@ -196,7 +196,7 @@ def cross(
     y = v_series(y)
     offset = v_offset(offset)
 
-    x, y = x.apply(zero), y.apply(zero)
+    x, y = without_noise(x), without_noise(y)
 
     # Calculate
     if above:
@@ -375,7 +375,7 @@ def _above_below(
     y = v_series(y)
     offset = v_offset(offset)
 
-    x, y = x.apply(zero), y.apply(zero)
+    x, y = without_noise(x), without_noise(y)
 
     # Calculate
     if above:
