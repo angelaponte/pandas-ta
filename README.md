@@ -3,7 +3,7 @@
 </p>
 
 # Pandas TA
-A popular and comprehensive Technical Analysis Library in Python 3 that leverages [_numba_](http://numba.pydata.org/) and [_numpy_](https://numpy.org/) for accuracy and performance, and [_pandas_](https://pandas.pydata.org/) for simplicity and bulk processing. It also works with [_Polars_](https://pola.rs/). The library contains more than 250 indicators and utilities, 62 candlestick patterns, 32 math functions and 10 performance measures.
+A popular and comprehensive Technical Analysis Library in Python 3 that leverages [_numba_](http://numba.pydata.org/) and [_numpy_](https://numpy.org/) for accuracy and performance, and [_pandas_](https://pandas.pydata.org/) for simplicity and bulk processing. It also works with [_Polars_](https://pola.rs/). The library contains about 490 indicators, including chart and harmonic patterns, 62 candlestick patterns, 32 math functions and 10 performance measures.
 
 * [Installation](#installation)
 * [Usage](#usage), [Polars](#polars) and [studies](#studies)
@@ -151,6 +151,18 @@ df.ta.study(MyStudy)
 ```
 
 A study runs in one process, which is the fastest way for the indicators of the library. For your own indicators, if they are slow, `cores=4` uses 4 processes. On Windows and macOS, scripts that use multiprocessing need `if __name__ == "__main__":`.
+
+### Other data than prices
+
+Some indicators need more than prices and volume, like the open interest, the best bid and ask, or the number of rising stocks. `df.ta` uses the column with the same name as the argument:
+
+```python
+closes = pd.DataFrame({"A": df["close"], "B": df["open"], "C": df["high"]})
+counts = ta.breadth_counts(closes)        # Columns: advances, declines, ...
+counts.ta.ad_line()                       # Uses counts["advances"] and counts["declines"]
+```
+
+These indicators are in the categories Breadth, Derivatives, Microstructure and Statistics of the [list](INDICATORS.md). A study of a category, or of everything, leaves out the ones whose columns are not in the DataFrame.
 
 ### Your own indicators
 

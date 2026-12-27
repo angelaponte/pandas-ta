@@ -1,4 +1,18 @@
 # -*- coding: utf-8 -*-
+from ._averages import (
+    alf,
+    ehma,
+    evwma,
+    gd,
+    gma,
+    holt
+)
+from ._levels import (
+    murrey,
+    pitchfork,
+    pivot_reversal,
+    vwsr
+)
 from .alligator import alligator
 from .alma import alma
 from .avgprice import avgprice
@@ -55,18 +69,24 @@ from .wma import wma
 from .zlma import zlma
 
 __all__ = [
+    "alf",
     "alligator",
     "alma",
     "avgprice",
     "bbi",
     "dema",
+    "ehma",
     "ema",
+    "evwma",
     "frama",
     "fwma",
+    "gd",
+    "gma",
     "hilo",
     "hl2",
     "hlc3",
     "hma",
+    "holt",
     "hwma",
     "ichimoku",
     "jma",
@@ -82,7 +102,10 @@ __all__ = [
     "midpoint",
     "midprice",
     "mmar",
+    "murrey",
     "ohlc4",
+    "pitchfork",
+    "pivot_reversal",
     "pivots",
     "pwma",
     "rainbow",
@@ -106,6 +129,7 @@ __all__ = [
     "usf",
     "vegas",
     "vidya",
+    "vwsr",
     "wcp",
     "wma",
     "zlma",

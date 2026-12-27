@@ -9,6 +9,7 @@ from pandas import DataFrame, DatetimeIndex, Index, Series
 import pytest
 
 import pandas_ta as ta
+from pandas_ta.core import _NEEDS_SERIES
 from pandas_ta.maps import Category
 
 from .config import sample_data
@@ -23,7 +24,7 @@ DATES = pl.Series("date", PANDAS.index.to_numpy())
 # They need Series that are not in the DataFrame
 ANOTHER = [
     "beta", "correl", "cyq", "long_run", "mavp", "prs", "short_run",
-    "tsignals", "xsignals"
+    "tsignals", "xsignals", *_NEEDS_SERIES
 ]
 METHODS = sorted(set(DataFrame().ta.indicators(as_list=True)) - {*ANOTHER})
 
@@ -151,6 +152,36 @@ def test_utilities():
     result, expected = ta.linear_regression(x, y), ta.linear_regression(o, c)
     assert result.keys() == expected.keys()
     assert result["a"] == expected["a"] and result["b"] == expected["b"]
+
+
+def test_functions_with_other_rows():
+    o, h, l, c, v = [PANDAS[x] for x in OHLCV]
+    side = ta.trade_side(c).fillna(1)
+    for name, *args in (
+        ("dollar_bars", o, h, l, c, v), ("footprint", c, v, side),
+        ("imbalance_bars", o, h, l, c), ("kagi", c), ("line_break_bars", c),
+        ("pnf", c), ("range_bars", c), ("run_bars", o, h, l, c),
+        ("tick_bars", o, h, l, c, v), ("volume_bars", o, h, l, c, v)
+    ):
+        expected = getattr(ta, name)(*args)
+        assert len(expected) > 5
+        given = [pl.Series(x.name, x.to_numpy()) for x in args]
+        equal(getattr(ta, name)(*given, timestamps=DATES), expected)
+
+
+def test_functions_of_dataframes():
+    closes = PANDAS[OHLCV[:4]]
+    volumes = closes * 3
+    given = [pl.DataFrame({k: x[k].to_numpy() for k in x})
+             for x in (closes, volumes)]
+    kwargs = {"length": 50, "ma_length": 10}
+    expected = ta.breadth_counts(closes, volumes, **kwargs)
+    equal(ta.breadth_counts(*given, **kwargs), expected)
+    asks = closes + 9
+    given += [pl.DataFrame({k: asks[k].to_numpy() for k in asks})]
+    expected = ta.depth_slope(closes, asks, volumes, volumes)
+    assert expected.notna().any()
+    equal(ta.depth_slope(given[0], given[2], given[1], given[1]), expected)
 
 
 def test_ma_and_mamode():

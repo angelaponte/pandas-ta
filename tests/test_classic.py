@@ -15,6 +15,8 @@ import pandas_ta as ta
 from pandas_ta.defaults import classic_name, other_name, pandas_ta_name
 from pandas_ta.maps import Category, Imports
 
+from .config import other_series, required_series
+
 FIXTURES = Path(__file__).parent / "fixtures"
 RESULTS = json.loads((FIXTURES / "classic_results.json").read_text())
 DATA = read_csv(FIXTURES / "classic_SPY_D.csv.gz", index_col=0, parse_dates=True)
@@ -134,14 +136,19 @@ def test_functions_are_still_normal_functions():
 
 @pytest.mark.parametrize("name", sorted(
     {x for y in Category.values() for x in y} - {
-        "beta", "correl", "cyq", "prs", "long_run", "mavp", "short_run", "tsignals", "xsignals"
+        "long_run", "mavp", "short_run", "tsignals", "xsignals"
     }
 ))
 def test_every_indicator_accepts_defaults(name):
     df = DATA.iloc[-400:].copy()
-    result = getattr(df.ta, name)(defaults="classic")
+    # The arguments that are not in the DataFrame
+    others = {
+        x: other_series(x, df) for x in required_series(name)
+        if x.strip("_") not in df
+    }
+    result = getattr(df.ta, name)(**others, defaults="classic")
     df.ta.defaults = "classic"
-    expected = getattr(df.ta, name)()
+    expected = getattr(df.ta, name)(**others)
     assert isinstance(result, (Series, DataFrame))
     assert names(result) == names(expected)
     pdt.assert_frame_equal(DataFrame(result), DataFrame(expected))

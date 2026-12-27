@@ -10,7 +10,7 @@ import pytest
 import pandas_ta as ta
 from pandas_ta.maps import Category, Imports
 
-from .config import sample_data
+from .config import other_series, required_series, sample_data
 
 OHLCV = ["open", "high", "low", "close", "volume"]
 DATA = sample_data[OHLCV].iloc[-700:].astype(float)
@@ -24,7 +24,7 @@ DIFFERS_FROM_TALIB = ["stdev", "variance", "vidya", "zscore"]
 # Every value depends on the previous one (or on the whole Series), so they
 # end at a missing bar. With TA Lib this applies to most indicators.
 NEEDS_EVERY_BAR = [
-    "alligator", "ebsw", "fisher", "frama", "gator", "ha", "ht_dcperiod",
+    "adaptive_cycle", "alligator", "ebsw", "fisher", "frama", "gator", "ha", "ht_dcperiod",
     "ht_dcphase", "ht_phasor", "ht_sine", "ht_trendline", "hwc", "hwma", "jma",
     "kama", "lrsi", "mama", "reflex", "smma", "ssf", "ssf3", "swak_2php",
     "swak_bp", "swak_butter", "swak_gauss", "swak_hp", "trendflex", "vidya"
@@ -41,24 +41,15 @@ def talib(request, monkeypatch):
 def arguments(name: str, df: DataFrame) -> dict:
     if name in ["long_run", "short_run"]:
         return {"fast": ta.sma(df.close, 5), "slow": ta.sma(df.close, 20)}
-    if name in ["beta", "correl", "prs"]:
-        return {"close": df.close.copy(), "benchmark": df.open.copy()}
-    if name == "cyq":
-        return {
-            **{x: df[x].copy() for x in ["high", "low", "close"]},
-            "turnover": df.volume / 2_000_000_000
-        }
     if name == "mavp":
         # Between 5 and 25 bars
         periods = 5.0 + np.arange(df.shape[0]) % 21
         return {"close": df.close.copy(), "periods": Series(periods, df.index)}
 
-    columns = {x: x.replace("open_", "open") for x in ["open_", *OHLCV]}
-    required = [
-        x for x, p in signature(getattr(ta, name)).parameters.items()
-        if p.default is Parameter.empty
-    ]
-    return {x: df[c].copy() for x, c in columns.items() if x in required}
+    return {
+        x: df[x.strip("_")].copy() if x.strip("_") in OHLCV else other_series(x, df)
+        for x in required_series(name)
+    }
 
 
 def run(indicator: str, df: DataFrame, **kwargs) -> DataFrame | None:
@@ -70,11 +61,9 @@ def run(indicator: str, df: DataFrame, **kwargs) -> DataFrame | None:
 
 def series_names(name: str) -> list[str]:
     """Additional Series that are required, besides ohlcv"""
-    return {
-        "beta": ["benchmark"], "correl": ["benchmark"], "mavp": ["periods"],
-        "cyq": ["turnover"], "prs": ["benchmark"],
-        "long_run": ["fast", "slow"], "short_run": ["fast", "slow"]
-    }.get(name, [])
+    return [
+        x for x in required_series(name) if x.strip("_") not in OHLCV
+    ]
 
 
 def equal(result: DataFrame, expected: DataFrame, **kwargs):
@@ -91,12 +80,19 @@ def has(name: str, parameter: str) -> bool:
 
 
 def test_every_indicator_is_listed():
-    # Every module of a category is an indicator that is also in Category
+    # Every indicator of a category is also in Category
     # Patterns are listed as cdl_pattern, renko and vp have their own index
-    helpers = ["cdl_doji", "cdl_inside", "renko", "vp"]
+    helpers = [
+        "breadth_counts", "cdl_doji", "cdl_inside", "depth_slope",
+        "dollar_bars", "footprint", "imbalance_bars", "kagi",
+        "line_break_bars", "pnf", "range_bars", "renko", "run_bars",
+        "tick_bars", "volume_bars", "vp"
+    ]
+    patterns = {"cdl", "CDL_PATTERN_NAMES", *ta.candle.patterns_all}
     for category, names in Category.items():
-        files = set(ta.category_files(category)) - set(helpers)
-        assert files == set(names)
+        functions = set(getattr(ta, category).__all__) - {*helpers, *patterns}
+        assert functions == set(names)
+        assert set(ta.category_files(category)) <= {*names, *helpers}
         for name in names:
             assert callable(getattr(ta, name))
             assert callable(getattr(DataFrame().ta, name))
@@ -114,7 +110,8 @@ def test_result(name, talib):
     assert isinstance(result, DataFrame)
     assert result.columns.is_unique
     assert result.index[0] >= DATA.index[0]
-    assert result.notna().any().all()
+    if name != "session_range":  # Only one session with a bar per day
+        assert result.notna().any().all()
     assert not np.isinf(result.astype(float).to_numpy()).any()
 
 
@@ -219,8 +216,9 @@ def test_dataframe_method_passes_every_argument(name, monkeypatch):
 
 @pytest.mark.parametrize("scale", [2.0 ** -14, 2.0 ** 14])
 @pytest.mark.parametrize("name", [
-    # Decreases by a fixed amount per bar, and the angle of a slope
-    x for x in NAMES if x not in ["decay", "linregangle"]
+    # Decreases by a fixed amount per bar, the angle of a slope, and distances
+    # with one unit per bar
+    x for x in NAMES if x not in ["decay", "linregangle", "pfe"]
 ])
 def test_does_not_depend_on_the_price_unit(name, scale, talib):
     # A price in another currency has the same signals. A column is either a

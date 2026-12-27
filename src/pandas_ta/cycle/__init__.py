@@ -1,4 +1,14 @@
 # -*- coding: utf-8 -*-
+from ._ehlers_more import (
+    acp,
+    adaptive_cycle,
+    cyber,
+    decycler,
+    decycler_osc,
+    ehlers_stoch,
+    emd,
+    itrend
+)
 from .dsp import dsp
 from .ebsw import ebsw
 from .ht_dcperiod import ht_dcperiod
@@ -15,13 +25,21 @@ from .swak_hp import swak_hp
 from .uniosc import uniosc
 
 __all__ = [
+    "acp",
+    "adaptive_cycle",
+    "cyber",
+    "decycler",
+    "decycler_osc",
     "dsp",
     "ebsw",
+    "ehlers_stoch",
+    "emd",
     "ht_dcperiod",
     "ht_dcphase",
     "ht_phasor",
     "ht_sine",
     "ht_trendmode",
+    "itrend",
     "msw",
     "reflex",
     "roofing",

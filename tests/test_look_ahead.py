@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """With their default settings, functions are suitable for backtesting: more
 bars never change the results of the earlier bars."""
-from inspect import Parameter, signature
+from inspect import signature
 
 import numpy as np
 from pandas import DataFrame, Series, date_range
@@ -10,7 +10,7 @@ import pytest
 import pandas_ta as ta
 from pandas_ta.maps import Category, Imports
 
-from .config import sample_data
+from .config import other_series, required_series, sample_data
 
 OHLCV = ["open", "high", "low", "close", "volume"]
 DAILY = sample_data[OHLCV].iloc[-900:].astype(float)
@@ -49,12 +49,6 @@ DATA = {"daily": DAILY, "intraday": intraday()}
 def arguments(name: str, df: DataFrame) -> dict:
     close = df.close
     special = {
-        "beta": lambda: {"close": close, "benchmark": df.open},
-        "cyq": lambda: {
-            "high": df.high, "low": df.low, "close": close,
-            "turnover": df.volume / 200_000_000
-        },
-        "prs": lambda: {"close": close, "benchmark": df.open},
         "cube": lambda: {"src": close.pct_change()},
         "ifisher": lambda: {"x": 500 * close.pct_change()},
         "mavp": lambda: {
@@ -68,7 +62,6 @@ def arguments(name: str, df: DataFrame) -> dict:
             "source": 100 * close.pct_change(5), "xa": 1, "xb": -1
         },
     }
-    special["correl"] = special["beta"]
     if name in special:
         return special[name]()
     if name in ["long_run", "short_run"]:
@@ -76,9 +69,8 @@ def arguments(name: str, df: DataFrame) -> dict:
     if name in ["add", "sub", "mult", "div"]:
         return {"series_a": close, "series_b": df.open}
     return {
-        x: df[x.strip("_")]
-        for x, p in signature(getattr(ta, name)).parameters.items()
-        if p.default is Parameter.empty and x.strip("_") in df
+        x: df[x.strip("_")] if x.strip("_") in df else other_series(x, df)
+        for x in required_series(name)
     }
 
 

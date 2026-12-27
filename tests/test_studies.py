@@ -6,11 +6,14 @@ import pytest
 
 import pandas_ta as ta
 
-categories = DataFrame().ta.categories() + \
+# The indicators of the others need columns that are not prices or volumes
+categories = [
+    x for x in DataFrame().ta.categories() if x not in ("breadth", "derivatives")
+] + \
 [pytest.param(ta.CommonStudy, id="common"), pytest.param(ta.AllStudy, id="all")]
 
 # +/- when adding/removing indicators
-ALL_COLUMNS = 512
+ALL_COLUMNS = 818
 
 
 
@@ -33,9 +36,9 @@ def test_common_study_props(common_study):
 
 
 @pytest.mark.parametrize("category,columns", [
-    ("candle", 71), ("cycle", 17), ("momentum", 136), ("overlap", 97),
-    ("performance", 8), ("statistics", 22), ("trend", 62),
-    ("volatility", 65), ("volume", 36),
+    ("candle", 90), ("cycle", 27), ("microstructure", 12), ("momentum", 152),
+    ("overlap", 120), ("pattern", 90), ("performance", 32), ("session", 17),
+    ("statistics", 32), ("trend", 85), ("volatility", 110), ("volume", 53),
     pytest.param(ta.AllStudy, ALL_COLUMNS, id=f"all-{ALL_COLUMNS}"),
     pytest.param(ta.CommonStudy, 5, id="common-5"),
 ])
@@ -91,7 +94,7 @@ def test_study_custom_e_talib(df, custom_study_e, talib):
 
 @pytest.mark.parametrize("talib", [False, True])
 def test_study_all_multirun_talib(df, all_study, talib):
-    new_columns = 1033  # +/- when adding/removing indicators
+    new_columns = 1707  # +/- when adding/removing indicators
     initial_columns = df.shape[1]
     df.ta.study(all_study, length=10, cores=0, talib=talib)
     df.ta.study(all_study, length=50, cores=0, talib=talib)

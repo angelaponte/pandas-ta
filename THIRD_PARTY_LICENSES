@@ -151,6 +151,65 @@ SOFTWARE.
 
 
 ================================================================================
+Wickra - https://github.com/wickra-lib/wickra
+bidask - https://github.com/eguidotti/bidask
+klineR - https://cran.r-project.org/package=klineR
+================================================================================
+
+The following files were adapted from them. They were rewritten in Python and
+changed: other names, arguments and defaults, several indicators combined into
+one, missing instead of replaced values, and in some cases other calculations.
+
+  Wickra: src/pandas_ta/breadth/_breadth.py
+          src/pandas_ta/candle/_bars.py, _candles.py
+          src/pandas_ta/cycle/_ehlers_more.py
+          src/pandas_ta/derivatives/_futures.py
+          src/pandas_ta/microstructure/_book.py, _trades.py
+          src/pandas_ta/momentum/_oscillators.py
+          src/pandas_ta/overlap/_averages.py, _levels.py
+          src/pandas_ta/pattern/_chart.py, _demark.py, _fibonacci.py,
+            _harmonic.py
+          src/pandas_ta/performance/_rolling.py
+          src/pandas_ta/session/_session.py
+          src/pandas_ta/statistics/_pairs.py, _rolling.py
+          src/pandas_ta/trend/_stops.py, _strength.py
+          src/pandas_ta/utils/_pivots.py
+          src/pandas_ta/volatility/_bands.py, _estimates.py
+          src/pandas_ta/volume/_flow.py, _profile.py
+  bidask: src/pandas_ta/microstructure/_spreads.py
+  klineR: src/pandas_ta/candle/_kline.py
+          src/pandas_ta/pattern/_kline.py
+
+The results in tests/fixtures/wickra.json.gz are from the tests of Wickra.
+The prices and results in tests/fixtures/bidask.json are from the tests of
+bidask.
+
+License: MIT (Wickra can be used with the MIT or the Apache 2.0 license)
+
+Copyright (c) 2026 kingchenc and the Wickra contributors
+Copyright (c) 2024 Emanuele Guidotti
+Copyright (c) 2026 po su
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies
+of the Software, and to permit persons to whom the Software is furnished to do
+so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+================================================================================
 Stock Indicators for .NET - https://github.com/facioquo/stock-indicators-dotnet
 ================================================================================
 

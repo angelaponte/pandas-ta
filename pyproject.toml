@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pandas-ta"
-version = "0.5.9"
+version = "0.6.0"
 description = "A Comprehensive Python 3 Technical Analysis Library with Pandas Dataframe Extension for Quantitative Researchers, Traders, and Investors."
 authors = [{ name = "Pandas TA Support" }]
 requires-python = ">=3.12"

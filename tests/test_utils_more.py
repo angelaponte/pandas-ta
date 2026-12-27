@@ -35,7 +35,8 @@ def test_camel_case_to_title():
 
 
 def test_category_files():
-    assert ta.category_files("cycle") == sorted(ta.Category["cycle"])
+    names = ta.category_files("cycle")
+    assert "ebsw" in names and set(names) <= set(ta.Category["cycle"])
     assert ta.category_files("unknown") == []
 
 

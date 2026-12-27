@@ -1,29 +1,73 @@
 # Indicators
 
-Every indicator is a function, `ta.name()`, and a method of a DataFrame, `df.ta.name()`, of pandas and of [Polars](README.md#polars). For its arguments and results, use `help(ta.name)`. The category is also a [study](README.md#studies), i.e. `df.ta.study("momentum")`.
+Every indicator is a function, `ta.name()`, and a method of a DataFrame, `df.ta.name()`, of pandas and of [Polars](README.md#polars). For its arguments and results, use `help(ta.name)`. The category is also a [study](README.md#studies), i.e. `df.ta.study("momentum")`. A study leaves out the indicators that need columns which are not in the DataFrame.
+
+## Breadth
+
+They show how many assets of a market take part in a move. The function `breadth_counts` makes the columns that they need from the prices of all assets.
+
+| Name | Description |
+| --- | --- |
+| `abi` | Absolute Breadth Index |
+| `ad_line` | Advance-Decline Line |
+| `ad_ratio` | Advance-Decline Ratio |
+| `breadth_counts` | Breadth Counts |
+| `breadth_percent` | Breadth Percent |
+| `breadth_thrust` | Zweig Breadth Thrust |
+| `hl_index` | High-Low Index |
+| `mcclellan` | McClellan Oscillator and Summation Index |
+| `trin` | Arms Index (TRIN) |
 
 ## Candle
 
 | Name | Description |
 | --- | --- |
+| `candle_shape` | Candle Shape |
+| `candle_volume` | Candle Volume |
+| `cdl_cannon` | Cannon |
 | `cdl_doji` | Doji |
+| `cdl_frying_pan` | Candle Type: Frying Pan Bottom and Dumpling Top |
 | `cdl_inside` | Inside Bar |
 | `cdl_longshadow` | Long Shadow |
+| `cdl_new_price` | Candle Type: New Price Lines |
 | `cdl_pattern` | Candle Pattern |
+| `cdl_rising_sun` | Rising Sun and Downpour |
+| `cdl_tower` | Candle Type: Tower Top and Tower Bottom |
+| `cdl_tweezer` | Candle Type: Tweezer Top and Tweezer Bottom |
 | `cdl_z` | Z Candles |
+| `dollar_bars` | Dollar Bars |
+| `equivolume` | Equivolume |
 | `ha` | Heikin Ashi Candles |
+| `ha_osc` | Heikin Ashi Oscillator |
+| `ha_smooth` | Smoothed Heikin Ashi |
+| `imbalance_bars` | Imbalance Bars |
+| `kagi` | Kagi Chart |
+| `line_break_bars` | Three Line Break Chart |
+| `pnf` | Point and Figure Chart |
+| `range_bars` | Range Bars |
+| `run_bars` | Run Bars |
+| `tick_bars` | Tick Bars |
+| `volume_bars` | Volume Bars |
 
 ## Cycle
 
 | Name | Description |
 | --- | --- |
+| `acp` | Autocorrelation Periodogram |
+| `adaptive_cycle` | Adaptive Cycle |
+| `cyber` | Cyber Cycle |
+| `decycler` | Simple Decycler |
+| `decycler_osc` | Decycler Oscillator |
 | `dsp` | Detrended Synthetic Price |
 | `ebsw` | Even Better SineWave |
+| `ehlers_stoch` | Ehlers's Stochastic |
+| `emd` | Empirical Mode Decomposition |
 | `ht_dcperiod` | Hilbert Transform - Dominant Cycle Period |
 | `ht_dcphase` | Hilbert Transform - Dominant Cycle Phase |
 | `ht_phasor` | Hilbert Transform - Phasor Components |
 | `ht_sine` | Hilbert Transform - Sine Wave |
 | `ht_trendmode` | Hilbert Transform - Trend vs Cycle Mode |
+| `itrend` | Instantaneous Trendline |
 | `msw` | MESA Sine Wave |
 | `reflex` | Reflex |
 | `roofing` | Ehlers's Roofing Filter |
@@ -32,13 +76,54 @@ Every indicator is a function, `ta.name()`, and a method of a DataFrame, `df.ta.
 | `swak_hp` | High Pass Filter |
 | `uniosc` | Ehlers's Universal Oscillator |
 
+## Derivatives
+
+For futures and perpetual swaps. They need more columns than prices and volume, for example `df["open_interest"]`. The name of a column is the one of the argument.
+
+| Name | Description |
+| --- | --- |
+| `basis` | Basis |
+| `funding` | Funding Rate |
+| `leverage` | Estimated Leverage Ratio |
+| `long_short` | Long/Short Ratio |
+| `oi_flow` | Open Interest Analysis |
+
+## Microstructure
+
+For trades, quotes and order books. Most of them need more columns, like `side`, `bid` or `ask_size`. The estimates of the spread, `amihud` and `trade_side` only need bars.
+
+| Name | Description |
+| --- | --- |
+| `amihud` | Amihud Illiquidity |
+| `ar_spread` | Abdi-Ranaldo Spread |
+| `book_imbalance` | Order Book Imbalance |
+| `cs_spread` | Corwin-Schultz Spread |
+| `cvd` | Cumulative Volume Delta |
+| `depth_slope` | Depth Slope |
+| `edge` | EDGE Spread |
+| `footprint` | Footprint |
+| `info_share` | Hasbrouck Information Share |
+| `kyle` | Kyle's Lambda |
+| `microprice` | Microprice |
+| `ofi` | Order Flow Imbalance |
+| `ohlc_spread` | OHLC Spreads |
+| `roll_spread` | Roll Spread |
+| `trade_imbalance` | Trade Imbalance |
+| `trade_side` | Tick Rule |
+| `trade_signs` | Probability of Informed Trading and Trade Sign Autocorrelation |
+| `trade_spread` | Effective and Realized Spread |
+| `vpin` | Volume-Synchronized Probability of Informed Trading |
+
 ## Momentum
 
 | Name | Description |
 | --- | --- |
 | `ac` | Accelerator Oscillator |
+| `acci` | Adaptive CCI |
 | `ao` | Awesome Oscillator |
+| `aoh` | Awesome Oscillator Histogram |
 | `apo` | Absolute Price Oscillator |
+| `arsi` | Adaptive RSI |
 | `asi` | Accumulative Swing Index |
 | `bias` | Bias |
 | `bop` | Balance of Power |
@@ -54,15 +139,19 @@ Every indicator is a function, `ta.name()`, and a method of a DataFrame, `df.ta.
 | `dm` | Directional Movement |
 | `dma` | Difference of Moving Averages |
 | `dosc` | Derivative Oscillator |
+| `dymi` | Dynamic Momentum Index |
 | `er` | Efficiency Ratio |
 | `eri` | Elder Ray Index |
 | `exhc` | Exhaustion Count |
 | `fisher` | Fisher Transform |
+| `fisher_rsi` | Fisher RSI |
 | `fosc` | Forecast Oscillator |
 | `gator` | Gator Oscillator |
 | `ibs` | Internal Bar Strength |
 | `imi` | Intraday Momentum Index |
+| `impulse` | Elder's Impulse System |
 | `inertia` | Inertia |
+| `kase_ps` | Kase Permission Stochastic |
 | `kdj` | KDJ |
 | `kst` | Know Sure Thing |
 | `lrsi` | Laguerre RSI |
@@ -79,12 +168,14 @@ Every indicator is a function, `ta.name()`, and a method of a DataFrame, `df.ta.
 | `psl` | Psychological Line |
 | `pso` | Premier Stochastic Oscillator |
 | `qqe` | Quantitative Qualitative Estimation |
+| `rmi` | Relative Momentum Index |
 | `roc` | Rate of Change |
 | `rocp` | Rate of Change Percentage |
 | `rocr` | Rate of Change Ratio |
 | `rocr100` | Rate of Change Ratio, 100 Scale |
 | `rocwb` | Rate of Change with Bands |
 | `rsi` | Relative Strength Index |
+| `rsi_anchored` | Anchored RSI |
 | `rsx` | Relative Strength Xtra |
 | `rvgi` | Relative Vigor Index |
 | `si` | Swing Index |
@@ -96,6 +187,7 @@ Every indicator is a function, `ta.name()`, and a method of a DataFrame, `df.ta.
 | `squeeze_pro` | Squeeze Pro |
 | `stc` | Schaff Trend Cycle |
 | `stoch` | Stochastic |
+| `stoch_cci` | Stochastic CCI |
 | `stoch_mi` | Stochastic Momentum Index |
 | `stochf` | Fast Stochastic |
 | `stochrsi` | Stochastic RSI |
@@ -103,28 +195,37 @@ Every indicator is a function, `ta.name()`, and a method of a DataFrame, `df.ta.
 | `tmo` | True Momentum Oscillator |
 | `trix` | Trix |
 | `trixh` | Trix Histogram |
+| `tsfosc` | Time Series Forecast Oscillator |
 | `tsi` | True Strength Index |
 | `uo` | Ultimate Oscillator |
 | `vwmacd` | Volume Weighted MACD |
+| `wave_pm` | Wave PM |
 | `wavetrend` | WaveTrend Oscillator |
 | `willr` | William's Percent R |
+| `zlmacd` | Zero Lag MACD |
 
 ## Overlap
 
 | Name | Description |
 | --- | --- |
+| `alf` | Adaptive Laguerre Filter |
 | `alligator` | Bill Williams Alligator |
 | `alma` | Arnaud Legoux Moving Average |
 | `avgprice` | Average Price |
 | `bbi` | Bull and Bear Index |
 | `dema` | Double Exponential Moving Average |
+| `ehma` | Exponential Hull Moving Average |
 | `ema` | Exponential Moving Average |
+| `evwma` | Elastic Volume Weighted Moving Average |
 | `frama` | Fractal Adaptive Moving Average |
 | `fwma` | Fibonacci's Weighted Moving Average |
+| `gd` | Generalized DEMA |
+| `gma` | Geometric Moving Average |
 | `hilo` | Gann HiLo Activator |
 | `hl2` | HL2 |
 | `hlc3` | HLC3 |
 | `hma` | Hull Moving Average |
+| `holt` | Holt's Linear Method |
 | `hwma` | Holt-Winter Moving Average |
 | `ichimoku` | Ichimoku Kinkō Hyō |
 | `jma` | Jurik Moving Average |
@@ -140,7 +241,10 @@ Every indicator is a function, `ta.name()`, and a method of a DataFrame, `df.ta.
 | `midpoint` | Midpoint |
 | `midprice` | Midprice |
 | `mmar` | Moving Average Ribbon |
+| `murrey` | Murrey Math Lines |
 | `ohlc4` | OHLC4 |
+| `pitchfork` | Andrews's Pitchfork |
+| `pivot_reversal` | Pivot Reversal |
 | `pivots` | Pivot Points |
 | `pwma` | Pascal's Weighted Moving Average |
 | `rainbow` | Rainbow Moving Averages |
@@ -164,37 +268,162 @@ Every indicator is a function, `ta.name()`, and a method of a DataFrame, `df.ta.
 | `usf` | Ehlers's Ultimate Smoother |
 | `vegas` | Vegas Tunnel |
 | `vidya` | Variable Index Dynamic Average |
+| `vwsr` | Volume Weighted Support and Resistance |
 | `wcp` | Weighted Closing Price |
 | `wma` | Weighted Moving Average |
 | `zlma` | Zero Lag Moving Average |
+
+## Pattern
+
+Chart patterns, harmonic patterns, Fibonacci levels, and the indicators of Tom DeMark. The result is `100` for a sign of rising prices, `-100` for falling ones, or `0`, on the first bar where the pattern is known.
+
+| Name | Description |
+| --- | --- |
+| `chart_broadening` | Broadening Formation |
+| `chart_channel` | Trend Channel |
+| `chart_consolidation` | Consolidation Breakout |
+| `chart_cup_handle` | Chart Pattern: Cup and Handle |
+| `chart_diamond` | Diamond |
+| `chart_double` | Chart Pattern: Double Top and Double Bottom |
+| `chart_duck_head` | Old Duck Head |
+| `chart_flag` | Chart Pattern: Flag |
+| `chart_gap` | Kinds of Gaps |
+| `chart_golden_pit` | Golden Pit |
+| `chart_head_shoulders` | Chart Pattern: Head and Shoulders |
+| `chart_island` | Island Reversal |
+| `chart_rectangle` | Chart Pattern: Rectangle |
+| `chart_rounded` | Rounded Top and Bottom |
+| `chart_triangle` | Chart Pattern: Triangle |
+| `chart_triple` | Chart Pattern: Triple Top and Triple Bottom |
+| `chart_v` | V Top and Bottom |
+| `chart_wedge` | Chart Pattern: Wedge |
+| `fib_arcs` | Fibonacci Arcs |
+| `fib_auto` | Auto Fibonacci |
+| `fib_channel` | Fibonacci Channel |
+| `fib_confluence` | Fibonacci Confluence |
+| `fib_extension` | Fibonacci Extension |
+| `fib_fan` | Fibonacci Fan |
+| `fib_projection` | Fibonacci Projection |
+| `fib_retracement` | Fibonacci Retracement |
+| `fib_zones` | Fibonacci Time Zones |
+| `golden_pocket` | Golden Pocket |
+| `harmonic_abcd` | Harmonic Pattern: AB=CD |
+| `harmonic_bat` | Harmonic Pattern: Bat |
+| `harmonic_butterfly` | Harmonic Pattern: Butterfly |
+| `harmonic_crab` | Harmonic Pattern: Crab |
+| `harmonic_cypher` | Harmonic Pattern: Cypher |
+| `harmonic_gartley` | Harmonic Pattern: Gartley |
+| `harmonic_shark` | Harmonic Pattern: Shark |
+| `harmonic_three_drives` | Harmonic Pattern: Three Drives |
+| `td_camouflage` | TD Camouflage |
+| `td_clop` | TD CLOP |
+| `td_clopwin` | TD CLOPWIN |
+| `td_demarker` | TD DeMarker |
+| `td_differential` | TD Differential |
+| `td_dwave` | TD D-Wave |
+| `td_lines` | TD Lines (TDST) |
+| `td_ma` | TD Moving Averages |
+| `td_open` | TD Open |
+| `td_pressure` | TD Pressure |
+| `td_propulsion` | TD Propulsion |
+| `td_range` | TD Range Projection |
+| `td_rei` | TD Range Expansion Index |
+| `td_risk` | TD Risk Level |
+| `td_sequential` | TD Sequential |
+| `td_trap` | TD Trap |
 
 ## Performance
 
 | Name | Description |
 | --- | --- |
+| `avgdd` | Rolling Average Drawdown |
+| `burke` | Burke Ratio |
+| `calmar` | Rolling Calmar Ratio |
+| `common_sense` | Common Sense Ratio |
+| `cvar` | Conditional Value at Risk |
+| `dd_duration` | Drawdown Duration |
 | `drawdown` | Drawdown |
+| `expectancy` | Expectancy |
+| `gain_loss` | Gain/Loss Ratio |
+| `gain_pain` | Gain to Pain Ratio |
+| `info_ratio` | Information Ratio |
+| `kelly` | Kelly Criterion |
+| `kratio` | K-Ratio |
 | `log_return` | Log Return |
+| `m2` | M2 Measure |
+| `martin` | Martin Ratio |
 | `maxdd` | Rolling Maximum Drawdown |
+| `omega` | Omega Ratio |
+| `pain` | Pain Index |
 | `percent_return` | Percent Return |
+| `profit_factor` | Profit Factor |
+| `recovery` | Recovery Factor |
+| `rolling_alpha` | Rolling Alpha |
+| `running_dd` | Running Maximum Drawdown |
 | `sharpe` | Rolling Sharpe Ratio |
 | `sortino` | Rolling Sortino Ratio |
+| `sterling` | Sterling Ratio |
+| `tail_ratio` | Tail Ratio |
+| `treynor` | Treynor Ratio |
+| `upside_potential` | Upside Potential Ratio |
+| `value_at_risk` | Value at Risk |
+| `win_rate` | Win Rate |
+
+## Session
+
+They need an index with dates, and use its time zone.
+
+| Name | Description |
+| --- | --- |
+| `opening_range` | Opening Range |
+| `overnight` | Overnight and Intraday Return |
+| `seasonal` | Seasonal Returns |
+| `seasonal_volume` | Seasonal Volume |
+| `session_adr` | Average Daily Range |
+| `session_hl` | Session High and Low |
+| `session_range` | Session Ranges |
+| `turn_of_month` | Turn of the Month |
 
 ## Statistics
 
 | Name | Description |
 | --- | --- |
+| `autocorr` | Autocorrelation |
 | `beta` | Beta |
+| `cointegration` | Cointegration |
+| `comove` | Covariance and Correlation of Changes |
 | `correl` | Correlation Coefficient |
+| `cv` | Coefficient of Variation |
+| `detrended_stdev` | Detrended Standard Deviation |
 | `entropy` | Entropy |
+| `granger` | Granger Causality |
 | `hurst` | Hurst Exponent |
+| `iqr` | Interquartile Range |
+| `jarque_bera` | Jarque-Bera Test |
+| `kalman_hedge` | Kalman Filter Hedge Ratio |
+| `kendall` | Kendall's Tau |
 | `kurtosis` | Rolling Kurtosis |
+| `lead_lag` | Lead-Lag Correlation |
 | `mad` | Rolling Mean Absolute Deviation |
 | `mape` | Mean Absolute Percentage Error |
 | `md` | Mean Deviation |
+| `medad` | Median Absolute Deviation |
 | `median` | Rolling Median |
+| `minmax_scaler` | Rolling Min-Max Scaler |
+| `pair_distance` | Pair Distance |
 | `percentrank` | Percent Rank |
 | `quantile` | Rolling Quantile |
+| `rel_strength` | Relative Strength of Two Assets |
+| `rsquared` | R-Squared |
+| `sampen` | Sample Entropy |
+| `shannon` | Shannon Entropy |
 | `skew` | Rolling Skew |
+| `spearman` | Spearman's Rank Correlation |
+| `spread_bbands` | Spread Bollinger Bands |
+| `spread_hurst` | Spread Hurst Exponent |
+| `spread_reversion` | Spread Mean Reversion |
+| `spread_vratio` | Spread Variance Ratio |
+| `spread_zscore` | Spread Z-Score |
 | `stderr` | Standard Error |
 | `stdev` | Rolling Standard Deviation |
 | `tos_stdevall` | TD Ameritrade's Think or Swim Standard Deviation All |
@@ -210,6 +439,7 @@ Every indicator is a function, `ta.name()`, and a method of a DataFrame, `df.ta.
 | `alphatrend` | Alpha Trend |
 | `amat` | Archer Moving Averages Trends |
 | `aroon` | Aroon & Aroon Oscillator |
+| `atr_ratchet` | ATR Ratchet |
 | `chop` | Choppiness Index |
 | `choptr` | Choppiness Index with True Range |
 | `cksp` | Chande Kroll Stop |
@@ -222,23 +452,37 @@ Every indicator is a function, `ta.name()`, and a method of a DataFrame, `df.ta.
 | `fractal` | Williams Fractal |
 | `ht_trendline` | Hilbert Transform TrendLine |
 | `increasing` | Increasing |
+| `kase_devstop` | Kase Dev Stop |
 | `long_run` | Long Run |
+| `ma_stop` | Modified Moving Average Stop |
 | `minus_dm` | Minus Directional Movement |
+| `nrtr` | Nick Rypock Trailing Reverse |
+| `pfe` | Polarized Fractal Efficiency |
 | `plus_dm` | Plus Directional Movement |
 | `pmax` | Profit Maximizer |
 | `psar` | Parabolic Stop and Reverse |
 | `qstick` | Q Stick |
+| `renko_stop` | Renko Trailing Stop |
 | `rwi` | Random Walk Index |
+| `safezone` | Elder's SafeZone Stop |
 | `sarext` | Parabolic SAR - Extended |
 | `short_run` | Short Run |
 | `ssl_channel` | SSL Channel: both lines of the Gann HiLo Activator |
+| `step_stop` | Step Trailing Stop |
 | `swings` | Swing Highs and Lows, with their trend |
+| `tii` | Trend Intensity Index |
+| `time_stop` | Time Stop |
+| `tlb` | Three Line Break |
+| `trend_label` | Trend Label |
+| `trend_strength` | Trend Strength Index |
 | `trendflex` | Trendflex |
 | `tsignals` | Trend Signals |
 | `ttm_trend` | TTM Trend |
 | `vhf` | Vertical Horizontal Filter |
+| `volty_stop` | Volty Stop |
 | `vortex` | Vortex |
 | `xsignals` | Cross Signals |
+| `yoyo` | Yo-Yo Exit |
 | `zigzag` | Zigzag |
 
 ## Volatility
@@ -249,31 +493,52 @@ Every indicator is a function, `ta.name()`, and a method of a DataFrame, `df.ta.
 | `accbands` | Acceleration Bands |
 | `adr` | Average Daily Range |
 | `atr` | Average True Range |
+| `atr_bands` | ATR Bands |
 | `atrstop` | ATR Trailing Stop |
 | `atrts` | ATR Trailing Stop |
 | `avolume` | Annualized Volatility |
 | `bbands` | Bollinger Bands |
+| `bomar` | Bomar Bands |
+| `bpv` | Bipower Variation |
 | `ce` | Chandelier Exit (one length) |
 | `chandelier_exit` | Chandelier Exit |
 | `cvi` | Chaikin's Volatility |
 | `donchian` | Donchian Channels |
+| `double_bb` | Double Bollinger Bands |
+| `ewma_vol` | EWMA Volatility |
 | `fcb` | Fractal Chaos Bands |
+| `garch` | GARCH(1,1) Volatility |
+| `garman_klass` | Garman-Klass Volatility |
+| `hurst_channel` | Hurst Channel |
 | `hvol` | Historical Volatility |
 | `hwc` | Holt-Winter Channel |
+| `jump` | Jump Indicator |
 | `kc` | Keltner Channels |
+| `linreg_channel` | Linear Regression Channel |
 | `maenv` | Moving Average Envelope |
 | `massi` | Mass Index |
+| `median_channel` | Median Channel |
 | `natr` | Normalized Average True Range |
+| `parkinson` | Parkinson Volatility |
 | `pdist` | Price Distance |
+| `projection_bands` | Projection Bands |
+| `quartile_bands` | Quartile Bands |
+| `realized_vol` | Realized Volatility |
 | `rogerssatchell` | Rogers-Satchell Volatility |
 | `rvi` | Relative Volatility Index |
 | `sdc` | Standard Deviation Channels |
 | `sfx` | SFX TOR |
 | `starc` | STARC Bands |
+| `stderr_bands` | Standard Error Bands |
 | `thermo` | Elders Thermometer |
 | `true_range` | True Range |
 | `ui` | Ulcer Index |
+| `vol_cone` | Volatility Cone |
+| `vol_regime` | Volatility Regime |
+| `vov` | Volatility of Volatility |
+| `vratio` | Volatility Ratio |
 | `vstop` | Wilder's Volatility System (Volatility Stop) |
+| `yang_zhang` | Yang-Zhang Volatility |
 
 ## Volume
 
@@ -282,14 +547,19 @@ Every indicator is a function, `ta.name()`, and a method of a DataFrame, `df.ta.
 | `ad` | Accumulation/Distribution |
 | `adosc` | Accumulation/Distribution Oscillator |
 | `aobv` | Archer On Balance Volume |
+| `avwap` | Anchored VWAP |
+| `better_volume` | Better Volume |
 | `cmf` | Chaikin Money Flow |
 | `cyq` | Cost Distribution, "Chips" (requires `turnover`) |
+| `demand_index` | Demand Index |
 | `efi` | Elder's Force Index |
 | `emv` | Ease of Movement |
 | `eom` | Ease of Movement |
+| `intraday_intensity` | Intraday Intensity |
 | `kvo` | Klinger Volume Oscillator |
 | `marketfi` | Market Facilitation Index |
 | `mfi` | Money Flow Index |
+| `naked_poc` | Naked Point of Control |
 | `nvi` | Negative Volume Index |
 | `obv` | On Balance Volume |
 | `pvi` | Positive Volume Index |
@@ -298,17 +568,24 @@ Every indicator is a function, `ta.name()`, and a method of a DataFrame, `df.ta.
 | `pvr` | Price Volume Rank |
 | `pvt` | Price-Volume Trend |
 | `rvol` | Relative Volume |
+| `rvwap` | Rolling VWAP |
 | `sobv` | Smoothed On-Balance Volume |
+| `tmf` | Twiggs Money Flow |
 | `tsv` | Time Segmented Volume |
+| `tvi` | Trade Volume Index |
+| `value_area` | Rolling Volume Profile |
 | `vfi` | Volume Flow Indicator |
 | `vhm` | Volume Heatmap |
 | `vosc` | Volume Oscillator |
 | `vp` | Volume Profile (only `ta.vp()`) |
 | `vr` | Volume Variation Index |
+| `vrsi` | Volume RSI |
 | `vwap` | Volume Weighted Average Price |
 | `vwema` | Volume Weighted Exponential Moving Average |
 | `vwma` | Volume Weighted Moving Average |
+| `vzo` | Volume Zone Oscillator |
 | `wad` | Williams Accumulation/Distribution |
+| `wad_osc` | Williams A/D Oscillator |
 
 ## Candlestick patterns
 

@@ -2,7 +2,7 @@
 from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import wraps
-from inspect import signature
+from inspect import Parameter, signature
 from multiprocessing import cpu_count, Pool
 from pathlib import Path
 from time import perf_counter
@@ -22,6 +22,7 @@ from pandas_ta import _polars
 from pandas_ta import math as ta_math
 from pandas_ta.candle.patterns import PATTERNS
 from pandas_ta.defaults import other_name, v_defaults
+from pandas_ta.maps import Category
 
 
 @contextmanager
@@ -794,6 +795,9 @@ class AnalysisIndicators(object):
             "beta", "correl", "cyq", "long_run", "mavp", "prs", "short_run",
             "tsignals", "xsignals"
         ]
+        # These are only included if the DataFrame has the columns
+        names = {str(x).lower() for x in self._df.columns}
+        excluded += [x for x, y in _NEEDS_SERIES.items() if not names >= y]
 
         # Get the Study Name and mode
         name, mode = self._study_mode(*args)
@@ -2716,6 +2720,64 @@ _MATH_ALIASES = {x: f"rolling_{x}" for x in ["max", "min", "sum"]}
 _MATH = sorted([*ta_math.__all__, *_MATH_ALIASES])
 
 
+# Indicators without a method above: df.ta.burke(length=20)
+_OHLCV = ["open", "high", "low", "close", "volume"]
+
+
+def _required(name: str) -> ListStr:
+    """The Series or DataFrames that an indicator needs"""
+    return [
+        x for x, p in signature(globals()[name]).parameters.items()
+        if p.default is Parameter.empty and p.kind is not Parameter.VAR_KEYWORD
+    ]
+
+
+def _method(name: str) -> Callable:
+    """A method with the settings of the indicator, in the same order. The
+    prices are columns of the DataFrame, and so is any other Series: by default
+    the column with the name of the argument."""
+    parameters = signature(globals()[name]).parameters
+    columns = {x: x.strip("_") for x in _required(name)}
+    order = [
+        x for x, p in parameters.items() if columns.get(x) not in _OHLCV
+        and p.kind is not Parameter.VAR_KEYWORD
+    ]
+
+    def method(self, *args, **kwargs):
+        if len(args) > len(order):
+            raise TypeError(f"[X] {name}() has {len(order)} arguments")
+        kwargs = {**dict(zip(order, args)), **kwargs}
+        series = {}
+        for x, column in columns.items():
+            source = kwargs.pop(x, None)
+            source = kwargs.pop(column, None) if source is None else source
+            source = column if source is None else source
+            if isinstance(source, str) and source == column \
+                and column not in _OHLCV:
+                # "bid" is not "bid_size"
+                names = {str(y).lower(): y for y in self._df.columns}
+                if column not in names:
+                    print(f"[X] {name}() needs the column '{column}'")
+                    return
+                source = names[column]
+            series[x] = self._get_column(source)
+        result = globals()[name](**series, **kwargs)
+        return self._post_process(result, **kwargs)
+
+    method.__doc__ = globals()[name].__doc__
+    return method
+
+
+_NEEDS_SERIES = {}  # Names of the columns that are not prices or volumes
+for _name in sorted({x for _names in Category.values() for x in _names}):
+    if _name not in vars(AnalysisIndicators):
+        setattr(AnalysisIndicators, _name, _method(_name))
+        _columns = {x.strip("_") for x in _required(_name)} - {*_OHLCV}
+        if _columns:
+            _NEEDS_SERIES[_name] = _columns
+del _name, _columns
+
+
 def _indicator_method(name: str, method: Callable, function: Callable) -> Callable:
     """Applies ```df.ta.defaults``` and ```df.ta.chain()``` to a method"""
     has_defaults = hasattr(function, "has_defaults")
@@ -2739,10 +2801,10 @@ for _name in _PATTERNS:
 for _name in _MATH:
     setattr(AnalysisIndicators, _name, _math_method(_MATH_ALIASES.get(_name, _name)))
 for _name in [*_PATTERNS, *_MATH, *AnalysisIndicators(DataFrame()).indicators(as_list=True)]:
-    _method = vars(AnalysisIndicators)[_name]
-    _method.__name__, _method.__qualname__ = _name, f"AnalysisIndicators.{_name}"
-    setattr(AnalysisIndicators, _name, _indicator_method(_name, _method, globals().get(_name)))
-del _name, _method
+    _function = vars(AnalysisIndicators)[_name]
+    _function.__name__, _function.__qualname__ = _name, f"AnalysisIndicators.{_name}"
+    setattr(AnalysisIndicators, _name, _indicator_method(_name, _function, globals().get(_name)))
+del _name, _function
 
 # The methods that df.ta("name") and studies can use. bind() adds to them.
 _INDICATORS = {

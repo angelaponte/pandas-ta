@@ -12,6 +12,11 @@ from pandas_ta.candle import *
 from pandas_ta.cycle import *
 from pandas_ta.momentum import *
 from pandas_ta.overlap import *
+from pandas_ta.breadth import *
+from pandas_ta.derivatives import *
+from pandas_ta.microstructure import *
+from pandas_ta.session import *
+from pandas_ta.pattern import *
 from pandas_ta.performance import *
 from pandas_ta.statistics import *
 from pandas_ta.trend import *
@@ -21,6 +26,11 @@ from pandas_ta.candle import __all__ as candle_all
 from pandas_ta.cycle import __all__ as cycle_all
 from pandas_ta.momentum import __all__ as momentum_all
 from pandas_ta.overlap import __all__ as overlap_all
+from pandas_ta.breadth import __all__ as breadth_all
+from pandas_ta.derivatives import __all__ as derivatives_all
+from pandas_ta.microstructure import __all__ as microstructure_all
+from pandas_ta.session import __all__ as session_all
+from pandas_ta.pattern import __all__ as pattern_all
 from pandas_ta.performance import __all__ as performance_all
 from pandas_ta.statistics import __all__ as statistics_all
 from pandas_ta.trend import __all__ as trend_all
@@ -93,6 +103,11 @@ __all__ += (
     + metrics_all
     + momentum_all
     + overlap_all
+    + pattern_all
+    + breadth_all
+    + derivatives_all
+    + microstructure_all
+    + session_all
     + performance_all
     + statistics_all
     + trend_all

@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
 import datetime
+from inspect import Parameter, signature
 from pathlib import Path
 
 from numpy import array
-from pandas import DataFrame, DatetimeIndex, read_csv
+from pandas import DataFrame, DatetimeIndex, Series, read_csv
 
 import pandas_ta
 from pandas_ta._typing import DictLike, IntFloat
@@ -94,3 +95,48 @@ sample_data = load(
 # tickers =["spy", "mint"]
 # data = {t:_df.ta.ticker(t, period="1y", timed=True) for t in tickers if len(t) > 1}
 # assets = concat(data, names=["ticker", "datetime"], verify_integrity=True)
+
+
+def required_series(name: str) -> list[str]:
+    """The arguments of an indicator without a default"""
+    return [
+        x for x, p in signature(getattr(pandas_ta, name)).parameters.items()
+        if p.default is Parameter.empty and p.kind is not Parameter.VAR_KEYWORD
+    ]
+
+
+def other_series(name: str, df: DataFrame) -> Series:
+    """Data for the arguments that are not prices or volumes"""
+    price, volume = df.close, df.volume
+    side = (df.close >= df.open) * 2.0 - 1  # Of the trades, 1 or -1
+    up = ((df.close - df.low) / (df.high - df.low)).fillna(0.5)
+    assets = 500.0
+    data = {
+        "turnover": volume / 2_000_000_000,
+        "entries": 1.0 * (price > price.shift().rolling(20).max()),
+        "benchmark": df.open,
+        # Breadth: Numbers of assets
+        "advances": (assets * up).round(),
+        "declines": assets - (assets * up).round(),
+        "up_volume": volume * up,
+        "down_volume": volume * (1 - up),
+        "new_highs": (50 * up).round(),
+        "new_lows": 50 - (50 * up).round(),
+        "count": (assets * up).round(),
+        "total": 0 * volume + assets,
+        # Futures
+        "spot": (df.high + df.low) / 2,
+        "rate": (df.close / df.open - 1) / 100,
+        "open_interest": 10 * volume.rolling(5, min_periods=1).mean(),
+        "reserves": 20 * volume.rolling(9, min_periods=1).mean(),
+        "longs": volume * up,
+        "shorts": volume * (1 - up),
+        # Trades and quotes
+        "side": side,
+        "mid": price * (1 - 0.0002 * side),
+        "bid": price * 0.9995,
+        "ask": price * 1.0005,
+        "bid_size": volume * (0.1 + up),
+        "ask_size": volume * (1.1 - up),
+    }
+    return data[name].rename(name)

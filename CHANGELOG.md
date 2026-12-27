@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.6.0 - 2026-12-27
+
+Indicators from R packages with a permissive license.
+
+### Added
+
+* 230 indicators that R packages with the MIT license have, and this one did not. They work with pandas and Polars, and there are five new categories: `breadth`, `derivatives`, `microstructure`, `pattern` and `session`.
+
+  | Category | New |
+  | --- | --- |
+  | Breadth | `abi`, `ad_line`, `ad_ratio`, `breadth_percent`, `breadth_thrust`, `hl_index`, `mcclellan`, `trin` |
+  | Candle | `candle_shape`, `candle_volume`, `cdl_cannon`, `cdl_frying_pan`, `cdl_new_price`, `cdl_rising_sun`, `cdl_tower`, `cdl_tweezer`, `equivolume`, `ha_osc`, `ha_smooth` |
+  | Cycle | `acp`, `adaptive_cycle`, `cyber`, `decycler`, `decycler_osc`, `ehlers_stoch`, `emd`, `itrend` |
+  | Derivatives | `basis`, `funding`, `leverage`, `long_short`, `oi_flow` |
+  | Microstructure | `amihud`, `ar_spread`, `book_imbalance`, `cs_spread`, `cvd`, `edge`, `info_share`, `kyle`, `microprice`, `ofi`, `ohlc_spread`, `roll_spread`, `trade_imbalance`, `trade_side`, `trade_signs`, `trade_spread`, `vpin` |
+  | Momentum | `acci`, `aoh`, `arsi`, `dymi`, `fisher_rsi`, `impulse`, `kase_ps`, `rmi`, `rsi_anchored`, `stoch_cci`, `tsfosc`, `wave_pm`, `zlmacd` |
+  | Overlap | `alf`, `ehma`, `evwma`, `gd`, `gma`, `holt`, `murrey`, `pitchfork`, `pivot_reversal`, `vwsr` |
+  | Pattern | `chart_broadening`, `chart_channel`, `chart_consolidation`, `chart_cup_handle`, `chart_diamond`, `chart_double`, `chart_duck_head`, `chart_flag`, `chart_gap`, `chart_golden_pit`, `chart_head_shoulders`, `chart_island`, `chart_rectangle`, `chart_rounded`, `chart_triangle`, `chart_triple`, `chart_v`, `chart_wedge`, `fib_arcs`, `fib_auto`, `fib_channel`, `fib_confluence`, `fib_extension`, `fib_fan`, `fib_projection`, `fib_retracement`, `fib_zones`, `golden_pocket`, `harmonic_abcd`, `harmonic_bat`, `harmonic_butterfly`, `harmonic_crab`, `harmonic_cypher`, `harmonic_gartley`, `harmonic_shark`, `harmonic_three_drives`, `td_camouflage`, `td_clop`, `td_clopwin`, `td_demarker`, `td_differential`, `td_dwave`, `td_lines`, `td_ma`, `td_open`, `td_pressure`, `td_propulsion`, `td_range`, `td_rei`, `td_risk`, `td_sequential`, `td_trap` |
+  | Performance | `avgdd`, `burke`, `calmar`, `common_sense`, `cvar`, `dd_duration`, `expectancy`, `gain_loss`, `gain_pain`, `info_ratio`, `kelly`, `kratio`, `m2`, `martin`, `omega`, `pain`, `profit_factor`, `recovery`, `rolling_alpha`, `running_dd`, `sterling`, `tail_ratio`, `treynor`, `upside_potential`, `value_at_risk`, `win_rate` |
+  | Session | `opening_range`, `overnight`, `seasonal`, `seasonal_volume`, `session_adr`, `session_hl`, `session_range`, `turn_of_month` |
+  | Statistics | `autocorr`, `cointegration`, `comove`, `cv`, `detrended_stdev`, `granger`, `iqr`, `jarque_bera`, `kalman_hedge`, `kendall`, `lead_lag`, `medad`, `minmax_scaler`, `pair_distance`, `rel_strength`, `rsquared`, `sampen`, `shannon`, `spearman`, `spread_bbands`, `spread_hurst`, `spread_reversion`, `spread_vratio`, `spread_zscore` |
+  | Trend | `atr_ratchet`, `kase_devstop`, `ma_stop`, `nrtr`, `pfe`, `renko_stop`, `safezone`, `step_stop`, `tii`, `time_stop`, `tlb`, `trend_label`, `trend_strength`, `volty_stop`, `yoyo` |
+  | Volatility | `atr_bands`, `bomar`, `bpv`, `double_bb`, `ewma_vol`, `garch`, `garman_klass`, `hurst_channel`, `jump`, `linreg_channel`, `median_channel`, `parkinson`, `projection_bands`, `quartile_bands`, `realized_vol`, `stderr_bands`, `vol_cone`, `vol_regime`, `vov`, `vratio`, `yang_zhang` |
+  | Volume | `avwap`, `better_volume`, `demand_index`, `intraday_intensity`, `naked_poc`, `rvwap`, `tmf`, `tvi`, `value_area`, `vrsi`, `vzo`, `wad_osc` |
+
+  Most of them are from [Wickra](https://github.com/wickra-lib/wickra), five from [bidask](https://github.com/eguidotti/bidask) (`ar_spread`, `cs_spread`, `edge`, `ohlc_spread` and `roll_spread`) and 12 from [klineR](https://cran.r-project.org/package=klineR) (`cdl_cannon`, `cdl_rising_sun` and ten of the chart patterns). See [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES).
+* 12 functions whose results have other rows than their data, or that prepare data for the indicators: `tick_bars`, `volume_bars`, `dollar_bars`, `imbalance_bars`, `run_bars`, `range_bars`, `line_break_bars`, `kagi`, `pnf`, `footprint`, `depth_slope` and `breadth_counts`.
+* `df.ta` finds data that is not a price or volume by the name of the argument, e.g. `df["open_interest"]` for `df.ta.oi_flow()`. See [Other data than prices](README.md#other-data-than-prices).
+
+The defaults of the new indicators are suitable for backtests: no result uses later bars. A chart pattern has its signal on the bar where its last swing is known, not on the bar of the swing.
+
+### Changed
+
+* `df.ta.study()` and `df.ta.study("all")` also run the new indicators, so with enough bars they add 821 columns instead of 515. They leave out the ones that need columns which are not in the DataFrame. For fewer columns, use a category or your own study.
+
 ## 0.5.9 - 2026-12-27
 
 ### Fixed
