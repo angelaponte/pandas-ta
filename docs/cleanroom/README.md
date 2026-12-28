@@ -94,7 +94,7 @@ The authors got these corrections as messages. Most of them are mistakes of vers
 * `rvi`: `scalar` has to be positive, and `close` is always checked.
 * `macd`: the signals are calculated before the shift, so they are shifted once.
 
-## Changes after an audit of the accuracy
+## Changes after an audit of the accuracy (version 0.6.4)
 
 These changes were made in the files, by a session that knows them. The specifications
 stay as they were, so they describe the former results.

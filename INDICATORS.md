@@ -1,6 +1,8 @@
 # Indicators
 
-Every indicator is a function, `ta.name()`, and a method of a DataFrame, `df.ta.name()`, of pandas and of [Polars](README.md#polars). For its arguments and results, use `help(ta.name)`. The category is also a [study](README.md#studies), i.e. `df.ta.study("momentum")`. A study leaves out the indicators that need columns which are not in the DataFrame.
+Every indicator is a function, `ta.name()`, and almost all of them are a method of a DataFrame, `df.ta.name()`, of pandas and of [Polars](README.md#polars). For its arguments and results, use `help(ta.name)`. The category is also a [study](README.md#studies), i.e. `df.ta.study("momentum")`. A study leaves out the indicators that need columns which are not in the DataFrame.
+
+These are only functions, because their results have other rows than the data: `breadth_counts`, `depth_slope`, `dollar_bars`, `footprint`, `imbalance_bars`, `kagi`, `line_break_bars`, `pnf`, `range_bars`, `renko`, `run_bars`, `tick_bars`, `volume_bars` and `vp`.
 
 ## Breadth
 
@@ -19,6 +21,8 @@ They show how many assets of a market take part in a move. The function `breadth
 | `trin` | Arms Index (TRIN) |
 
 ## Candle
+
+`tick_bars`, `volume_bars`, `dollar_bars`, `imbalance_bars`, `run_bars`, `range_bars`, `line_break_bars`, `kagi` and `pnf` make [other kinds of bars](README.md#other-kinds-of-bars). The [candlestick patterns](#candlestick-patterns) have their own list.
 
 | Name | Description |
 | --- | --- |
@@ -306,7 +310,11 @@ For trades, quotes and order books. Most of them need more columns, like `side`,
 
 ## Pattern
 
-Chart patterns, harmonic patterns, Fibonacci levels, and the indicators of Tom DeMark. The result is `100` for a sign of rising prices, `-100` for falling ones, or `0`, on the first bar where the pattern is known.
+Chart patterns, harmonic patterns, levels and lines of Fibonacci, Gann and others, and the indicators of Tom DeMark.
+
+* The harmonic patterns and `chart_cup_handle`, `chart_double`, `chart_flag`, `chart_head_shoulders`, `chart_rectangle`, `chart_triangle`, `chart_triple`, `chart_vcp` and `chart_wedge` are `100` for a sign of rising prices, `-100` for falling ones, or `0`, on the first bar where the pattern is known.
+* The other chart patterns are `1`, `-1` or `0`. `chart_broadening`, `chart_channel`, `chart_diamond` and `chart_rounded` describe the shape of the last bars, so they can stay for many bars. For `chart_broadening` and `chart_diamond`, `1` is not a direction.
+* The levels and lines are prices. `help(ta.name)` has the details, also for the indicators of Tom DeMark.
 
 | Name | Description |
 | --- | --- |

@@ -6,10 +6,14 @@
 A popular and comprehensive Technical Analysis Library in Python 3 that leverages [_numba_](http://numba.pydata.org/) and [_numpy_](https://numpy.org/) for accuracy and performance, and [_pandas_](https://pandas.pydata.org/) for simplicity and bulk processing. It also works with [_Polars_](https://pola.rs/). The library contains about 550 indicators, including chart and harmonic patterns, 62 candlestick patterns, 32 math functions and 10 performance measures.
 
 * [Installation](#installation)
-* [Usage](#usage), [Polars](#polars) and [studies](#studies)
+* [Usage](#usage), [Polars](#polars), [studies](#studies) and [other kinds of bars](#other-kinds-of-bars)
+* [Backtesting](#backtesting) and [features for prediction models](#features-for-prediction-models)
+* [Speed and memory](#speed-and-memory)
 * [Compatibility with Pandas TA Classic](#compatibility-with-pandas-ta-classic)
+* [Tests](#tests)
 * [List of indicators](INDICATORS.md)
 * [Changelog](CHANGELOG.md)
+* [Security](SECURITY.md)
 
 <br>
 
@@ -24,7 +28,7 @@ A popular and comprehensive Technical Analysis Library in Python 3 that leverage
 
 ## Installation
 
-Requires Python 3.12 or later and [Git](https://git-scm.com/).
+Requires Python 3.12 or later and [Git](https://git-scm.com/). It works with pandas 2.2.3 or later, including pandas 3.
 
 Install directly from this repository:
 
@@ -36,6 +40,12 @@ To update it, add `--upgrade`:
 
 ```bash
 pip install --upgrade git+https://github.com/angelaponte/pandas-ta.git
+```
+
+To always get the same results, for example for a trained model, install a [version](https://github.com/angelaponte/pandas-ta/tags) by its name:
+
+```bash
+pip install git+https://github.com/angelaponte/pandas-ta.git@v0.6.4
 ```
 
 > [!IMPORTANT]
@@ -80,7 +90,7 @@ help(ta.macd)                             # Arguments and results
 df.ta.indicators()                        # List of the indicators
 ```
 
-All of them are in the [list of indicators](INDICATORS.md). An indicator returns `None` if there is not enough data, also with `df.ta`.
+All of them are in the [list of indicators](INDICATORS.md). An indicator returns `None` if there is not enough data, also with `df.ta`. `ichimoku` returns two DataFrames, and the second one has the spans of the next bars.
 
 Many indicators accept these arguments:
 
@@ -119,7 +129,7 @@ With the default settings, the results have no information about later bars, so 
 * **Order.** The first row has to be the oldest bar. If the dates have another order, indicators would use later bars, so there is a warning.
 * **Several symbols.** Calculate each one by itself, for example with `df.groupby("symbol")["close"].transform(ta.rsi)`. Otherwise the first results of a symbol depend on the symbol before it.
 * **First bars.** Results are missing while there are not enough bars, but conditions and patterns are `0` then. After that, recursive averages, like the ones of `ema`, `rsi` and `atr`, still depend on the first bars for a while. Leave out the beginning, about five times the period.
-* **Missing bars.** A window with a missing value has no result, and a recursive average continues after it. Infinite values are missing values. If the arguments have different dates, their values are combined by date.
+* **Missing bars.** A window with a missing value has no result, and a recursive average continues after it. Infinite values are missing values. If the arguments have different dates, their values are combined by date. Without dates they need the same size, or there is a `ValueError`.
 * **All of the bars.** The level of these indicators depends on every bar since the first one, so it is another one if the data starts later. Use their changes, or always start with the same bar: `ad`, `ad_line`, `aobv`, `asi`, `avwap`, `cfi`, `cumsum`, `cvd`, `cyq`, `ifisher`, `kalman_hedge`, `maxindex`, `mcclellan`, `minindex`, `minmaxindex`, `nvi`, `obv`, `oi_flow`, `pressure`, `pvi`, `pvt`, `recovery`, `renko_stop`, `rsi_anchored`, `seasonal`, `seasonal_volume`, `sobv`, `step_stop`, `td_dwave`, `tos_stdevall`, `turn_of_month`, `tvi`, `vegas`, `vpin`, `wad` and `wobv`.
 * **Wrong prices.** A single price that is much too high or too low matters for a long time in `atr_ratchet`, `correction`, `dd_duration`, `decay`, `drawdown`, `mcgd`, `running_dd` and `yoyo`, and forever in the ones above.
 * **New versions.** Corrections can change results, see the [changelog](CHANGELOG.md). Calculate the features for training and for predictions with the same version.
@@ -163,6 +173,30 @@ df.ta.study(MyStudy)
 ```
 
 A study runs in one process, which is the fastest way for the indicators of the library. For your own indicators, if they are slow, `cores=4` uses 4 processes. On Windows and macOS, scripts that use multiprocessing need `if __name__ == "__main__":`.
+
+### Speed and memory
+
+These are the times of `df.ta.study("all")`, which adds 974 columns, on one core of a fast desktop CPU:
+
+| Bars | Time | Size of the DataFrame |
+| --- | --- | --- |
+| 2,500 | 0.25 seconds | 20 MB |
+| 100,000 | 1.6 seconds | 780 MB |
+
+The first time after an installation takes about 30 seconds more, because Numba compiles the functions. It saves them for the next time. If you only need some indicators, calculate only these, since most of the memory is the result.
+
+### Other kinds of bars
+
+These functions make other bars from the ones that you have: `tick_bars`, `volume_bars`, `dollar_bars`, `imbalance_bars`, `run_bars`, `range_bars`, `renko`, `kagi`, `pnf` and `line_break_bars`. The result has another number of rows, so they are not methods of `df.ta`:
+
+```python
+bars = ta.dollar_bars(df["open"], df["high"], df["low"], df["close"], df["volume"])
+bars.ta.rsi(append=True)                  # Indicators of the new bars
+
+bricks = ta.renko(df["high"], df["low"], df["close"], brick=5)
+```
+
+The date of a new bar is the one of the bar that completed it, so it is known from then on. With the default settings, later data does not change the earlier bars. In a fast market, one bar can complete several bricks of `renko` and `range_bars`, and then they have the same date.
 
 ### Other data than prices
 
@@ -225,6 +259,20 @@ df.ta.alias_columns()                     # Now df["LRm_14"] also works
 
 <br>
 
+## Tests
+
+The tests compare the results with TA Lib and with independent implementations of the formulas. They also check that no result of the default settings depends on later bars, and that missing bars, flat prices and other unusual data have the expected results. They need the development tools, see [Installation](#installation):
+
+```bash
+python -m pytest
+```
+
+They take several minutes. With `pip install pytest-xdist`, `python -m pytest -n auto` uses all of the CPUs, and needs about one minute with 24 of them.
+
+<br>
+
 [License](LICENSE) - Copyright © 2025 - Pandas TA, © 2024 - pandas-ta-classic contributors, © 2026 - Angel Aponte
 
 [Third-party licenses](THIRD_PARTY_LICENSES) - Some files are adapted from other projects, with the MIT, BSD 3-Clause or Apache 2.0 license
+
+[Clean-room specifications](docs/cleanroom/README.md) - Indicators that others only publish with a copyleft or unclear license are written from their formulas, without that code

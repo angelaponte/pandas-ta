@@ -100,6 +100,16 @@ def test_readme_examples(monkeypatch, capsys):
     assert df["LRm_14"].equals(df["LINREGm_14"])
 
 
+def test_functions_that_are_not_methods():
+    text = INDICATORS.partition("These are only functions")[2].partition("\n")[0]
+    measures = INDICATORS.partition("## Performance measures")[2]
+    measures = measures.partition("\n## ")[0]
+    documented = re.findall(r"^\| `(\w+)` \|", INDICATORS, re.M)
+    expected = {x for x in documented if not hasattr(DataFrame().ta, x)}
+    expected -= {*re.findall(r"^\| `(\w+)` \|", measures, re.M)}
+    assert re.findall(r"`(\w+)`", text) == sorted(expected)
+
+
 def test_readme_lists():
     """The indicators that depend on the first bar, or on one price"""
     def names(start, end):
