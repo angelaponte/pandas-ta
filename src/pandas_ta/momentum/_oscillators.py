@@ -6,7 +6,7 @@ from numba import njit
 from numpy import clip, exp, fabs, floor, full, isnan, log, nan, where
 from pandas import DataFrame, Series
 from pandas_ta._typing import Array, DictLike, Int
-from pandas_ta.utils import v_lowerbound, v_pos_default, v_str
+from pandas_ta.utils import v_anchor, v_lowerbound, v_pos_default
 from pandas_ta.utils._arrays import (
     deviation,
     divide,
@@ -202,7 +202,7 @@ def rsi_anchored(
         (pd.Series): 1 column
     """
     # Validate
-    anchor = v_str(anchor, "")
+    anchor = v_anchor(anchor, "")
     data = v_arrays(2, close)
     if data is None:
         return
@@ -347,7 +347,7 @@ def fisher_rsi(
 
 
 def rmi(
-    close: Series, length: Int = None, momentum: Int = None,
+    close: Series, length: Int = None, mom_length: Int = None,
     offset: Int = None, **kwargs: DictLike
 ) -> Series:
     """Relative Momentum Index
@@ -361,7 +361,7 @@ def rmi(
     Parameters:
         close (pd.Series): ```close``` Series
         length (int): The period. Default: ```14```
-        momentum (int): Bars of each change. Default: ```5```
+        mom_length (int): Bars of each change. Default: ```5```
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
@@ -372,8 +372,8 @@ def rmi(
     """
     # Validate
     length = v_pos_default(length, 14)
-    momentum = v_pos_default(momentum, 5)
-    data = v_arrays(length+momentum, close)
+    mom_length = v_pos_default(mom_length, 5)
+    data = v_arrays(length+mom_length, close)
     if data is None:
         return
 
@@ -382,7 +382,7 @@ def rmi(
 
     # Offset, Fill, Name and Category
     return finish(
-        wilder_rsi(c - shift(c, momentum), length), f"RMI_{length}_{momentum}",
+        wilder_rsi(c - shift(c, mom_length), length), f"RMI_{length}_{mom_length}",
         "momentum", close.index, offset, kwargs
     )
 

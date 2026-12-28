@@ -17,7 +17,7 @@ from numpy import (
 )
 from pandas import DataFrame, DatetimeIndex, Series
 from pandas_ta._typing import Array, DictLike, Int, Tuple
-from pandas_ta.utils import v_datetime_ordered, v_pos_default, v_str
+from pandas_ta.utils import v_anchor, v_choice, v_datetime_ordered, v_pos_default
 from pandas_ta.utils._arrays import divide, groups, shift, sma, v_arrays
 from pandas_ta.utils._result import finish
 
@@ -117,7 +117,7 @@ def opening_range(
     """
     # Validate
     length = v_pos_default(length, 6)
-    anchor = v_str(anchor, "D")
+    anchor = v_anchor(anchor, "D")
     data = v_arrays(length, high, low, close)
     if data is None:
         return
@@ -246,7 +246,7 @@ def seasonal(
         ones of a DataFrame are less reliable.
     """
     # Validate
-    season = v_str(season, "hour")
+    season = v_choice(season, "hour", SEASONS)
     data = v_arrays(1, close)
     if data is None:
         return
@@ -265,6 +265,9 @@ def seasonal(
         f"SEASz_{season}": zscore
     }
     return finish(data, f"SEAS_{season}", "session", close.index, offset, kwargs)
+
+
+SEASONS = ("time", "hour", "weekday", "day", "month")
 
 
 def _season(index: DatetimeIndex, season: str) -> Tuple[Array, Int]:
@@ -342,7 +345,7 @@ def seasonal_volume(
             time zone of the index
     """
     # Validate
-    season = v_str(season, "hour")
+    season = v_choice(season, "hour", SEASONS)
     data = v_arrays(1, volume)
     if data is None:
         return
@@ -403,7 +406,7 @@ def session_hl(
         (pd.DataFrame): 2 columns: Low and high
     """
     # Validate
-    anchor = v_str(anchor, "D")
+    anchor = v_anchor(anchor, "D")
     data = v_arrays(1, high, low)
     if data is None:
         return

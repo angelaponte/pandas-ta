@@ -16,13 +16,13 @@ __all__ = ["cycle_rsi", "glrsi", "tke", "traders_dynamic"]
 
 
 def cycle_rsi(
-    close: Series, length: Int = None, low: Int = None, high: Int = None,
+    close: Series, length: Int = None, fast: Int = None, slow: Int = None,
     offset: Int = None, **kwargs: DictLike
 ) -> Series:
     """Cycle RSI
 
     The RSI of a price without its trend and its noise: only cycles between
-    ```low``` and ```high``` bars are left. It turns early in a market that
+    ```fast``` and ```slow``` bars are left. It turns early in a market that
     moves sideways. The smoother can go a little beyond 0 and 100.
 
     Sources:
@@ -34,8 +34,8 @@ def cycle_rsi(
     Parameters:
         close (pd.Series): ```close``` Series
         length (int): The period of the RSI. Default: ```10```
-        low (int): The shortest cycle, at least 2. Default: ```10```
-        high (int): The longest cycle, more than 4 and ```low```.
+        fast (int): The shortest cycle, at least 2. Default: ```10```
+        slow (int): The longest cycle, more than 4 and ```fast```.
             Default: ```48```
         offset (int): Post shift. Default: ```0```
 
@@ -47,21 +47,21 @@ def cycle_rsi(
     """
     # Validate
     length = _period(length, 10)
-    low = _period(low, 10, 2)
-    high = _period(high, 48, 5)
-    if low >= high:
-        low, high = 10, 48
+    fast = _period(fast, 10, 2)
+    slow = _period(slow, 48, 5)
+    if fast >= slow:
+        fast, slow = 10, 48
     arrays = v_arrays(length + 10, close)
     if arrays is None:
         return None
     offset = v_offset(offset)
 
     # Calculate
-    result = on_valid(nb_cycle_rsi, *arrays, args=(length, low, high))
+    result = on_valid(nb_cycle_rsi, *arrays, args=(length, fast, slow))
 
     # Offset, Fill, Name and Category
     return finish(
-        result, f"CRSI_E_{length}_{low}_{high}", "momentum", close.index,
+        result, f"CRSI_E_{length}_{fast}_{slow}", "momentum", close.index,
         offset, kwargs
     )
 

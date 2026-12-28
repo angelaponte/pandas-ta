@@ -72,7 +72,7 @@ def test_bbands(df):
 
     result = ta.bbands(df.close, lower_std=3, upper_std=5)
     assert isinstance(result, DataFrame)
-    assert result.name == "BBANDS_5_3_5"
+    assert result.name == "BBANDS_5_3.0_5.0"
 
 
 def test_chandelier_exit(df):
@@ -220,8 +220,8 @@ def test_ext_bbands(df):
 
     result = df.ta.bbands(lower_std=3, upper_std=5)
     assert isinstance(result, DataFrame)
-    assert result.name == "BBANDS_5_3_5"
-    columns = ["BBL_5_3_5", "BBM_5_3_5", "BBU_5_3_5", "BBB_5_3_5", "BBP_5_3_5"]
+    assert result.name == "BBANDS_5_3.0_5.0"
+    columns = [f"BB{x}_5_3.0_5.0" for x in "LMUBP"]
     assert list(result.columns) == columns
 
 

@@ -36,6 +36,10 @@ After the files were delivered, only this was changed by the first session: the
 annotations of the returned type in `ssf3` and `mama`, and in `alphatrend` a check
 that all prices have the same size.
 
+Since then, some arguments have other names than in the specifications, so that they
+are the same in all indicators, for example `multiplier` instead of `scalar` or `mult`.
+The new names are in the [changelog](../../CHANGELOG.md).
+
 The docstrings are the ones of the old files, which are part of this project, with
 other sources and corrections.
 

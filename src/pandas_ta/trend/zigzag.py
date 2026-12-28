@@ -235,9 +235,9 @@ def nb_map_zz(idx, swing, value, deviation, n):
 
 def zigzag(
     high: Series, low: Series, close: Series = None,
-    legs: int = None, deviation: IntFloat = None, backtest: bool = None,
+    legs: Int = None, deviation: IntFloat = None, backtest: bool = None,
     offset: Int = None, **kwargs: DictLike
-):
+) -> DataFrame:
     """Zigzag
 
     This indicator attempts to filter out smaller movements while identifying

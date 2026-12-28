@@ -25,7 +25,13 @@ from math import pi, sqrt
 from pandas import DataFrame, Series
 from pandas_ta._polars import call, is_polars
 from pandas_ta._typing import Any, Callable, Dict, List, Tuple
-from pandas_ta.utils._inputs import align, finite_values, plain_numbers
+from pandas_ta.utils._inputs import (
+    align,
+    finite_values,
+    has_argument,
+    plain_numbers,
+    v_arguments
+)
 from pandas_ta.utils._validate import v_periods
 
 __all__ = ["DEFAULTS", "get_defaults", "set_defaults"]
@@ -87,18 +93,37 @@ def set_defaults(name: str = DEFAULTS[0]) -> None:
     _selected = v_defaults(name)
 
 
-# Names of arguments in Pandas TA Classic. They are always accepted.
+# Other names of arguments, like the ones of Pandas TA Classic and those of
+# versions before 0.6.5. They are always accepted.
 _ARGUMENTS: Dict[str, Dict[str, Tuple[str, ...]]] = {
-    "adx": {"lensig": ("signal_length",)},
-    "adxr": {"lensig": ("signal_length",)},
+    "adx": {"lensig": ("signal",), "signal_length": ("signal",)},
+    "adxr": {"lensig": ("signal",), "signal_length": ("signal",)},
     "alma": {"distribution_offset": ("dist_offset",)},
+    "atrstop": {"scalar": ("multiplier",)},
+    "atrts": {"k": ("multiplier",)},
     "bbands": {"std": ("lower_std", "upper_std")},
+    "chart_duck_head": {"mid": ("medium",)},
     "crsi": {
-        "rsi": ("rsi_length",), "streak": ("streak_length",),
-        "rank": ("rank_length",)
+        "length": ("rsi_length",), "rsi": ("rsi_length",),
+        "streak": ("streak_length",), "rank": ("rank_length",)
     },
+    "cusum": {"mult": ("std",)},
+    "cycle_rsi": {"low": ("fast",), "high": ("slow",)},
     "decay": {"kind": ("mode",)},
-    "hwc": {"channel_eval": ("channels",)},
+    "ehlers_stoch": {"low": ("fast",), "high": ("slow",)},
+    "hurst_cycle": {"low": ("fast",), "high": ("slow",)},
+    "hwc": {"channel_eval": ("channels",), "scalar": ("multiplier",)},
+    "kase_devstop": {"mult": ("std",)},
+    "kc": {"scalar": ("multiplier",)},
+    "kcp": {"scalar": ("multiplier",)},
+    "kvo": {"length_sig": ("signal",)},
+    "linreg_channel": {"mult": ("std",)},
+    "macdext": {
+        "fastmatype": ("fast_mamode",), "slowmatype": ("slow_mamode",),
+        "signalmatype": ("signal_mamode",)
+    },
+    "mavp": {"minperiod": ("min_length",), "maxperiod": ("max_length",)},
+    "median_channel": {"mult": ("std",)},
     "msw": {"period": ("length",)},
     "sarext": {
         "accelerationinitlong": ("af0_long",),
@@ -108,14 +133,23 @@ _ARGUMENTS: Dict[str, Dict[str, Tuple[str, ...]]] = {
         "accelerationshort": ("af_short",),
         "accelerationmaxshort": ("max_af_short",),
     },
+    "rmi": {"momentum": ("mom_length",)},
+    "starc": {"scalar": ("multiplier",)},
     "stc": {"tclength": ("tc_length",)},
     "stochf": {"fastk": ("k",), "fastd": ("d",)},
+    "supertrend": {"mamode": ("atr_mamode",), "period": ("length",)},
+    "tmo": {
+        "compute_momentum": ("momentum",), "normalize_signal": ("normalize",)
+    },
+    "tsignals": {"trend_offset": ("trade_offset",)},
     "vp": {"sort_close": ("sort",)},
-}
-
-# Only accepted with the "classic" defaults
-_CLASSIC_ARGUMENTS: Dict[str, Dict[str, Tuple[str, ...]]] = {
-    "crsi": {"length": ("rsi_length",)},
+    "vstop": {"scalar": ("multiplier",)},
+    "wavetrend": {"average": ("ma_length",), "channel": ("length",)},
+    "xsignals": {"signal": ("source",), "trend_offset": ("trade_offset",)},
+    **{x: {"mult": ("multiplier",)} for x in (
+        "apz", "atr_bands", "atr_ratchet", "hurst_bands", "hurst_channel",
+        "safezone", "stderr_bands", "trend_detect", "volty_stop", "yoyo"
+    )},
 }
 
 # Default arguments of Pandas TA Classic where they are different. A function
@@ -138,6 +172,8 @@ _CLASSIC: Dict[str, Dict[str, Any]] = {
     },
     "ifisher": {"lookahead": True},
     "macdfix": {"exact": False},
+    "midpoint": {"length": 2},
+    "midprice": {"length": 2},
     "nvi": {"compound": True},
     "pvi": {"initial": 1000, "average": False},
     "qqe": {"bands": True},
@@ -229,16 +265,21 @@ def _with_arguments(
                     kwargs[name] = value
 
 
+def rename_arguments(function: str, kwargs: Dict[str, Any]) -> None:
+    """Replaces the other names of the arguments of an indicator"""
+    _with_arguments(kwargs, _ARGUMENTS.get(function, {}))
+
+
 def with_defaults(function: Callable) -> Callable:
     """Adds the ```defaults``` argument to an indicator
 
-    With the normal defaults, the arguments are given as they are to the
-    indicator, except for its data. See ```align()``` and
-    ```finite_values()```.
+    It also applies the rules that all functions have in common, see
+    ```v_arguments()```, ```align()``` and ```finite_values()```. An
+    indicator that uses another one calls it without them.
     """
     name = function.__name__
     parameters = signature(function).parameters
-    periods = v_periods(function)
+    periods, arguments = v_periods(function), v_arguments(function)
     keywords = [
         x for x, p in parameters.items() if p.kind is Parameter.VAR_KEYWORD
     ]
@@ -249,13 +290,16 @@ def with_defaults(function: Callable) -> Callable:
     @wraps(function)
     def indicator(*args, **kwargs):
         nested = _active.get()
-        if not nested:
-            if is_polars(args, kwargs):
-                return call(indicator, args, kwargs)
-            args, kwargs = align(*plain_numbers(args, kwargs))
+        if nested:
+            args, kwargs = periods(args, kwargs)
+        elif is_polars(args, kwargs):
+            return call(indicator, args, kwargs)
+        else:
+            args, kwargs = plain_numbers(args, kwargs)
+            _with_arguments(kwargs, aliases)
+            args, kwargs = align(*arguments(args, kwargs))
             args, kwargs = finite_values(args, kwargs)
 
-        args, kwargs = periods(args, kwargs)
         defaults = kwargs.pop("defaults", None)
         if defaults is not None:
             defaults = v_defaults(defaults)
@@ -273,7 +317,7 @@ def with_defaults(function: Callable) -> Callable:
             known = signature(function).bind_partial(*args, **kwargs).arguments
             for x in keywords:
                 known.update(known.pop(x, {}))
-            _with_arguments(known, {**aliases, **_CLASSIC_ARGUMENTS.get(name, {})})
+            _with_arguments(known, aliases)
             for key, value in _CLASSIC.get(name, {}).items():
                 if known.get(key) is None:
                     known[key] = value(known) if callable(value) else value
@@ -296,11 +340,24 @@ def with_defaults(function: Callable) -> Callable:
     return indicator
 
 
+def accepts(function: Callable, name: str) -> bool:
+    """Whether an indicator uses an argument with that name. That is always the
+    case for a function that is not one of the library."""
+    if not hasattr(function, "has_defaults"):
+        return True
+    return has_argument(function.__wrapped__, name) \
+        or name in _ARGUMENTS.get(function.__name__, {})
+
+
 def install(package: Any, categories: List[str]) -> None:
     """Replaces the indicators of the categories by those with the
     ```defaults``` argument, in every module where a user can find them."""
     names = {x: getattr(package, x).__all__ for x in categories}
-    names["utils"] = ["ifisher", "tsignals", "xsignals"]
+    names["utils"] = [
+        "above", "above_value", "below", "below_value", "cross", "cross_value",
+        "cube", "ifisher", "percent_rank", "remap", "signals", "tsignals",
+        "xsignals"
+    ]
     for category in names:
         module = getattr(package, category)
         for name in names[category]:

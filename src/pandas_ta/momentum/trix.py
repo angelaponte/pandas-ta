@@ -18,7 +18,7 @@ def trix(
     close: Series, length: Int = None, signal: Int = None,
     scalar: IntFloat = None, drift: Int = None,
     offset: Int = None, **kwargs: DictLike
-) -> Series:
+) -> DataFrame:
     """Trix
 
     This indicator attempts to identify divergences as an oscillator.

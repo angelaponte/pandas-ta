@@ -35,7 +35,7 @@ def nb_hwc(x, na, nb, nc, nd):
 
 @skip_missing
 def hwc(
-    close: Series, scalar: IntFloat = None, channels: bool = None,
+    close: Series, multiplier: IntFloat = None, channels: bool = None,
     na: IntFloat = None, nb: IntFloat = None,
     nc: IntFloat = None, nd: IntFloat = None,
     offset: Int = None, **kwargs: DictLike
@@ -52,7 +52,7 @@ def hwc(
 
     Parameters:
         close (pd.Series): ```close``` Series
-        scalar (float): Channel scalar. Default: ```1```
+        multiplier (float): Channel scalar. Default: ```1```
         channels (bool): Return width and percentage columns.
             Default: ```True```
         na (float): Smoothed series in range ```[0, 1]```. Default: ```0.2```
@@ -75,7 +75,7 @@ def hwc(
     """
     # Validate
     close = v_series(close, 1)
-    scalar = v_pos_default(scalar, 1)
+    multiplier = v_pos_default(multiplier, 1)
     channels = v_bool(channels, True)
     na = v_weight(na, 0.2)
     nb = v_weight(nb, 0.1)
@@ -91,8 +91,8 @@ def hwc(
     result, deviation = nb_hwc(
         np_close, float(na), float(nb), float(nc), float(nd)
     )
-    upper = result + scalar * deviation
-    lower = result - scalar * deviation
+    upper = result + multiplier * deviation
+    lower = result - multiplier * deviation
 
     # Aggregate
     hwc = Series(result, index=close.index)
@@ -124,7 +124,7 @@ def hwc(
             hwc_pctwidth.fillna(kwargs["fillna"], inplace=True)
 
     # Name and Category
-    _props = f"_{scalar}"
+    _props = f"_{multiplier}"
     hwc.name = f"HWM{_props}"
     hwc_upper.name = f"HWU{_props}"
     hwc_lower.name = f"HWL{_props}"
@@ -145,7 +145,7 @@ def hwc(
             hwc_upper.name: hwc_upper
         }
     df = DataFrame(data, index=close.index)
-    df.name = f"HWC_{scalar}"
+    df.name = f"HWC_{multiplier}"
     df.category = hwc.category
 
     return df

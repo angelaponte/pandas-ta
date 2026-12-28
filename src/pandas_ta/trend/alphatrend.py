@@ -5,12 +5,12 @@ from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.momentum import rsi
 from pandas_ta.utils import (
+    v_choice,
     v_lowerbound,
     v_mamode,
     v_offset,
     v_pos_default,
     v_series,
-    v_str,
     v_talib
 )
 from pandas_ta.utils._result import finish
@@ -41,7 +41,7 @@ def _momentum_ratchet(strong, support, resistance):
 def alphatrend(
     open_: Series, high: Series, low: Series, close: Series,
     volume: Series = None, src: str = None,
-    length: int = None, multiplier: IntFloat = None,
+    length: Int = None, multiplier: IntFloat = None,
     threshold: IntFloat = None, lag: Int = None,
     mamode: str = None, talib: bool = None,
     offset: Int = None, **kwargs: DictLike
@@ -95,7 +95,7 @@ def alphatrend(
     high, low, close = prices["high"], prices["low"], prices["close"]
 
     if volume is None:
-        source = prices.get(v_str(src, "close"), close)
+        source = prices[v_choice(src, "close", (*prices,))]
         momentum = rsi(close=source, length=length, talib=talib)
     else:
         volume = v_series(volume)

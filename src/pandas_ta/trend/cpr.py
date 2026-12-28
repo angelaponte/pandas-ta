@@ -8,7 +8,7 @@ from pandas_ta.utils import (
     v_offset,
     v_pos_default,
     v_series,
-    v_str
+    v_choice
 )
 
 METHODS = ["camarilla", "classic", "fibonacci", "woodie"]
@@ -118,15 +118,9 @@ def cpr(
     if open_ is None or high is None or low is None or close is None:
         return
 
-    method = v_str(method, "classic").lower()
-    if method not in METHODS:
-        method = "classic"
-    timeframe = v_str(timeframe, "daily").lower()
-    if timeframe not in TIMEFRAMES:
-        timeframe = "daily"
-    levels = v_str(levels, "standard").lower()
-    if levels not in LEVELS:
-        levels = "standard"
+    method = v_choice(method, "classic", METHODS)
+    timeframe = v_choice(timeframe, "daily", (*TIMEFRAMES,))
+    levels = v_choice(levels, "standard", (*LEVELS,))
     width_analysis = v_bool(width_analysis, True)
     price_position = v_bool(price_position, True)
     virgin_cpr = v_bool(virgin_cpr, False)

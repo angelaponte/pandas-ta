@@ -14,7 +14,7 @@ def cdl_inside(
     asbool: bool = None,
     scalar: IntFloat = None,
     offset: Int = None,
-    signed: bool = None,
+    *, signed: bool = None,
     **kwargs: DictLike
 ) -> Series:
     """Inside Bar

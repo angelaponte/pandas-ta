@@ -61,10 +61,17 @@ def rsx(
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
-        signal_indicators (bool): Add the columns of ```signals()```. The
-            other arguments of it are accepted too. Default: ```False```
+        signal_indicators (bool): Add the columns of ```signals()```, with the
+            next arguments. Default: ```False```
         xa (float): Above this value is a signal. Default: ```80```
         xb (float): Below this value is a signal. Default: ```20```
+        xseries (pd.Series): Compare with another Series.
+        xseries_a (pd.Series): Compare with it for crossing above.
+        xseries_b (pd.Series): Compare with it for crossing below.
+        cross_values (bool): Only the bars that cross a value.
+            Default: ```False```
+        cross_series (bool): Only the bars that cross a Series.
+            Default: ```True```
         fillna (value): ```pd.DataFrame.fillna(value)```
 
     Returns:

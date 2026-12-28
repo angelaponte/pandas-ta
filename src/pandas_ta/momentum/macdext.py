@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
 from functools import partial
 from pandas import DataFrame, Series
-from pandas_ta._typing import DictLike, Int
+from pandas_ta._typing import DictLike, Int, Union
 from pandas_ta.ma import ma
-from pandas_ta.utils import v_offset, v_pos_default, v_series
+from pandas_ta.utils import v_mamode, v_offset, v_pos_default, v_series
 from pandas_ta.utils._inputs import from_first
 
 
@@ -13,11 +13,11 @@ TALIB_MATYPES = {
 }
 
 
-def _matype(matype):
+def _average(mamode: Union[str, Int]) -> str:
     """The name of a moving average, or that of a TA Lib number"""
-    if isinstance(matype, str) and matype.lower() in ma():
-        return matype.lower()
-    return TALIB_MATYPES.get(matype, "ema")
+    if isinstance(mamode, int):
+        mamode = TALIB_MATYPES.get(mamode, str(mamode))
+    return v_mamode(mamode, "ema")
 
 
 def _warm_up(x):
@@ -27,7 +27,8 @@ def _warm_up(x):
 def macdext(
     close: Series,
     fast: Int = None, slow: Int = None, signal: Int = None,
-    fastmatype: str = None, slowmatype: str = None, signalmatype: str = None,
+    fast_mamode: Union[str, Int] = None, slow_mamode: Union[str, Int] = None,
+    signal_mamode: Union[str, Int] = None,
     offset: Int = None, **kwargs: DictLike
 ) -> DataFrame:
     """MACD with Selectable Moving Averages
@@ -42,14 +43,14 @@ def macdext(
         fast (int): Fast period. Default: ```12```
         slow (int): Slow period. Default: ```26```
         signal (int): Signal period. Default: ```9```
-        fastmatype (str): Moving average of the fast line: a name of
+        fast_mamode (str): Moving average of the fast line: a name of
             ```ta.ma()``` or a TA Lib number (```0```: sma, ```1```: ema,
             ```2```: wma, ```3```: dema, ```4```: tema, ```5```: trima,
             ```8```: t3). All others, like ```6``` and ```7``` for KAMA and
             MAMA, are the default. Default: ```"ema"```
-        slowmatype (str): Moving average of the slow line. Default:
+        slow_mamode (str): Moving average of the slow line. Default:
             ```"ema"```
-        signalmatype (str): Moving average of the signal line. Default:
+        signal_mamode (str): Moving average of the signal line. Default:
             ```"ema"```
         offset (int): Post shift. Default: ```0```
 
@@ -70,14 +71,14 @@ def macdext(
     if close is None:
         return
 
-    fastmatype = _matype(fastmatype)
-    slowmatype = _matype(slowmatype)
-    signalmatype = _matype(signalmatype)
+    fast_mamode = _average(fast_mamode)
+    slow_mamode = _average(slow_mamode)
+    signal_mamode = _average(signal_mamode)
     offset = v_offset(offset)
 
     # Calculate
-    slow_ma = ma(slowmatype, close, length=slow)
-    fast_ma = ma(fastmatype, close, length=fast)
+    slow_ma = ma(slow_mamode, close, length=slow)
+    fast_ma = ma(fast_mamode, close, length=fast)
     if slow_ma is None or fast_ma is None:
         return
 
@@ -86,19 +87,19 @@ def macdext(
     if delay > 0:
         late = close.notna().cumsum() > delay
         fast_ma = from_first(
-            partial(ma, fastmatype), close.where(late), length=fast
+            partial(ma, fast_mamode), close.where(late), length=fast
         )
         if fast_ma is None:
             return  # Not enough data
 
     macd = fast_ma - slow_ma
-    signalma = from_first(partial(ma, signalmatype), macd, length=signal)
+    signalma = from_first(partial(ma, signal_mamode), macd, length=signal)
     if signalma is None:
         return  # Not enough data
     histogram = macd - signalma
 
     _props = f"_{fast}_{slow}_{signal}"
-    _types = (fastmatype, slowmatype, signalmatype)
+    _types = (fast_mamode, slow_mamode, signal_mamode)
     if _types != ("ema", "ema", "ema"):
         _props += f"_{'_'.join(_types)}"
 

@@ -19,7 +19,7 @@ from pandas_ta.utils._inputs import from_first
 def stoch(
     high: Series, low: Series, close: Series,
     k: Int = None, d: Int = None, smooth_k: Int = None, mamode: str = None,
-    talib: bool = None, offset: Int = None, histogram: bool = None,
+    talib: bool = None, offset: Int = None, *, histogram: bool = None,
     **kwargs: DictLike
 ) -> DataFrame:
     """Stochastic

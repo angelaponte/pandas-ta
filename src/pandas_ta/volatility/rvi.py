@@ -43,7 +43,7 @@ def rvi(
     mamode: str = None,
     drift: Int = None,
     offset: Int = None,
-    std_length: Int = None,
+    *, std_length: Int = None,
     **kwargs: DictLike
 ) -> Series:
     """Relative Volatility Index

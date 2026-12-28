@@ -245,7 +245,7 @@ def test_compiled_loops_stay_inside_of_the_arrays(tmp_path):
         "    ta.utils.percent_rank(x, int(n))",
         "    for name in ['medad', 'ehlers_stoch', 'kase_ps', 'msr', 'murrey',",
         "                 'chart_gap', 'chart_consolidation']:",
-        "        names = ta.core._required(name)",
+        "        names = [*ta.core._data(getattr(ta, name))[0]]",
         "        getattr(ta, name)(*[x] * len(names), length=n)",
         "    ta.msr(x, x, x, max_length=n)",
         "for n in [1, 7, 10**6, 2**62]:",
@@ -523,7 +523,7 @@ def test_a_wrong_price_does_not_use_all_of_the_memory(monkeypatch):
 
 
 @pytest.mark.parametrize("name", ["range_bars", "kagi", "pnf", "renko", "footprint", "cyq"])
-def test_an_infinite_size_has_no_result(name):
+def test_an_infinite_size_is_the_default(name):
     close, high, low, volume = prices()
     data = {
         "renko": (high, low, close), "footprint": (close, volume, volume),
@@ -533,7 +533,9 @@ def test_an_infinite_size_has_no_result(name):
         "renko": "brick", "footprint": "tick", "cyq": "step", "kagi": "reversal",
         "pnf": "box"
     }.get(name, "size")
-    assert getattr(ta, name)(*data, **{argument: float("inf")}) is None
+    with pytest.warns(UserWarning, match="has to be a number, not inf"):
+        result = getattr(ta, name)(*data, **{argument: float("inf")})
+    pd.testing.assert_frame_equal(result, getattr(ta, name)(*data))
 
 
 @pytest.mark.parametrize("length", [401, 10**9, 2**62])

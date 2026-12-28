@@ -12,7 +12,7 @@ from pandas_ta.utils._windows import nb_rolling_products
 def tos_stdevall(
     close: Series, length: Int = None,
     stds: List = None, ddof: Int = None,
-    offset: Int = None, lookahead: bool = None, **kwargs: DictLike
+    offset: Int = None, *, lookahead: bool = None, **kwargs: DictLike
 ) -> DataFrame:
     """TD Ameritrade's Think or Swim Standard Deviation All
 

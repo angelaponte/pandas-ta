@@ -47,6 +47,8 @@ def smma(
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
+        min_periods (int): Number of values that a result needs.
+            Default: ```length```
         fillna (value): ```pd.DataFrame.fillna(value)```
 
     Returns:

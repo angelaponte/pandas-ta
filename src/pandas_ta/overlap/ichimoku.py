@@ -46,7 +46,7 @@ def _ahead(span: Series, displacement: Int, rows: Int) -> Array:
 def ichimoku(
     high: Series, low: Series, close: Series,
     tenkan: Int = None, kijun: Int = None, senkou: Int = None,
-    include_chikou: bool = None, offset: Int = None, displacement: Int = None,
+    include_chikou: bool = None, offset: Int = None, *, displacement: Int = None,
     append_span: bool = None, **kwargs: DictLike
 ) -> Union[DataFrame, Tuple[DataFrame, DataFrame]]:
     """Ichimoku Kinkō Hyō

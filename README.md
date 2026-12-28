@@ -45,11 +45,11 @@ pip install --upgrade git+https://github.com/angelaponte/pandas-ta.git
 To always get the same results, for example for a trained model, install a [version](https://github.com/angelaponte/pandas-ta/tags) by its name:
 
 ```bash
-pip install git+https://github.com/angelaponte/pandas-ta.git@v0.6.4
+pip install git+https://github.com/angelaponte/pandas-ta.git@v0.6.5
 ```
 
 > [!IMPORTANT]
-> Versions [0.6.4](CHANGELOG.md#064---2026-12-28) and [0.5.1](CHANGELOG.md#results-that-change) correct many calculations, so some indicators return other values than before. If you have trained models, stored results or tuned thresholds, calculate them again. Version 0.5.2 changes some default settings, so that they are suitable for backtests. See [Backtesting](#backtesting).
+> Versions [0.6.4](CHANGELOG.md#064---2026-12-28) and [0.5.1](CHANGELOG.md#results-that-change) correct many calculations, so some indicators return other values than before. If you have trained models, stored results or tuned thresholds, calculate them again. Version 0.5.2 changes some default settings, so that they are suitable for backtests. Version [0.6.5](CHANGELOG.md#065---2026-12-28) changes the defaults of `adx`, `midpoint` and `midprice`, and the names and the order of some arguments. See [Backtesting](#backtesting).
 
 To work on the source code, clone the repository and install it in editable mode with the development tools:
 
@@ -92,11 +92,26 @@ df.ta.indicators()                        # List of the indicators
 
 All of them are in the [list of indicators](INDICATORS.md). An indicator returns `None` if there is not enough data, also with `df.ta`. `ichimoku` returns two DataFrames, and the second one has the spans of the next bars.
 
-Many indicators accept these arguments:
+### Arguments
 
-* `offset` moves the result by a number of bars and `fillna` replaces missing values.
-* `talib=False` does not use TA Lib, even if it is installed.
-* `append`, `prefix`, `suffix` and `col_names` apply to `df.ta` and to the names of the appended columns.
+All functions follow the same rules:
+
+* **Order.** First the data, then the settings, then `offset`. All others are given by name.
+* **Names.** The same setting has the same name everywhere: `length`, `fast`, `slow`, `signal`, `drift`, `mamode` for the kind of average, `multiplier` for the width of a band in average ranges, and `std` for the width in standard deviations. Names of earlier versions, like `scalar` of `kc`, are still accepted.
+* **Every function accepts** `offset`, which moves the result by a number of bars, `fillna`, which replaces missing values, and `talib=False`, which does not use TA Lib even if it is installed.
+* **Defaults.** `None` is always the default. The default is also used, with a warning, if a value is not possible, like `length="x"` or `mamode="unknown"`. A period of `20.0` is the same as `20`.
+* **Typing errors.** An argument that does not exist, like `lenght=5`, has no effect, and there is a warning about it. To stop with an error instead, use `warnings.simplefilter("error", UserWarning)`.
+* **Texts** like `mamode="EMA"` can be in upper or lower case.
+
+The methods of `df.ta` have the settings of the function in the same order. They take the data from the columns with the names `open`, `high`, `low`, `close` and `volume`. Give another column or a Series by name:
+
+```python
+ta.kc(df["high"], df["low"], df["close"], 20, 1.5)
+df.ta.kc(20, 1.5)                         # The same
+df.ta.sma(50, close="volume")             # The average of another column
+```
+
+With `df.ta.adjusted = "adj_close"`, that column is the default for `close`. `append`, `prefix`, `suffix` and `col_names` only apply to `df.ta`, for the names of the appended columns.
 
 ### Backtesting
 
@@ -172,6 +187,8 @@ MyStudy = ta.Study(
 df.ta.study(MyStudy)
 ```
 
+Arguments that you give to `df.ta.study()`, like `length=50`, apply to the indicators that have them. Indicators that need another column than the prices and the volume, like `beta` and `correl` with `benchmark`, are part of `study("all")` if the DataFrame has a column with that name.
+
 A study runs in one process, which is the fastest way for the indicators of the library. For your own indicators, if they are slow, `cores=4` uses 4 processes. On Windows and macOS, scripts that use multiprocessing need `if __name__ == "__main__":`.
 
 ### Speed and memory
@@ -228,7 +245,7 @@ df.ta.defaults = "classic"
 ta.alma(df["close"], defaults="classic")  # length=10 instead of 9
 ```
 
-Arguments that you give always have priority. Use them by name, since the order is not the same for every indicator. These indicators have other defaults or results: `adx`, `alma`, `bbands`, `cdl_inside`, `cksp`, `decay`, `dpo`, `hilo`, `hwc`, `ichimoku`, `ifisher`, `macdfix`, `nvi`, `pvi`, `qqe`, `rvgi`, `ssf`, `stdev`, `stoch`, `stochf`, `tos_stdevall`, `tsignals`, `variance`, `vwmacd`, `xsignals`, `zigzag` and `zscore`.
+Arguments that you give always have priority. Use them by name, since the order is not the same for every indicator. These indicators have other defaults or results: `adx`, `alma`, `bbands`, `cdl_inside`, `cksp`, `decay`, `dpo`, `hilo`, `hwc`, `ichimoku`, `ifisher`, `macdfix`, `midpoint`, `midprice`, `nvi`, `pvi`, `qqe`, `rvgi`, `ssf`, `stdev`, `stoch`, `stochf`, `tos_stdevall`, `tsignals`, `variance`, `vwmacd`, `xsignals`, `zigzag` and `zscore`.
 
 > [!WARNING]
 > With the `"classic"` defaults, `dpo`, `ichimoku`, `ifisher`, `tos_stdevall` and `zigzag` use later bars, and `tsignals` and `xsignals` report the trades on the bar of the signal. See [Backtesting](#backtesting).
@@ -250,7 +267,7 @@ df.ta.alias_columns()                     # Now df["LRm_14"] also works
 
 **Differences that remain:**
 
-* Invalid arguments are replaced by the default and too little data returns `None`, instead of an error or empty columns.
+* Invalid arguments are replaced by the default, with a warning, and too little data returns `None`, instead of an error or empty columns.
 * `alma` gives the largest weights to the recent prices, not to the oldest ones.
 * `cpr` classifies the width and the position of the price also when the top line is below the bottom line.
 * The first values of some recursive averages differ, until their effect vanishes.

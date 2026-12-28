@@ -511,7 +511,7 @@ def xsignals(
     source: Series,
     xa: Union[IntFloat, Series],
     xb: Union[IntFloat, Series],
-    above: bool = True, long: bool = True,
+    above: bool = None, long: bool = None,
     asbool: bool = None, trade_offset: Int = None,
     offset: Int = None, **kwargs: DictLike
 ) -> DataFrame:
@@ -581,7 +581,7 @@ def xsignals(
     """
     # Validate
     source = v_series(source)
-    if source is None:
+    if source is None or xa is None or xb is None:
         return
 
     above = v_bool(above, True)

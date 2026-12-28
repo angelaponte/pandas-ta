@@ -17,7 +17,7 @@ from pandas_ta.utils._windows import rolling_sum
 def rvgi(
     open_: Series, high: Series, low: Series, close: Series,
     length: Int = None, swma_length: Int = None, offset: Int = None,
-    histogram: bool = None, **kwargs: DictLike
+    *, histogram: bool = None, **kwargs: DictLike
 ) -> DataFrame:
     """Relative Vigor Index
 

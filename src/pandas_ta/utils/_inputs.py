@@ -2,10 +2,11 @@
 """What the indicators do with their data before they calculate, see
 ```with_defaults()```: all the values of a bar belong to the same date, and one
 missing value does not spoil all of the results after it."""
-from functools import wraps
-from inspect import signature
+import re
+from functools import lru_cache, wraps
+from inspect import Parameter, signature
 from itertools import chain
-from os.path import dirname, join
+from math import isfinite as is_finite
 from warnings import warn
 
 from numpy import any as any_
@@ -18,16 +19,34 @@ from numpy import (
     isinf,
     isnan,
     nan,
+    ndarray,
     number
 )
 from pandas import DataFrame, DatetimeIndex, Index, PeriodIndex, Series
 from pandas.api.types import is_bool_dtype, is_numeric_dtype
-from pandas_ta._typing import Any, Array, Callable, DictLike, Int, Tuple
+from pandas_ta._typing import (
+    Any,
+    Array,
+    Callable,
+    DictLike,
+    FrozenSet,
+    Int,
+    IntFloat,
+    List,
+    Tuple
+)
 from pandas_ta.maps import Imports
-from ._validate import v_offset
+from ._validate import _PACKAGE, v_offset, warning
 
-# A warning is about the line that has called Pandas TA
-_PACKAGE: str = join(dirname(dirname(__file__)), "")
+# What an argument has to be, by its type in the definition of the function
+_KINDS = [
+    (Int, "a whole number"), (IntFloat, "a number"), (bool, "True or False"),
+    (str, "a text"), (List, "a list"), (Series, "a Series"),
+    (DataFrame, "a DataFrame")
+]
+
+# Every function accepts these, also if they have no effect
+_COMMON = frozenset(["defaults", "fillna", "offset", "talib", "timestamps"])
 
 
 def _has_dates(index: Index) -> bool:
@@ -119,6 +138,96 @@ def plain_numbers(args: Tuple, kwargs: DictLike) -> Tuple[Tuple, DictLike]:
     return tuple(map(plain, args)), {k: plain(x) for k, x in kwargs.items()}
 
 
+def _valid(kind: str, x: Any) -> Tuple[bool, Any]:
+    """Whether ```x``` is possible for this kind of argument, and its value"""
+    if kind == "a Series":
+        return isinstance(x, Series), x
+    if kind == "a DataFrame":
+        return isinstance(x, DataFrame), x
+    if kind == "a text":
+        return isinstance(x, str), x
+    if kind == "a list":
+        is_list = isinstance(x, (list, tuple, range, ndarray, Series))
+        return is_list, list(x) if is_list else x
+    if kind == "True or False":  # 0 and 1 are the same, i.e. from a file
+        is_bool = isinstance(x, (bool, int, float)) and x in (0, 1)
+        return is_bool, bool(x) if is_bool else x
+
+    if isinstance(x, bool) or not isinstance(x, (int, float)) \
+        or not is_finite(x):
+        return False, x
+    if kind == "a whole number":
+        # A period of 14.5 bars has 14, but there is none with less than 1
+        return int(x) != 0 or x == 0, int(x)
+    return True, x
+
+
+def v_arguments(function: Callable) -> Callable:
+    """A function that prepares the arguments of ```function```
+
+    All functions have the same rules for them, see "Arguments" in README.md.
+    ```None``` always means the default, so it replaces a value that is not
+    possible. There is a warning about it, and about unknown arguments.
+    """
+    name, parameters = function.__name__, signature(function).parameters
+    kinds = {
+        x: next((kind for t, kind in _KINDS if p.annotation == t), None)
+        for x, p in parameters.items()
+    }
+    names = [*parameters]
+    has_kwargs = any(
+        p.kind is Parameter.VAR_KEYWORD for p in parameters.values()
+    )
+
+    def value(x: str, given: Any) -> Any:
+        kind = kinds.get(x)
+        if given is None or kind is None:
+            return given
+        possible, given_ = _valid(kind, given)
+        if possible:
+            return given_
+        required = parameters[x].default is Parameter.empty
+        shown = repr(given) if isinstance(given, (str, bool, int, float)) \
+            else type(given).__name__
+        warning(
+            f"{x} of {name}() has to be {kind}, not {shown}. "
+            f"{'There is no result' if required else 'The default is used'}"
+        )
+
+    def arguments(args: Tuple, kwargs: DictLike) -> Tuple[Tuple, DictLike]:
+        args = (*map(value, names, args), *args[len(names):])
+        kwargs = {x: value(x, y) for x, y in kwargs.items()}
+        if has_kwargs and not kinds.keys() >= kwargs.keys():
+            unknown = [x for x in kwargs if not has_argument(function, x)]
+            if unknown:
+                warning(
+                    f"{name}() has no argument {', '.join(map(repr, unknown))}"
+                    f", so it has no effect. See help(ta.{name})"
+                )
+        return args, kwargs
+
+    return arguments
+
+
+@lru_cache(maxsize=None)
+def _arguments_of(function: Callable) -> FrozenSet[str] | None:
+    """The names of the arguments, with those that are only documented"""
+    text = function.__doc__
+    if text is None:  # python -OO removes them
+        return
+    names = {*signature(function).parameters} - {"kwargs"}
+    other = re.search(r"^ *Other Parameters:\n(.*?)(?=^    \S|\Z)", text, re.M | re.S)
+    if other:
+        names |= {*re.findall(r"^        (\w+) \(", other[1], re.M)}
+    return frozenset(names)
+
+
+def has_argument(function: Callable, name: str) -> bool:
+    """Whether a function of the library uses an argument with that name"""
+    names = _arguments_of(function)
+    return names is None or name in names or name in _COMMON
+
+
 def finite_values(args: Tuple, kwargs: DictLike) -> Tuple[Tuple, DictLike]:
     """Infinite values are replaced by missing values"""
     changed = {}
@@ -130,6 +239,20 @@ def finite_values(args: Tuple, kwargs: DictLike) -> Tuple[Tuple, DictLike]:
         args = tuple(changed.get(i, x) for i, x in enumerate(args))
         kwargs = {name: changed.get(name, x) for name, x in kwargs.items()}
     return args, kwargs
+
+
+def with_inputs(function: Callable) -> Callable:
+    """The same rules for the arguments as those of the indicators, for the
+    math functions and performance measures"""
+    arguments = v_arguments(function)
+
+    @wraps(function)
+    def wrapper(*args, **kwargs):
+        args, kwargs = arguments(*plain_numbers(args, kwargs))
+        args, kwargs = finite_values(*align(args, kwargs))
+        return function(*args, **kwargs)
+
+    return wrapper
 
 
 def from_first(function: Callable, x: Series, *args, **kwargs) -> Series | None:

@@ -11,7 +11,7 @@ from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.ma import ma
 from pandas_ta.utils import (
-    v_lowerbound, v_mamode, v_pos_default, v_scalar, v_str
+    v_choice, v_lowerbound, v_mamode, v_pos_default, v_scalar
 )
 from pandas_ta.utils._arrays import (
     ema, highest, lowest, shift, sma, v_arrays
@@ -426,7 +426,7 @@ def ehlers_filter(
     """
     # Validate
     length = int(v_lowerbound(length, 1, 15, strict=False))
-    mode = v_str(mode, "distance")
+    mode = v_choice(mode, "distance", ("distance", "momentum"))
     momentum = mode == "momentum"
     arrays = v_arrays(length + 8 if momentum else 2 * length - 1, close)
 

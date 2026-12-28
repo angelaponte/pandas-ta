@@ -16,7 +16,7 @@ from pandas_ta.utils._inputs import skip_missing
 def nvi(
     close: Series, volume: Series,
     length: Int = None, initial: IntFloat = None, offset: Int = None,
-    compound: bool = None, **kwargs: DictLike
+    *, compound: bool = None, **kwargs: DictLike
 ) -> Series:
     """Negative Volume Index
 

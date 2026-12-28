@@ -37,7 +37,7 @@ def nb_pvi(np_close, np_volume, initial):
 def pvi(
     close: Series, volume: Series,
     length: Int = None, initial: IntFloat = None, mamode: str = None,
-    overlay: bool = None, offset: Int = None, average: bool = None,
+    overlay: bool = None, offset: Int = None, *, average: bool = None,
     **kwargs: DictLike
 ) -> DataFrame:
     """Positive Volume Index

@@ -43,7 +43,7 @@ def _crosses(value, stop):
 def qqe(
     close: Series, length: Int = None, smooth: Int = None,
     factor: IntFloat = None, mamode: str = None,
-    drift: Int = None, offset: Int = None, bands: bool = None,
+    drift: Int = None, offset: Int = None, *, bands: bool = None,
     **kwargs: DictLike
 ) -> DataFrame:
     """Quantitative Qualitative Estimation

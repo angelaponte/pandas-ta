@@ -3,7 +3,7 @@ from math import ceil
 
 from pandas import Series
 from pandas_ta._typing import DictLike, Int, IntFloat
-from pandas_ta.utils import v_lowerbound, v_offset, v_pos_default, v_series
+from pandas_ta.utils import v_choice, v_lowerbound, v_offset, v_pos_default, v_series
 from pandas_ta.utils._arrays import quantile as rolling_quantile
 from pandas_ta.utils._windows import finite
 
@@ -11,7 +11,7 @@ from pandas_ta.utils._windows import finite
 
 def quantile(
     close: Series, length: Int = None, q: IntFloat = None,
-    offset: Int = None, method: str = None, **kwargs: DictLike
+    offset: Int = None, *, method: str = None, **kwargs: DictLike
 ) -> Series:
     """Rolling Quantile
 
@@ -47,6 +47,7 @@ def quantile(
 
     q = float(v_lowerbound(q, 0, 0.5, strict=False))
     q = q if q <= 1 else 0.5
+    method = v_choice(method, "linear", ("linear", "nearest_rank"))
     offset = v_offset(offset)
 
     # Calculate

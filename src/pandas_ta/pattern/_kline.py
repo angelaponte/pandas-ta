@@ -239,7 +239,7 @@ def chart_diamond(
 
 
 def chart_duck_head(
-    close: Series, fast: Int = None, mid: Int = None, slow: Int = None,
+    close: Series, fast: Int = None, medium: Int = None, slow: Int = None,
     offset: Int = None, **kwargs: DictLike
 ) -> Series:
     """Old Duck Head
@@ -254,7 +254,7 @@ def chart_duck_head(
     Parameters:
         close (pd.Series): ```close``` Series
         fast (int): The period of the fast average. Default: ```5```
-        mid (int): The period of the middle average. Default: ```10```
+        medium (int): The period of the middle average. Default: ```10```
         slow (int): The period of the slow average. Default: ```60```
         offset (int): Post shift. Default: ```0```
 
@@ -267,7 +267,7 @@ def chart_duck_head(
     """
     # Validate
     fast = v_pos_default(fast, 5)
-    mid = v_pos_default(mid, 10)
+    medium = v_pos_default(medium, 10)
     slow = v_pos_default(slow, 60)
     data = v_arrays(slow+2, close)
     if data is None:
@@ -275,7 +275,7 @@ def chart_duck_head(
 
     # Calculate
     c = data[0]
-    a, b, trend = sma(c, fast), sma(c, mid), sma(c, slow)
+    a, b, trend = sma(c, fast), sma(c, medium), sma(c, slow)
     a1, a2 = shift(a), shift(a, 2)
     head = (a1 > shift(b)) & (a1 < a2)
     beak = (a > b) & (b > trend) & (a > a1)
@@ -283,7 +283,7 @@ def chart_duck_head(
     # Offset, Fill, Name and Category
     return finish(
         _signal(head & beak, False, a2 + b + trend),
-        f"CP_DUCKHEAD_{fast}_{mid}_{slow}", "pattern", close.index, offset,
+        f"CP_DUCKHEAD_{fast}_{medium}_{slow}", "pattern", close.index, offset,
         kwargs
     )
 

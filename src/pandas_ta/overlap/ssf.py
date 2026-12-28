@@ -28,7 +28,7 @@ def two_poles(prices, length, pi, sqrt2, average):
 def ssf(
     close: Series, length: Int = None, everget: bool = None,
     pi: IntFloat = None, sqrt2: IntFloat = None,
-    offset: Int = None, poles: Int = None, average: bool = None,
+    offset: Int = None, *, poles: Int = None, average: bool = None,
     **kwargs: DictLike
 ) -> Series:
     """Ehlers's Super Smoother Filter

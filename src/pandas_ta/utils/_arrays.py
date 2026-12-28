@@ -23,7 +23,7 @@ from numpy import (
 )
 from pandas import DatetimeIndex, Index, Series
 from pandas_ta._typing import Any, Array, Float, Int, IntFloat, List
-from ._validate import v_series
+from ._validate import anchor_unit, v_series
 from ._windows import (
     nb_distance,
     nb_ordered,
@@ -231,10 +231,13 @@ def accumulate(x: Array) -> Array:
 
 def groups(index: Index, anchor: str) -> Array:
     """The number of the period of each bar, like the day if ```anchor``` is
-    ```"D"```. All bars have the same if there is no anchor, or no dates."""
+    ```"D"```, see ```v_anchor()```. It is the local time of the exchange. All
+    bars have the same number if there is no anchor, or no dates."""
     if not anchor or not isinstance(index, DatetimeIndex):
         return zeros(len(index), dtype=int64)
-    return array(index.tz_localize(None).to_period(anchor).asi8, dtype=int64)
+    size, unit = anchor_unit(anchor)
+    periods = index.tz_localize(None).to_period(unit).asi8
+    return array(periods, dtype=int64) // size
 
 
 @njit(cache=True)

@@ -20,7 +20,7 @@ __all__ = [
 
 def apz(
     high: Series, low: Series, close: Series, length: Int = None,
-    mult: IntFloat = None, offset: Int = None, **kwargs: DictLike
+    multiplier: IntFloat = None, offset: Int = None, **kwargs: DictLike
 ) -> DataFrame:
     """Adaptive Price Zone
 
@@ -38,7 +38,7 @@ def apz(
         close (pd.Series): ```close``` Series
         length (int): The period; the averages use its square root.
             Default: ```20```
-        mult (float): Average ranges to the bands. Default: ```2.0```
+        multiplier (float): Average ranges to the bands. Default: ```2.0```
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
@@ -49,7 +49,7 @@ def apz(
     """
     # Validate
     length = int(v_lowerbound(length, 1, 20, strict=False))
-    mult = float(v_pos_default(mult, 2.0))
+    multiplier = float(v_pos_default(multiplier, 2.0))
     root = isqrt(length - 1) + 1  # The square root, rounded up
     arrays = v_arrays(2 * root - 1, high, low, close)
     if arrays is None:
@@ -58,10 +58,10 @@ def apz(
 
     # Calculate
     middle = ema(ema(c, root), root)
-    distance = mult * ema(ema(h - l, root), root)
+    distance = multiplier * ema(ema(h - l, root), root)
 
     # Offset, Fill, Name and Category
-    _props = f"_{length}_{mult}"
+    _props = f"_{length}_{multiplier}"
     data = {
         f"APZl{_props}": middle - distance,
         f"APZm{_props}": middle,
@@ -134,7 +134,7 @@ def _log(x):
 
 def hurst_bands(
     close: Series, length: Int = None, hurst_length: Int = None,
-    mult: IntFloat = None, offset: Int = None, **kwargs: DictLike
+    multiplier: IntFloat = None, offset: Int = None, **kwargs: DictLike
 ) -> DataFrame:
     """Hurst Exponent Bands
 
@@ -153,7 +153,7 @@ def hurst_bands(
         length (int): Period of the bands, at least 2. Default: ```20```
         hurst_length (int): Period of the Hurst exponent and of the
             volatility, at least 16. Default: ```100```
-        mult (float): Multiplier of the distance. Default: ```1.0```
+        multiplier (float): Multiplier of the distance. Default: ```1.0```
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
@@ -166,7 +166,7 @@ def hurst_bands(
     length = int(v_lowerbound(length, 2, 20, strict=False))
     # hurst() takes its default instead of a shorter period
     hurst_length = int(v_lowerbound(hurst_length, 16, 100, strict=False))
-    mult = float(v_pos_default(mult, 1.0))
+    multiplier = float(v_pos_default(multiplier, 1.0))
     arrays = v_arrays(max(length, hurst_length) + 1, close)
     if arrays is None:
         return
@@ -182,10 +182,10 @@ def hurst_bands(
     log_close = _log(c)
     spread = deviation(log_close - shift(log_close), hurst_length, ddof=1)
     middle = sma(c, length)
-    distance = mult * middle * spread * length ** exponent
+    distance = multiplier * middle * spread * length ** exponent
 
     # Offset, Fill, Name and Category
-    _props = f"_{length}_{hurst_length}_{mult}"
+    _props = f"_{length}_{hurst_length}_{multiplier}"
     data = {
         f"HBANDl{_props}": middle - distance,
         f"HBANDm{_props}": middle,
@@ -198,7 +198,7 @@ def hurst_bands(
 
 def kcp(
     high: Series, low: Series, close: Series, length: Int = None,
-    scalar: IntFloat = None, mamode: str = None,
+    multiplier: IntFloat = None, mamode: str = None,
     offset: Int = None, **kwargs: DictLike
 ) -> Series:
     """Keltner Channel Position
@@ -215,7 +215,7 @@ def kcp(
         low (pd.Series): ```low``` Series
         close (pd.Series): ```close``` Series
         length (int): The period. Default: ```20```
-        scalar (float): Average ranges to the bands. Default: ```2.0```
+        multiplier (float): Average ranges to the bands. Default: ```2.0```
         mamode (str): The moving average, see ```help(ta.ma)```.
             Default: ```"ema"```
         offset (int): Post shift. Default: ```0```
@@ -228,7 +228,7 @@ def kcp(
     """
     # Validate
     length = int(v_lowerbound(length, 1, 20, strict=False))
-    scalar = float(v_pos_default(scalar, 2.0))
+    multiplier = float(v_pos_default(multiplier, 2.0))
     mamode = v_mamode(mamode, "ema")
     arrays = v_arrays(length + 1, high, low, close)
     if arrays is None:
@@ -240,7 +240,7 @@ def kcp(
     # A missing bar would erase all later results of kc
     valid = ~isnan(sum(arrays))
     h, l, c = (Series(x[valid]) for x in arrays)
-    channel = kc(h, l, c, length, scalar, mamode=mamode, talib=False)
+    channel = kc(h, l, c, length, multiplier, mamode=mamode, talib=False)
     if channel is None:
         return
     lower, middle, upper = channel.to_numpy().T
@@ -252,7 +252,7 @@ def kcp(
 
     # Offset, Fill, Name and Category
     return finish(
-        result, f"KCP_{length}_{scalar}", "volatility", high.index, offset,
+        result, f"KCP_{length}_{multiplier}", "volatility", high.index, offset,
         kwargs
     )
 

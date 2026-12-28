@@ -16,7 +16,7 @@ from .true_range import true_range
 
 def kc(
     high: Series, low: Series, close: Series,
-    length: Int = None, scalar: IntFloat = None,
+    length: Int = None, multiplier: IntFloat = None,
     tr: bool = None, mamode: str = None,
     offset: Int = None, **kwargs: DictLike
 ) -> DataFrame:
@@ -33,7 +33,7 @@ def kc(
         low (pd.Series): ```low``` Series
         close (pd.Series): ```close``` Series
         length (int): The period. Default: ```20```
-        scalar (float): Band scalar. Default: ```2```
+        multiplier (float): Band scalar. Default: ```2```
         tr (bool): Use True Range calculation. Otherwise use ```high - low```
             for range computation. Default: ```True```
         mamode (str): See ```help(ta.ma)```. Default: ```"ema"```
@@ -55,7 +55,7 @@ def kc(
     if high is None or low is None or close is None:
         return
 
-    scalar = v_pos_default(scalar, 2)
+    multiplier = v_pos_default(multiplier, 2)
     tr = v_bool(tr, True)
     mamode = v_mamode(mamode, "ema")
     offset = v_offset(offset)
@@ -67,8 +67,8 @@ def kc(
     if basis is None or band is None:
         return  # Not enough data
 
-    lower = basis - scalar * band
-    upper = basis + scalar * band
+    lower = basis - multiplier * band
+    upper = basis + multiplier * band
 
     # Offset
     if offset != 0:
@@ -83,7 +83,7 @@ def kc(
         upper.fillna(kwargs["fillna"], inplace=True)
 
     # Name and Category
-    _props = f"{mamode.lower()[0] if len(mamode) else ''}_{length}_{scalar}"
+    _props = f"{mamode.lower()[0] if len(mamode) else ''}_{length}_{multiplier}"
     lower.name = f"KCL{_props}"
     basis.name = f"KCB{_props}"
     upper.name = f"KCU{_props}"

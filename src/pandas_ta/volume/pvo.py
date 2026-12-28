@@ -71,7 +71,7 @@ def pvo(
     pvo.name = f"PVO{_props}"
     histogram.name = f"PVOh{_props}"
     signalma.name = f"PVOs{_props}"
-    pvo.category = histogram.category = signalma.category = "momentum"
+    pvo.category = histogram.category = signalma.category = "volume"
 
     data = {pvo.name: pvo, histogram.name: histogram, signalma.name: signalma}
     df = DataFrame(data, index=volume.index)

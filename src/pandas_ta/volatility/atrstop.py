@@ -41,7 +41,7 @@ def nb_atrstop(close, above, below):
 
 def atrstop(
     high: Series, low: Series, close: Series, length: Int = None,
-    scalar: IntFloat = None, wicks: bool = None, talib: bool = None,
+    multiplier: IntFloat = None, wicks: bool = None, talib: bool = None,
     offset: Int = None, **kwargs: DictLike
 ) -> DataFrame:
     """ATR Trailing Stop
@@ -58,7 +58,7 @@ def atrstop(
         low (pd.Series): ```low``` Series
         close (pd.Series): ```close``` Series
         length (int): Period of the ATR. Default: ```21```
-        scalar (float): Multiple of the ATR. Default: ```3```
+        multiplier (float): Multiple of the ATR. Default: ```3```
         wicks (bool): The distance is from the high and the low instead of the
             close. Default: ```False```
         talib (bool): If installed, use TA Lib. Default: ```True```
@@ -80,7 +80,7 @@ def atrstop(
     if high is None or low is None or close is None:
         return
 
-    scalar = float(v_pos_default(scalar, 3))
+    multiplier = float(v_pos_default(multiplier, 3))
     wicks = v_bool(wicks, False)
 
     # Calculate
@@ -88,13 +88,13 @@ def atrstop(
     if atr_ is None:
         return  # Not enough data
     np_close = close.to_numpy()
-    above = ((high if wicks else close) + scalar * atr_).to_numpy()
-    below = ((low if wicks else close) - scalar * atr_).to_numpy()
+    above = ((high if wicks else close) + multiplier * atr_).to_numpy()
+    below = ((low if wicks else close) - multiplier * atr_).to_numpy()
     v_sizes(np_close, above, below)
     stop, direction = nb_atrstop(np_close, above, below)
 
     # Offset, Fill, Name and Category
-    _props = f"_{length}_{scalar}"
+    _props = f"_{length}_{multiplier}"
     data = {
         f"ATRSTOP{_props}": stop,
         f"ATRSTOPd{_props}": direction,

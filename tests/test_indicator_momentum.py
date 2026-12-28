@@ -350,11 +350,11 @@ def test_squeeze_pro(df):
 
     result = ta.squeeze_pro(df.high, df.low, df.close, 20, 2, 20, 1, 2, 3)
     assert isinstance(result, DataFrame)
-    assert result.name == "SQZPRO_20_2_20_3.0_2.0_1.0"
+    assert result.name == "SQZPRO_20_2.0_20_3.0_2.0_1.0"
 
     result = ta.squeeze_pro(df.high, df.low, df.close, 20, 2, 20, 1, 2, 3, tr=False)
     assert isinstance(result, DataFrame)
-    assert result.name == "SQZPROhlr_20_2_20_3.0_2.0_1.0"
+    assert result.name == "SQZPROhlr_20_2.0_20_3.0_2.0_1.0"
 
 
 @mark.parametrize("bb_std", [1.0, 2.0, 3.0])

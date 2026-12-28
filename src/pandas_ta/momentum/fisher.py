@@ -27,7 +27,7 @@ def nb_fisher(position, length):
 def fisher(
     high: Series, low: Series, length: Int = None, signal: Int = None,
     offset: Int = None, **kwargs: DictLike
-) -> Series:
+) -> DataFrame:
     """Fisher Transform
 
     This indicator attempts to identify significant reversals through

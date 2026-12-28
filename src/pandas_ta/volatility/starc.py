@@ -12,7 +12,7 @@ from .atr import atr
 
 def starc(
     high: Series, low: Series, close: Series, length: Int = None,
-    atr_length: Int = None, scalar: IntFloat = None, mamode: str = None,
+    atr_length: Int = None, multiplier: IntFloat = None, mamode: str = None,
     talib: bool = None, offset: Int = None, **kwargs: DictLike
 ) -> DataFrame:
     """Stoller Average Range Channel Bands
@@ -29,7 +29,7 @@ def starc(
         close (pd.Series): ```close``` Series
         length (int): Period of the moving average. Default: ```5```
         atr_length (int): Period of the ATR. Default: ```10```
-        scalar (float): Multiple of the ATR. Default: ```2```
+        multiplier (float): Multiple of the ATR. Default: ```2```
         mamode (str): See ```help(ta.ma)```. Default: ```"sma"```
         talib (bool): If installed, use TA Lib. Default: ```True```
         offset (int): Post shift. Default: ```0```
@@ -51,7 +51,7 @@ def starc(
     if high is None or low is None or close is None:
         return
 
-    scalar = float(v_pos_default(scalar, 2))
+    multiplier = float(v_pos_default(multiplier, 2))
     mamode = v_mamode(mamode, "sma")
     mode_tal = v_talib(talib)
 
@@ -62,11 +62,11 @@ def starc(
         return  # Not enough data
 
     # Offset, Fill, Name and Category
-    _props = f"_{length}_{atr_length}_{scalar}"
+    _props = f"_{length}_{atr_length}_{multiplier}"
     data = {
-        f"STARCl{_props}": average - scalar * atr_,
+        f"STARCl{_props}": average - multiplier * atr_,
         f"STARCm{_props}": average,
-        f"STARCu{_props}": average + scalar * atr_,
+        f"STARCu{_props}": average + multiplier * atr_,
     }
     return finish(
         data, f"STARC{_props}", "volatility", close.index, offset, kwargs

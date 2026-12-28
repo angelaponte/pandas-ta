@@ -1,20 +1,20 @@
 # -*- coding: utf-8 -*-
 from numpy import nan, where, zeros_like
 from pandas import DataFrame, Series
-from pandas_ta._typing import DictLike
+from pandas_ta._typing import DictLike, Int
 from pandas_ta.utils import (
     nb_nonzero_range,
+    v_anchor,
+    v_choice,
     v_datetime_ordered,
-    v_series,
-    v_str
+    v_offset,
+    v_series
 )
+from pandas_ta.utils._arrays import groups
 
-# Support for Pandas v1.4.x and v2.2.x
-# Anchor to Pandas' Period alias
-period_mapping = {
-    "B": "D", "ME": "M", "QE": "Q", "YE": "Y",
-    "H": "h", "T": "min", "MIN": "min", "S": "s"
-}
+METHODS = (
+    "traditional", "fibonacci", "woodie", "classic", "demark", "camarilla"
+)
 
 
 
@@ -121,7 +121,7 @@ def pivots(
     open_: Series, high: Series,
     low: Series, close: Series,
     method: str = None, anchor: str = None,
-    **kwargs: DictLike
+    offset: Int = None, **kwargs: DictLike
 ) -> DataFrame:
     """Pivot Points
 
@@ -138,8 +138,12 @@ def pivots(
         high (pd.Series): ```high``` Series
         low (pd.Series): ```low``` Series
         close (pd.Series): ```close``` Series
-        method (str): Pivot methode. Default: ```'traditional'```
-        anchor (str): Anchor frequency. Default: ```'D'```
+        method (str): One of: ```"traditional"```, ```"fibonacci"```,
+            ```"woodie"```, ```"classic"```, ```"demark"``` or
+            ```"camarilla"```. Default: ```"traditional"```
+        anchor (str): The period of the levels, like ```"D"```, ```"W"``` or
+            ```"4H"```. Default: ```"D"```
+        offset (int): Post shift. Default: ```0```
 
     Other Parameters:
         fillna (value): ```pd.DataFrame.fillna(value)```
@@ -159,10 +163,9 @@ def pivots(
     if open_ is None or high is None or low is None or close is None:
         return None
 
-    methods = [
-        "traditional", "fibonacci", "woodie", "classic", "demark", "camarilla"
-    ]
-    method = v_str(method, methods[0])
+    method = v_choice(method, "traditional", METHODS)
+    anchor = v_anchor(anchor, "D")
+    offset = v_offset(offset)
 
     if close.index.size < 3:
         return  # Emergency Break
@@ -172,21 +175,7 @@ def pivots(
         return
 
     dt_index = close.index
-
-    if anchor and isinstance(anchor, str) and len(anchor) >= 1:
-        anchor = anchor.upper()
-    else:
-        anchor = "D"
-
-    naive_index = dt_index.tz_localize(None)  # Local (exchange) time
-    try:
-        if anchor[0].isdigit():  # i.e. 4H
-            periods = naive_index.floor(anchor.lower())
-        else:
-            periods = naive_index.to_period(period_mapping.get(anchor, anchor))
-    except ValueError:
-        print(f"[!] Unsupported time anchor {anchor}.")
-        return
+    periods = groups(dt_index, anchor)
 
     # The ohlc of each anchor period
     df = DataFrame(
@@ -252,6 +241,10 @@ def pivots(
         if method == "demark":
             unused += ["S2", "S3", "R2", "R3"]
         df = df.drop(columns=[f"{_props}_{x}" for x in unused])
+
+    # Offset
+    if offset != 0:
+        df = df.shift(offset)
 
     # Fill
     if "fillna" in kwargs:

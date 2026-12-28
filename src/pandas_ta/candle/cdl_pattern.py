@@ -31,7 +31,7 @@ ALL_PATTERNS = [
 def cdl_pattern(
     open_: Series, high: Series, low: Series, close: Series,
     name: Union[str, List[str]] = "all", scalar: IntFloat = None,
-    offset: Int = None, talib: bool = None, **kwargs: DictLike
+    offset: Int = None, *, talib: bool = None, **kwargs: DictLike
 ) -> DataFrame:
     """Candle Pattern
 
@@ -54,6 +54,8 @@ def cdl_pattern(
 
     Other Parameters:
         fillna (value): Replaces ```na```'s with ```value```.
+        penetration (float): For the patterns that have it, like
+            ```cdl_eveningstar```. Default: the one of the pattern
         signed (bool): See ```cdl_inside```. Default: ```False```
 
     Returns:

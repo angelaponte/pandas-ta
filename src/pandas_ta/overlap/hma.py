@@ -1,12 +1,10 @@
 # -*- coding: utf-8 -*-
-from sys import modules as module_
+from functools import partial
 from numpy import sqrt
 from pandas import Series
 from pandas_ta._typing import DictLike, Int
 from pandas_ta.utils import v_mamode, v_offset, v_pos_default, v_series
-from .ema import ema
-from .sma import sma
-from .wma import wma
+from pandas_ta.utils._inputs import from_first
 
 
 
@@ -25,10 +23,11 @@ def hma(
     Parameters:
         close (pd.Series): ```close``` Series
         length (int): The period. Default: ```10```
-        mamode (str): One of: 'ema', 'sma', or 'wma'. Default: ```"wma"```
+        mamode (str): See ```help(ta.ma)```. Default: ```"wma"```
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
+        talib (bool): If installed, use TA Lib. Default: ```True```
         fillna (value): ```pd.DataFrame.fillna(value)```
 
     Returns:
@@ -44,19 +43,21 @@ def hma(
     mamode = v_mamode(mamode, "wma")
     offset = v_offset(offset)
 
-    if mamode not in ["ema", "sma", "wma"]:
-        return
-
-    _ma = getattr(module_[__name__], mamode)
-
     # Calculate
     half_length = max(int(length / 2), 1)
     sqrt_length = int(sqrt(length))
     talib = kwargs.get("talib")
 
-    maf = _ma(close, length=half_length, talib=talib)
-    mas = _ma(close, length=length, talib=talib)
-    hma = _ma(close=2 * maf - mas, length=sqrt_length, talib=talib)
+    from pandas_ta.ma import ma  # It also has this one
+    maf = ma(mamode, close, length=half_length, talib=talib)
+    mas = ma(mamode, close, length=length, talib=talib)
+    if maf is None or mas is None:
+        return  # Not enough data
+    hma = from_first(
+        partial(ma, mamode), 2 * maf - mas, length=sqrt_length, talib=talib
+    )
+    if hma is None:
+        return  # Not enough data
 
     # Offset
     if offset != 0:
@@ -67,7 +68,8 @@ def hma(
         hma.fillna(kwargs["fillna"], inplace=True)
 
     # Name and Category
-    hma.name = f"HMA{"" if mamode == "wma" else mamode[0]}_{length}"
+    average = {"wma": "", "ema": "e", "sma": "s"}.get(mamode, mamode)
+    hma.name = f"HMA{average}_{length}"
     hma.category = "overlap"
 
     return hma

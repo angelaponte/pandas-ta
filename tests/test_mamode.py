@@ -15,7 +15,7 @@ MODES = ta.ma()
 CASES = [
     (name, x) for name in NAMES
     for x in signature(getattr(ta, name)).parameters
-    if "mamode" in x or "matype" in x
+    if "mamode" in x
 ]
 CLOSE = DAILY.close
 
@@ -33,9 +33,6 @@ def test_every_moving_average(name, argument, mode, talib):
     if name == "vhm":  # The default is 610 bars
         kwargs["length"] = 100
     result = run(name, DAILY, **kwargs)
-    if name == "hma" and mode not in ["ema", "sma", "wma"]:
-        assert result is None  # See its documentation
-        return
     assert result.notna().any().all()
     # Later bars do not change earlier results
     part = run(name, DAILY.iloc[:650], **kwargs)

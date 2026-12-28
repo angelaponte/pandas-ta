@@ -14,7 +14,7 @@ __all__ = ["hurst_cycle"]
 
 
 def hurst_cycle(
-    close: Series, length: Int = None, low: Int = None, high: Int = None,
+    close: Series, length: Int = None, fast: Int = None, slow: Int = None,
     offset: Int = None, **kwargs: DictLike
 ) -> DataFrame:
     """Hurst Cycle Length
@@ -32,8 +32,8 @@ def hurst_cycle(
     Parameters:
         close (pd.Series): ```close``` Series
         length (int): The period, at least 20. Default: ```100```
-        low (int): The shortest cycle, at least 2. Default: ```6```
-        high (int): The longest cycle, at most half of the length.
+        fast (int): The shortest cycle, at least 2. Default: ```6```
+        slow (int): The longest cycle, at most half of the length.
             Default: ```48```
         offset (int): Post shift. Default: ```0```
 
@@ -48,16 +48,16 @@ def hurst_cycle(
     length = int(v_lowerbound(length, 20, 100, strict=False))
     half = length // 2
     _low, _high = min(6, half), min(48, half)
-    low = int(v_lowerbound(low, 2, _low, strict=False))
-    high = int(v_lowerbound(high, 2, _high, strict=False))
-    if not low < high <= half:
-        low, high = _low, _high
+    fast = int(v_lowerbound(fast, 2, _low, strict=False))
+    slow = int(v_lowerbound(slow, 2, _high, strict=False))
+    if not fast < slow <= half:
+        fast, slow = _low, _high
     arrays = v_arrays(length, close)
     if arrays is None:
         return
 
     # Calculate
-    cycle, strength = nb_hurst_cycle(arrays[0], length, low, high)
+    cycle, strength = nb_hurst_cycle(arrays[0], length, fast, slow)
 
     # Offset, Fill, Name and Category
     data = {f"HCYCLE_{length}": cycle, f"HCYCLEs_{length}": strength}

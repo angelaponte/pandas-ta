@@ -194,7 +194,7 @@ def test_linreg_slope(df):
 
 @mark.parametrize("kind,name", [
     ("dema", "DEMA_10"), ("ema", "EMA_10"), ("fwma", "FWMA_10"),
-    ("hma", "HMA_10"), ("linreg", "LINREG_14"), ("midpoint", "MIDPOINT_2"),
+    ("hma", "HMA_10"), ("linreg", "LINREG_14"), ("midpoint", "MIDPOINT_14"),
     ("pwma", "PWMA_10"), ("rma", "RMA_10"), ("sinwma", "SINWMA_14"),
     ("sma", "SMA_10"), ("ssf", "SSF_20"), ("swma", "SWMA_10"),
     ("t3", "T3_10_0.7"), ("tema", "TEMA_10"), ("trima", "TRIMA_10"),
@@ -239,27 +239,27 @@ def test_mcgd(df):
 def test_midpoint(df):
     result = ta.midpoint(df.close, talib=False)
     assert isinstance(result, Series)
-    assert result.name == "MIDPOINT_2"
+    assert result.name == "MIDPOINT_14"
 
-    expected = tal.MIDPOINT(df.close, 2)
+    expected = tal.MIDPOINT(df.close, 14)
     pdt.assert_series_equal(result, expected, check_names=False)
 
     result = ta.midpoint(df.close)
     assert isinstance(result, Series)
-    assert result.name == "MIDPOINT_2"
+    assert result.name == "MIDPOINT_14"
 
 
 def test_midprice(df):
     result = ta.midprice(df.high, df.low, talib=False)
     assert isinstance(result, Series)
-    assert result.name == "MIDPRICE_2"
+    assert result.name == "MIDPRICE_14"
 
-    expected = tal.MIDPRICE(df.high, df.low, 2)
+    expected = tal.MIDPRICE(df.high, df.low, 14)
     pdt.assert_series_equal(result, expected, check_names=False)
 
     result = ta.midprice(df.high, df.low)
     assert isinstance(result, Series)
-    assert result.name == "MIDPRICE_2"
+    assert result.name == "MIDPRICE_14"
 
 
 def test_ohlc4(df):
@@ -542,12 +542,12 @@ def test_ext_mcgd(df):
 
 def test_ext_midpoint(df):
     df.ta.midpoint(append=True)
-    assert df.columns[-1] == "MIDPOINT_2"
+    assert df.columns[-1] == "MIDPOINT_14"
 
 
 def test_ext_midprice(df):
     df.ta.midprice(append=True)
-    assert df.columns[-1] == "MIDPRICE_2"
+    assert df.columns[-1] == "MIDPRICE_14"
 
 
 def test_ext_ohlc4(df):

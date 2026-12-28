@@ -21,7 +21,7 @@ def chandelier_exit(
     atr_length: Int = None, multiplier: IntFloat = None,
     mamode: str = None, talib: bool = None, use_close: bool = None,
     drift: Int = None, offset: Int = None, **kwargs: DictLike
-):
+) -> DataFrame:
     """Chandelier Exit
 
     This indicator attempts to identify trailing stop-losses based on ATR.

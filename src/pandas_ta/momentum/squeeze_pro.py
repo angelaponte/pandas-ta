@@ -140,7 +140,7 @@ def squeeze_pro(
     widths = {"WIDE": wide, "NORMAL": normal, "NARROW": narrow}
     for label, scalar in widths.items():
         channel = kc(
-            high, low, close, length=kc_length, scalar=scalar,
+            high, low, close, length=kc_length, multiplier=scalar,
             mamode=mamode, tr=true_range
         )
         if channel is None:

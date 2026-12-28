@@ -10,10 +10,12 @@ from pandas_ta._polars import with_polars
 from pandas_ta._typing import Dict, Float, Int, IntFloat, Union
 from pandas_ta.maps import RATE
 from pandas_ta.performance import drawdown, log_return, percent_return
+from pandas_ta.utils._inputs import with_inputs
 from pandas_ta.utils import (
     linear_regression,
     total_time,
     v_bool,
+    v_choice,
     v_pos_default,
     v_scalar,
     v_series,
@@ -110,7 +112,7 @@ def max_drawdown(
     }
     if v_bool(all_methods, False):
         return result
-    return result.get(v_str(method, "dollar"), result["dollar"])
+    return result[v_choice(method, "dollar", (*result,))]
 
 
 def log_max_drawdown(close: Series) -> Float:
@@ -332,5 +334,5 @@ def volatility(
 
 
 for _name in __all__:
-    globals()[_name] = with_polars(globals()[_name])
+    globals()[_name] = with_polars(with_inputs(globals()[_name]))
 del _name

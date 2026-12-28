@@ -54,7 +54,7 @@ def nb_psar(high, low, falling, sar, ep, af0, af, max_af):
 def psar(
     high: Series, low: Series, close: Series = None,
     af0: IntFloat = None, af: IntFloat = None, max_af: IntFloat = None,
-    tv: bool = False,
+    tv: bool = None,
     offset: Int = None, **kwargs: DictLike
 ) -> DataFrame:
     """Parabolic Stop and Reverse

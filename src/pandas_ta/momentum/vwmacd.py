@@ -3,7 +3,8 @@ from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int
 from pandas_ta.ma import ma
 from pandas_ta.volume import vwma
-from pandas_ta.utils import v_mamode, v_offset, v_pos_default, v_series
+from pandas_ta.utils import v_choice, v_offset, v_pos_default, v_series
+from pandas_ta.utils._validate import AVERAGES
 
 
 
@@ -49,7 +50,7 @@ def vwmacd(
     if close is None or volume is None:
         return
 
-    mamode = v_mamode(mamode, "ema")
+    mamode = v_choice(mamode, "ema", (*AVERAGES, "vwma"))
     offset = v_offset(offset)
 
     # Calculate

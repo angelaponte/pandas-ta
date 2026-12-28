@@ -127,7 +127,7 @@ def squeeze(
         mamode=mamode
     )
     channel = kc(
-        high, low, close, length=kc_length, scalar=kc_scalar,
+        high, low, close, length=kc_length, multiplier=kc_scalar,
         mamode=mamode, tr=true_range
     )
     if bands is None or channel is None:

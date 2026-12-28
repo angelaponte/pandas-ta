@@ -22,10 +22,10 @@ from pandas_ta.volatility import true_range
 @skip_missing
 def adx(
     high: Series, low: Series, close: Series,
-    length: Int = None, signal_length: Int = None, adxr_length: Int = None,
+    length: Int = None, signal: Int = None, adxr_length: Int = None,
     scalar: IntFloat = None, talib: bool = None, tvmode: bool = None,
     mamode: str = None, drift: Int = None, offset: Int = None,
-    adxr: bool = None, **kwargs: DictLike
+    *, adxr: bool = None, **kwargs: DictLike
 ) -> DataFrame:
     """Average Directional Movement
 
@@ -40,8 +40,10 @@ def adx(
         low (pd.Series): ```low``` Series
         close (pd.Series): ```close``` Series
         length (int): The period. Default: ```14```
-        signal_length (int): Signal period. Default: ```length```
-        adxr_length (int): ADXR period. Default: ```2```
+        signal (int): Signal period. Default: ```length```
+        adxr_length (int): The ADXR is the average of the ADX and of the one
+            this many bars earlier. Default: ```length - 1```, like Welles
+            Wilder and ```adxr```
         scalar (float): Scalar. Default: ```100```
         talib (bool): If installed, use TA Lib. Default: ```True```
         tvmode (bool): Start the averages like TradingView. Only the first
@@ -58,15 +60,15 @@ def adx(
         (pd.DataFrame): 4 columns, or 3 without ADXR
 
     Note:
-        * ```signal_length``` is like TradingView's default ADX.
+        * ```signal``` is like TradingView's default ADX.
         * ```DMP``` and ```DMN``` are the Directional Indicators, +DI and -DI.
           For the Directional Movements, see ```help(ta.dm)```.
     """
     # Validate
     length = v_pos_default(length, 14)
-    signal_length = v_pos_default(signal_length, length)
-    adxr_length = v_pos_default(adxr_length, 2)
-    _length = max(length, signal_length, adxr_length)
+    signal = v_pos_default(signal, length)
+    adxr_length = v_pos_default(adxr_length, max(length - 1, 1))
+    _length = max(length, signal, adxr_length)
     high = v_series(high, _length)
     low = v_series(low, _length)
     close = v_series(close, _length)
@@ -85,7 +87,7 @@ def adx(
 
     # Calculate
     if not mode_tv and has_talib(mode_tal, high, low, close) and length > 1 \
-        and signal_length == length and scalar == 100 \
+        and signal == length and scalar == 100 \
         and mamode == "rma" and drift == 1:
         from talib import ADX, MINUS_DI, PLUS_DI
         adx = ADX(high, low, close, length)
@@ -123,7 +125,7 @@ def adx(
         dmp, dmn = scalar * divide(pos, tr, 0), scalar * divide(neg, tr, 0)
         dx = scalar * divide(abs(dmp - dmn), dmp + dmn, 0)
         dmp, dmn, dx = [Series(x, index=close.index) for x in (dmp, dmn, dx)]
-        adx = ma(mamode, dx, length=signal_length, talib=mode_tal)
+        adx = ma(mamode, dx, length=signal, talib=mode_tal)
         if adx is None:
             return  # Not enough data
 
@@ -147,8 +149,8 @@ def adx(
         dmn.fillna(kwargs["fillna"], inplace=True)
 
     # Name and Category
-    adx.name = f"ADX_{signal_length}"
-    adxr.name = f"ADXR_{signal_length}_{adxr_length}"
+    adx.name = f"ADX_{signal}"
+    adxr.name = f"ADXR_{signal}_{adxr_length}"
     dmp.name = f"DMP_{length}"
     dmn.name = f"DMN_{length}"
     adx.category = dmp.category = dmn.category = "trend"
@@ -157,7 +159,7 @@ def adx(
     if not has_adxr:
         data.pop(adxr.name)
     df = DataFrame(data, index=close.index)
-    df.name = f"ADX_{signal_length}"
+    df.name = f"ADX_{signal}"
     df.category = "trend"
 
     return df

@@ -41,9 +41,7 @@ def zlma(
     Parameters:
         close (pd.Series): ```close``` Series
         length (int): The period. Default: ```10```
-        mamode (str): One of: "dema", "ema", "fwma", "hma", "linreg",
-            "midpoint", "pwma", "rma", "sinwma", "ssf", "swma", "t3",
-            "tema", "trima", "vidya", or "wma". Default: ```"ema"```
+        mamode (str): See ```help(ta.ma)```. Default: ```"ema"```
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
@@ -60,14 +58,6 @@ def zlma(
         return
 
     mamode = v_mamode(mamode, "ema")
-    supported_mas = [
-        "dema", "ema", "fwma", "hma", "linreg", "midpoint", "pwma", "rma",
-        "sinwma", "sma", "ssf", "swma", "t3", "tema", "trima", "vidya", "wma"
-    ]
-
-    if mamode not in supported_mas:
-        return
-
     offset = v_offset(offset)
 
     # Calculate

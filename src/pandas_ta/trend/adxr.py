@@ -8,7 +8,7 @@ from pandas_ta.utils import v_lowerbound, v_offset, v_pos_default, v_series
 
 def adxr(
     high: Series, low: Series, close: Series,
-    length: Int = None, signal_length: Int = None, scalar: IntFloat = None,
+    length: Int = None, signal: Int = None, scalar: IntFloat = None,
     mamode: str = None, talib: bool = None, drift: Int = None,
     offset: Int = None, **kwargs: DictLike
 ) -> DataFrame:
@@ -26,7 +26,7 @@ def adxr(
         low (pd.Series): ```low``` Series
         close (pd.Series): ```close``` Series
         length (int): The period. Default: ```14```
-        signal_length (int): ```adx``` period. Default: ```length```
+        signal (int): ```adx``` period. Default: ```length```
         scalar (float): How much to magnify. Default: ```100```
         mamode (str): See ```help(ta.ma)```. Default: ```"rma"```
         talib (bool): If installed, use TA Lib. Default: ```True```
@@ -41,7 +41,7 @@ def adxr(
     """
     # Validate
     length = v_lowerbound(length, 1, 14)
-    signal_length = v_pos_default(signal_length, length)
+    signal = v_pos_default(signal, length)
     _length = length + 1
     high = v_series(high, _length)
     low = v_series(low, _length)
@@ -54,7 +54,7 @@ def adxr(
 
     # Calculate
     df_ = adx(
-        high, low, close, length=length, signal_length=signal_length,
+        high, low, close, length=length, signal=signal,
         adxr_length=length - 1, scalar=scalar, mamode=mamode, talib=talib,
         drift=drift
     )
@@ -62,7 +62,7 @@ def adxr(
         return
 
     df = DataFrame({
-        f"ADXR_{signal_length}": df_.iloc[:, 1],
+        f"ADXR_{signal}": df_.iloc[:, 1],
         f"DMP_{length}": df_.iloc[:, 2],
         f"DMN_{length}": df_.iloc[:, 3]
     }, index=close.index)
@@ -76,7 +76,7 @@ def adxr(
         df.fillna(kwargs["fillna"], inplace=True)
 
     # Name and Category
-    df.name = f"ADXR_{signal_length}"
+    df.name = f"ADXR_{signal}"
     df.category = "trend"
 
     return df

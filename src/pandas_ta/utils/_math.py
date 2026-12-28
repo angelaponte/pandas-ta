@@ -181,6 +181,9 @@ def cube(
     """
     # Validate
     src = v_series(src)
+    if src is None:
+        return
+
     pwr = v_lowerbound(pwr, 3.0, 3.0, strict=False)
     signal_offset = v_int(signal_offset, 1, 0)
     offset = v_offset(offset)
@@ -346,7 +349,7 @@ def hpoly(x: Array, v: IntFloat) -> Float:
 def ifisher(
     x: Series,
     amp: IntFloat = None, signal_offset: Int = None,
-    offset: Int = None, lookahead: bool = None, **kwargs: DictLike
+    offset: Int = None, *, lookahead: bool = None, **kwargs: DictLike
 ) -> DataFrame:
     """Inverse Fisher Transform
 
@@ -393,6 +396,9 @@ def ifisher(
     """
     # Validate
     x = v_series(x)
+    if x is None:
+        return
+
     amp = v_scalar(amp, 1.0)
     signal_offset = v_int(signal_offset, 1, 0)
     offset = v_offset(offset)
@@ -448,6 +454,7 @@ def ifisher(
     data = {inv_fisher.name: inv_fisher, signal.name: signal}
     df = DataFrame(data, index=x.index)
     df.name = f"INVFISHER{_props}"
+    df.category = "transform"
 
     return df
 
@@ -557,7 +564,7 @@ def pascals_triangle(
 
 
 
-def percent_rank(x: Series, length: int) -> Series:
+def percent_rank(x: Series, length: Int) -> Series:
     """Percent Rank
 
     Percent Rank of values over a specified length.
@@ -589,8 +596,15 @@ def percent_rank(x: Series, length: int) -> Series:
         np.allclose(result, expected_result, rtol=1e-6, equal_nan=True)
         ```
     """
+    x = v_series(x)
+    if x is None:
+        return
+
     returns = x / x.shift(1) - 1
-    return nb_rolling_rank(returns.to_numpy(), length)
+    result = Series(nb_rolling_rank(returns.to_numpy(), length), index=x.index)
+    result.name = f"PCTRANK_{length}"
+    result.category = "transform"
+    return result
 
 
 
@@ -624,6 +638,9 @@ def remap(
     """
     # Validate
     x = v_series(x)
+    if x is None:
+        return
+
     from_min = v_scalar(from_min, 0.0)
     from_max = v_scalar(from_max, 100.0)
     to_min = v_scalar(to_min, -1.0)
@@ -646,6 +663,7 @@ def remap(
         result.fillna(kwargs["fillna"], inplace=True)
 
     # Name and Category
+    result.category = "transform"
     result.name = f"REMAP_{from_min}_{from_max}_{to_min}_{to_max}"
     # result.name = f"{x.name}_{from_min}_{from_max}_{to_min}_{to_max}" # OR
 

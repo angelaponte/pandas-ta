@@ -3,12 +3,13 @@ from numpy import nan
 from pandas import Series
 from pandas_ta._typing import DictLike, Int
 from pandas_ta.utils import v_drift, v_series
+from pandas_ta.utils._result import finish
 
 
 
 def pvr(
     close: Series, volume: Series,
-    drift: Int = None, **kwargs: DictLike
+    drift: Int = None, offset: Int = None, **kwargs: DictLike
 ) -> Series:
     """Price Volume Rank
 
@@ -24,6 +25,10 @@ def pvr(
         close (pd.Series): ```close``` Series
         volume (pd.Series): ```volume``` Series
         drift (int): Difference amount. Default: ```1```
+        offset (int): Post shift. Default: ```0```
+
+    Other Parameters:
+        fillna (value): ```pd.DataFrame.fillna(value)```
 
     Returns:
         (pd.Series): 1 column
@@ -48,8 +53,5 @@ def pvr(
     pvr[(close_diff < 0) & (volume_diff >= 0)] = 4
     pvr[(close_diff < 0) & (volume_diff < 0)] = 3
 
-    # Name and Category
-    pvr.name = f"PVR"
-    pvr.category = "volume"
-
-    return pvr
+    # Offset, Fill, Name and Category
+    return finish(pvr, "PVR", "volume", close.index, offset, kwargs)

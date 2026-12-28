@@ -88,7 +88,7 @@ def nb_extreme_stop(close, high, low, band, fixed):
 
 def atr_ratchet(
     high: Series, low: Series, close: Series, length: Int = None,
-    mult: IntFloat = None, step: IntFloat = None, offset: Int = None,
+    multiplier: IntFloat = None, step: IntFloat = None, offset: Int = None,
     **kwargs: DictLike
 ) -> DataFrame:
     """ATR Ratchet
@@ -104,7 +104,7 @@ def atr_ratchet(
         low (pd.Series): ```low``` Series
         close (pd.Series): ```close``` Series
         length (int): The period. Default: ```14```
-        mult (float): Average True Ranges between the ```close``` and the first
+        multiplier (float): Average True Ranges between the ```close``` and the first
             stop. Default: ```3.0```
         step (float): Part of the Average True Range that it moves per bar.
             Default: ```0.05```
@@ -119,7 +119,7 @@ def atr_ratchet(
     """
     # Validate
     length = v_pos_default(length, 14)
-    mult = v_pos_default(mult, 3.0)
+    multiplier = v_pos_default(multiplier, 3.0)
     step = v_pos_default(step, 0.05)
     data = v_arrays(length, high, low, close)
     if data is None:
@@ -127,8 +127,8 @@ def atr_ratchet(
 
     # Calculate
     h, l, c = data
-    stop, direction = nb_atr_ratchet(c, wilder_atr(h, l, c, length), mult, step)
-    _props = f"_{length}_{mult}_{step}"
+    stop, direction = nb_atr_ratchet(c, wilder_atr(h, l, c, length), multiplier, step)
+    _props = f"_{length}_{multiplier}_{step}"
 
     # Offset, Fill, Name and Category
     data = {
@@ -156,7 +156,7 @@ def nb_atr_ratchet(close, atr, mult, step):
 
 def safezone(
     high: Series, low: Series, close: Series, length: Int = None,
-    mult: IntFloat = None, offset: Int = None, **kwargs: DictLike
+    multiplier: IntFloat = None, offset: Int = None, **kwargs: DictLike
 ) -> DataFrame:
     """Elder's SafeZone Stop
 
@@ -172,7 +172,7 @@ def safezone(
         low (pd.Series): ```low``` Series
         close (pd.Series): ```close``` Series
         length (int): The period. Default: ```10```
-        mult (float): Multiple of the average noise. Default: ```2.0```
+        multiplier (float): Multiple of the average noise. Default: ```2.0```
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
@@ -184,7 +184,7 @@ def safezone(
     """
     # Validate
     length = v_pos_default(length, 10)
-    mult = v_pos_default(mult, 2.0)
+    multiplier = v_pos_default(multiplier, 2.0)
     data = v_arrays(length+1, high, low, close)
     if data is None:
         return
@@ -195,8 +195,8 @@ def safezone(
     up = where(isnan(h - shift(h)), nan, maximum(h - shift(h), 0))
     down = divide(total(down, length), total(1.0 * (down > 0), length), 0)
     up = divide(total(up, length), total(1.0 * (up > 0), length), 0)
-    stop, direction = nb_ratchet(c, l - mult * down, h + mult * up, True)
-    _props = f"_{length}_{mult}"
+    stop, direction = nb_ratchet(c, l - multiplier * down, h + multiplier * up, True)
+    _props = f"_{length}_{multiplier}"
 
     # Offset, Fill, Name and Category
     data = {
@@ -208,7 +208,7 @@ def safezone(
 
 def kase_devstop(
     high: Series, low: Series, close: Series, length: Int = None,
-    mult: IntFloat = None, offset: Int = None, **kwargs: DictLike
+    std: IntFloat = None, offset: Int = None, **kwargs: DictLike
 ) -> DataFrame:
     """Kase Dev Stop
 
@@ -223,7 +223,7 @@ def kase_devstop(
         low (pd.Series): ```low``` Series
         close (pd.Series): ```close``` Series
         length (int): The period. Default: ```20```
-        mult (float): The number of deviations. She uses ```0```, ```1```,
+        std (float): The number of deviations. She uses ```0```, ```1```,
             ```2.2``` and ```3.6```. Default: ```1.0```
         offset (int): Post shift. Default: ```0```
 
@@ -236,7 +236,7 @@ def kase_devstop(
     """
     # Validate
     length = v_lowerbound(length, 1, 20)
-    mult = v_pos_default(mult, 1.0)
+    std = v_pos_default(std, 1.0)
     data = v_arrays(length+1, high, low, close)
     if data is None:
         return
@@ -244,9 +244,9 @@ def kase_devstop(
     # Calculate
     h, l, c = data
     ranges = maximum(h, shift(h)) - minimum(l, shift(l))
-    band = sma(ranges, length) + mult * deviation(ranges, length, 1)
+    band = sma(ranges, length) + std * deviation(ranges, length, 1)
     stop, direction = nb_extreme_stop(c, h, l, band, True)
-    _props = f"_{length}_{mult}"
+    _props = f"_{length}_{std}"
 
     # Offset, Fill, Name and Category
     data = {
@@ -258,7 +258,7 @@ def kase_devstop(
 
 def volty_stop(
     high: Series, low: Series, close: Series, length: Int = None,
-    mult: IntFloat = None, offset: Int = None, **kwargs: DictLike
+    multiplier: IntFloat = None, offset: Int = None, **kwargs: DictLike
 ) -> DataFrame:
     """Volty Stop
 
@@ -276,7 +276,7 @@ def volty_stop(
         low (pd.Series): ```low``` Series
         close (pd.Series): ```close``` Series
         length (int): The period. Default: ```14```
-        mult (float): Multiple of the Average True Range. Default: ```3.0```
+        multiplier (float): Multiple of the Average True Range. Default: ```3.0```
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
@@ -288,16 +288,16 @@ def volty_stop(
     """
     # Validate
     length = v_pos_default(length, 14)
-    mult = v_pos_default(mult, 3.0)
+    multiplier = v_pos_default(multiplier, 3.0)
     data = v_arrays(length, high, low, close)
     if data is None:
         return
 
     # Calculate
     h, l, c = data
-    band = mult * wilder_atr(h, l, c, length)
+    band = multiplier * wilder_atr(h, l, c, length)
     stop, direction = nb_extreme_stop(c, c, c, band, False)
-    _props = f"_{length}_{mult}"
+    _props = f"_{length}_{multiplier}"
 
     # Offset, Fill, Name and Category
     data = {
@@ -499,7 +499,7 @@ def nb_renko_stop(close, brick):
 
 def yoyo(
     high: Series, low: Series, close: Series, length: Int = None,
-    mult: IntFloat = None, offset: Int = None, **kwargs: DictLike
+    multiplier: IntFloat = None, offset: Int = None, **kwargs: DictLike
 ) -> DataFrame:
     """Yo-Yo Exit
 
@@ -512,7 +512,7 @@ def yoyo(
         low (pd.Series): ```low``` Series
         close (pd.Series): ```close``` Series
         length (int): The period. Default: ```14```
-        mult (float): Multiple of the Average True Range. Default: ```3.0```
+        multiplier (float): Multiple of the Average True Range. Default: ```3.0```
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
@@ -523,15 +523,15 @@ def yoyo(
     """
     # Validate
     length = v_pos_default(length, 14)
-    mult = v_pos_default(mult, 3.0)
+    multiplier = v_pos_default(multiplier, 3.0)
     data = v_arrays(length, high, low, close)
     if data is None:
         return
 
     # Calculate
     h, l, c = data
-    stop, trade = nb_yoyo(c, mult * wilder_atr(h, l, c, length))
-    _props = f"_{length}_{mult}"
+    stop, trade = nb_yoyo(c, multiplier * wilder_atr(h, l, c, length))
+    _props = f"_{length}_{multiplier}"
 
     # Offset, Fill, Name and Category
     data = {

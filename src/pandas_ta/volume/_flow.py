@@ -6,7 +6,7 @@ from numba import njit
 from numpy import exp, full, isnan, maximum, minimum, nan, sign, where
 from pandas import Series
 from pandas_ta._typing import DictLike, Int, IntFloat
-from pandas_ta.utils import v_lowerbound, v_pos_default, v_scalar, v_str
+from pandas_ta.utils import v_anchor, v_lowerbound, v_pos_default, v_scalar
 from pandas_ta.utils._arrays import (
     accumulate,
     divide,
@@ -117,7 +117,7 @@ def avwap(
         (pd.Series): 1 column. It is empty until there is volume
     """
     # Validate
-    anchor = v_str(anchor, "")
+    anchor = v_anchor(anchor, "")
     data = v_arrays(1, high, low, close, volume)
     if data is None:
         return

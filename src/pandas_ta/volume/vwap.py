@@ -4,7 +4,9 @@ from numpy import full, isnan, nan, sqrt
 from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int, List
 from pandas_ta.overlap import hlc3
-from pandas_ta.utils import v_datetime_ordered, v_list, v_offset, v_series
+from pandas_ta.utils import (
+    v_anchor, v_datetime_ordered, v_list, v_offset, v_series
+)
 from pandas_ta.utils._arrays import groups
 
 
@@ -83,10 +85,7 @@ def vwap(
     bands = v_list(bands)
     offset = v_offset(offset)
 
-    if anchor and isinstance(anchor, str) and len(anchor) >= 1:
-        anchor = anchor.upper()
-    else:
-        anchor = "D"
+    anchor = v_anchor(anchor, "D")
 
     typical_price = hlc3(high=high, low=low, close=close)
     if not v_datetime_ordered(volume) or \
@@ -104,7 +103,7 @@ def vwap(
 
     # Name and Category
     vwap.name = _props
-    vwap.category = "overlap"
+    vwap.category = "volume"
 
     if bands:
         df = DataFrame({vwap.name: vwap}, index=close.index)
@@ -112,10 +111,10 @@ def vwap(
             df[f"{_props}_L_{i}"] = vwap - i * std_volume_weighted
             df[f"{_props}_U_{i}"] = vwap + i * std_volume_weighted
             df[f"{_props}_L_{i}"].name = df[f"{_props}_U_{i}"].name = _props
-            df[f"{_props}_L_{i}"].category = "overlap"
-            df[f"{_props}_U_{i}"].category = "overlap"
+            df[f"{_props}_L_{i}"].category = "volume"
+            df[f"{_props}_U_{i}"].category = "volume"
         df.name = _props
-        df.category = "overlap"
+        df.category = "volume"
 
     # Offset
     if offset != 0:

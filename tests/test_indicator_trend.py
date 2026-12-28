@@ -274,7 +274,7 @@ def test_zigzag(df):
 def test_ext_adx(df):
     df.ta.adx(append=True)
     assert list(df.columns[-4:]) == [
-        "ADX_14", "ADXR_14_2", "DMP_14", "DMN_14"
+        "ADX_14", "ADXR_14_13", "DMP_14", "DMN_14"
     ]
 
 
@@ -344,8 +344,7 @@ def test_ext_increasing(df):
 
 
 def test_ext_long_run(df):
-    result = df.ta.long_run(append=True)
-    assert df.shape == result.shape
+    assert df.ta.long_run(append=True) is None  # Without the two averages
 
     fast, slow = df.ta.ema(8), df.ta.ema(21)
     df.ta.long_run(fast, slow, append=True)
@@ -372,8 +371,7 @@ def test_ext_rwi(df):
 
 
 def test_ext_short_run(df):
-    result = df.ta.short_run(append=True)
-    assert df.shape == result.shape
+    assert df.ta.short_run(append=True) is None  # Without the two averages
 
     fast, slow = df.ta.ema(8), df.ta.ema(21)
     df.ta.short_run(fast, slow, append=True)

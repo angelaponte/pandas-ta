@@ -39,7 +39,7 @@ def nb_atrts(x, ma, atr_, start):
 @skip_missing
 def atrts(
     high: Series, low: Series, close: Series, length: Int = None,
-    ma_length: Int = None, k: IntFloat = None,
+    ma_length: Int = None, multiplier: IntFloat = None,
     mamode: str = None, talib: bool = None, drift: Int = None,
     offset: Int = None, **kwargs: DictLike
 ) -> Series:
@@ -57,7 +57,7 @@ def atrts(
         close (pd.Series): ```close``` Series
         length (int): The period. Default: ```14```
         ma_length (int): MA Length. Default: ```20```
-        k (float): ATR multiplier. Default: ```3.0```
+        multiplier (float): ATR multiplier. Default: ```3.0```
         mamode (str): See ```help(ta.ma)```. Default: ```"ema"```
         talib (bool): If installed, use TA Lib. Default: ```True```
         drift (int): Difference amount. Default: ```1```
@@ -81,7 +81,7 @@ def atrts(
     if high is None or low is None or close is None:
         return
 
-    k = v_pos_default(k, 3.0)
+    multiplier = v_pos_default(multiplier, 3.0)
     mamode = v_mamode(mamode, "ema")
     mode_tal = v_talib(talib)
     drift = v_drift(drift)
@@ -96,7 +96,7 @@ def atrts(
     if atr_ is None or all(isnan(atr_)):
         return  # Emergency Break
 
-    atr_ *= k
+    atr_ *= multiplier
     ma_ = _ma(mamode, close, length=ma_length, talib=mode_tal)
     if ma_ is None:
         return  # Not enough data
@@ -120,7 +120,7 @@ def atrts(
 
     # Name and Category
     _props = f"ATRTS{mamode[0]}{'p' if percent else ''}"
-    atrts.name = f"{_props}_{length}_{ma_length}_{k}"
+    atrts.name = f"{_props}_{length}_{ma_length}_{multiplier}"
     atrts.category = "volatility"
 
     return atrts

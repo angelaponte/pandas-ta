@@ -15,7 +15,7 @@ def kdj(
     high: Series, low: Series, close: Series,
     length: Int = None, signal: Int = None,
     offset: Int = None, **kwargs: DictLike
-) -> Series:
+) -> DataFrame:
     """KDJ
 
     This indicator, derived from the Slow Stochastic, includes an

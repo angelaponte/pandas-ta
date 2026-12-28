@@ -15,7 +15,7 @@ from pandas_ta.utils._windows import rolling_dot
 def alma(
     close: Series,
     length: Int = None, sigma: IntFloat = None, dist_offset: IntFloat = None,
-    offset: Int = None, floor: bool = None, **kwargs: DictLike
+    offset: Int = None, *, floor: bool = None, **kwargs: DictLike
 ) -> Series:
     """Arnaud Legoux Moving Average
 

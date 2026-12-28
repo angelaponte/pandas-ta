@@ -190,7 +190,7 @@ SIGNALS = [
 
 @pytest.mark.parametrize("name", SIGNS)
 def test_both_signs_appear(name):
-    names = ta.core._required(name)
+    names = [*ta.core._data(getattr(ta, name))[0]]
     # 60 years of data that are different enough for the rare patterns
     rng = np.random.default_rng(3)
     close = 100 * np.exp(np.cumsum(rng.normal(0, 0.02, 15_000)))
@@ -529,7 +529,7 @@ def test_bars_start_with_the_default_sizes():
 ])
 def test_bars_do_not_change_later(name):
     function = getattr(ta, name)
-    names = ta.core._required.__globals__["signature"](function).parameters
+    names = ta.core._data(function)[0]
     data = {"open_": O, "high": H, "low": L, "close": C, "volume": V}
     args = [data[x] for x in names if x in data]
     result = function(*args)

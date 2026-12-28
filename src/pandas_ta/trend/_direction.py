@@ -203,7 +203,7 @@ def _mean_vote(votes, size):
 
 
 def cusum(
-    close: Series, length: Int = None, mult: IntFloat = None,
+    close: Series, length: Int = None, std: IntFloat = None,
     offset: Int = None, **kwargs: DictLike
 ) -> DataFrame:
     """CUSUM Filter
@@ -221,7 +221,7 @@ def cusum(
         close (pd.Series): ```close``` Series
         length (int): The number of returns for the standard deviation, at
             least 2. Default: ```50```
-        mult (float): The threshold in standard deviations.
+        std (float): The threshold in standard deviations.
             Default: ```3.0```
         offset (int): Post shift. Default: ```0```
 
@@ -234,7 +234,7 @@ def cusum(
     """
     # Validate
     length = _period(length, 50, 2)
-    mult = float(v_pos_default(mult, 3.0))
+    std = float(v_pos_default(std, 3.0))
     arrays = v_arrays(length + 2, close)
     if arrays is None:
         return None
@@ -244,11 +244,11 @@ def cusum(
     c = where(arrays[0] > 0.0, arrays[0], nan)
     with errstate(invalid="ignore"):
         returns = log(c / shift(c))
-    limit = mult * shift(deviation(returns, length, ddof=1))
+    limit = std * shift(deviation(returns, length, ddof=1))
     event, rises, falls = on_valid(nb_cusum, returns, limit)
 
     # Offset, Fill, Name and Category
-    props = f"_{length}_{mult}"
+    props = f"_{length}_{std}"
     data = {
         f"CUSUM{props}": event,
         f"CUSUMu{props}": rises,
@@ -332,7 +332,7 @@ def madrid(
 
 
 def trend_detect(
-    close: Series, length: Int = None, mult: Int = None,
+    close: Series, length: Int = None, multiplier: Int = None,
     offset: Int = None, **kwargs: DictLike
 ) -> DataFrame:
     """Trend Detection Index
@@ -348,7 +348,7 @@ def trend_detect(
     Parameters:
         close (pd.Series): ```close``` Series
         length (int): The period. Default: ```20```
-        mult (int): The longer time, in periods. Default: ```2```
+        multiplier (int): The longer time, in periods. Default: ```2```
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
@@ -359,8 +359,8 @@ def trend_detect(
     """
     # Validate
     length = _period(length, 20)
-    mult = _period(mult, 2)
-    arrays = v_arrays((mult + 1) * length, close)
+    multiplier = _period(multiplier, 2)
+    arrays = v_arrays((multiplier + 1) * length, close)
     if arrays is None:
         return None
     offset = v_offset(offset)
@@ -371,11 +371,11 @@ def trend_detect(
     size = absolute(momentum)
     direction = total(momentum, length)
     index = absolute(direction) - (
-        total(size, mult * length) - total(size, length)
+        total(size, multiplier * length) - total(size, length)
     )
 
     # Offset, Fill, Name and Category
-    props = f"_{length}_{mult}"
+    props = f"_{length}_{multiplier}"
     data = {f"TDETECT{props}": index, f"TDETECTd{props}": direction}
     return finish(
         data, f"TDETECT{props}", "trend", close.index, offset, kwargs

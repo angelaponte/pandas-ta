@@ -56,8 +56,8 @@ def cksp(
     # Validate
     mode_tv = v_tradingview(tvmode)
     p = v_pos_default(p, 10)
-    x = float(x) if isinstance(x, (float, int)) and x > 0 else 1 if tvmode is True else 3
-    q = int(q) if isinstance(q, (float, int)) and q > 0 else 9 if tvmode is True else 20
+    x = v_pos_default(x, 1 if tvmode is True else 3)
+    q = v_pos_default(q, 9 if tvmode is True else 20)
     _length = p + q
 
     high = v_series(high, _length)

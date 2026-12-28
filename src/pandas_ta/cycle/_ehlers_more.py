@@ -295,7 +295,7 @@ def nb_itrend(x, a):
 
 
 def ehlers_stoch(
-    close: Series, length: Int = None, low: Int = None, high: Int = None,
+    close: Series, length: Int = None, fast: Int = None, slow: Int = None,
     offset: Int = None, **kwargs: DictLike
 ) -> Series:
     """Ehlers's Stochastic
@@ -309,8 +309,8 @@ def ehlers_stoch(
     Parameters:
         close (pd.Series): ```close``` Series
         length (int): Bars of the stochastic. Default: ```20```
-        low (int): Shortest cycle that remains. Default: ```10```
-        high (int): Longest cycle that remains, more than 4. Default: ```48```
+        fast (int): Shortest cycle that remains. Default: ```10```
+        slow (int): Longest cycle that remains, more than 4. Default: ```48```
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
@@ -321,15 +321,15 @@ def ehlers_stoch(
     """
     # Validate
     length = v_pos_default(length, 20)
-    low = v_pos_default(low, 10)
-    high = v_lowerbound(high, 4, 48)
-    data = v_arrays(max(length,high), close)
+    fast = v_pos_default(fast, 10)
+    slow = v_lowerbound(slow, 4, 48)
+    data = v_arrays(max(length,slow), close)
     if data is None:
         return
 
     # Calculate
     c = data[0]
-    x = nb_roofing(c, low, high)
+    x = nb_roofing(c, fast, slow)
     bottom = lowest(x, length)
     raw = 2 * divide(x - bottom, highest(x, length) - bottom, 0.5) - 1
     previous = shift(raw)
@@ -337,7 +337,7 @@ def ehlers_stoch(
 
     # Offset, Fill, Name and Category
     return finish(
-        result, f"ESTOCH_{length}_{low}_{high}", "cycle", close.index, offset,
+        result, f"ESTOCH_{length}_{fast}_{slow}", "cycle", close.index, offset,
         kwargs
     )
 

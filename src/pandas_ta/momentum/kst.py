@@ -19,7 +19,7 @@ def kst(
     roc1: Int = None, roc2: Int = None, roc3: Int = None, roc4: Int = None,
     sma1: Int = None, sma2: Int = None, sma3: Int = None, sma4: Int = None,
     drift: Int = None,
-    offset: Int = None, mamode: str = None, signal_mamode: str = None,
+    offset: Int = None, *, mamode: str = None, signal_mamode: str = None,
     **kwargs: DictLike
 ) -> DataFrame:
     """'Know Sure Thing'

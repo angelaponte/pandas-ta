@@ -9,7 +9,7 @@ from pandas_ta.utils import v_mamode, v_offset, v_pos_default, v_series
 
 def mavp(
     close: Series, periods: Series,
-    minperiod: Int = None, maxperiod: Int = None, mamode: str = None,
+    min_length: Int = None, max_length: Int = None, mamode: str = None,
     offset: Int = None, **kwargs: DictLike
 ) -> Series:
     """Moving Average with Variable Period
@@ -22,8 +22,8 @@ def mavp(
     Parameters:
         close (pd.Series): ```close``` Series
         periods (pd.Series): Series with the period of each bar
-        minperiod (int): The smallest period. Default: ```2```
-        maxperiod (int): The largest period. Default: ```30```
+        min_length (int): The smallest period. Default: ```2```
+        max_length (int): The largest period. Default: ```30```
         mamode (str): See ```help(ta.ma)```. Default: ```"sma"```
         offset (int): Post shift. Default: ```0```
 
@@ -34,10 +34,10 @@ def mavp(
         (pd.Series): 1 column
     """
     # Validate
-    minperiod = v_pos_default(minperiod, 2)
-    maxperiod = v_pos_default(maxperiod, 30)
-    if maxperiod < minperiod:
-        minperiod, maxperiod = maxperiod, minperiod
+    min_length = v_pos_default(min_length, 2)
+    max_length = v_pos_default(max_length, 30)
+    if max_length < min_length:
+        min_length, max_length = max_length, min_length
     close = v_series(close, 1)
     periods = v_series(periods, 1)
 
@@ -49,7 +49,7 @@ def mavp(
 
     # Calculate
     # As in TA Lib, periods outside of the limits become the nearest limit
-    lengths = floor(periods.reindex(close.index)).clip(minperiod, maxperiod)
+    lengths = floor(periods.reindex(close.index)).clip(min_length, max_length)
 
     mavp = Series(nan, index=close.index)
     for length in lengths.dropna().unique():
@@ -66,7 +66,7 @@ def mavp(
         mavp.fillna(kwargs["fillna"], inplace=True)
 
     # Name and Category
-    mavp.name = f"MAVP_{minperiod}_{maxperiod}"
+    mavp.name = f"MAVP_{min_length}_{max_length}"
     mavp.category = "overlap"
 
     return mavp

@@ -37,7 +37,7 @@ __all__ = [
 
 def atr_bands(
     high: Series, low: Series, close: Series, length: Int = None,
-    mult: IntFloat = None, offset: Int = None, **kwargs: DictLike
+    multiplier: IntFloat = None, offset: Int = None, **kwargs: DictLike
 ) -> DataFrame:
     """ATR Bands
 
@@ -48,7 +48,7 @@ def atr_bands(
         low (pd.Series): ```low``` Series
         close (pd.Series): ```close``` Series
         length (int): The period. Default: ```14```
-        mult (float): The number of ranges. Default: ```2.0```
+        multiplier (float): The number of ranges. Default: ```2.0```
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
@@ -59,16 +59,16 @@ def atr_bands(
     """
     # Validate
     length = v_pos_default(length, 14)
-    mult = v_pos_default(mult, 2.0)
+    multiplier = v_pos_default(multiplier, 2.0)
     data = v_arrays(length, high, low, close)
     if data is None:
         return
 
     # Calculate
     h, l, c = data
-    distance = mult * wilder_atr(h, l, c, length)
+    distance = multiplier * wilder_atr(h, l, c, length)
     middle = where(isnan(distance), nan, c)
-    _props = f"_{length}_{mult}"
+    _props = f"_{length}_{multiplier}"
 
     # Offset, Fill, Name and Category
     data = {
@@ -194,7 +194,7 @@ def double_bb(
 
 def hurst_channel(
     high: Series, low: Series, close: Series, length: Int = None,
-    mult: IntFloat = None, offset: Int = None, **kwargs: DictLike
+    multiplier: IntFloat = None, offset: Int = None, **kwargs: DictLike
 ) -> DataFrame:
     """Hurst Channel
 
@@ -209,7 +209,7 @@ def hurst_channel(
         low (pd.Series): ```low``` Series
         close (pd.Series): ```close``` Series
         length (int): The period. Default: ```20```
-        mult (float): Part of the range. Default: ```0.5```
+        multiplier (float): Part of the range. Default: ```0.5```
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
@@ -220,7 +220,7 @@ def hurst_channel(
     """
     # Validate
     length = v_pos_default(length, 20)
-    mult = v_pos_default(mult, 0.5)
+    multiplier = v_pos_default(multiplier, 0.5)
     data = v_arrays(length, high, low, close)
     if data is None:
         return
@@ -228,8 +228,8 @@ def hurst_channel(
     # Calculate
     h, l, c = data
     middle = sma(c, length)
-    distance = mult * (highest(h, length) - lowest(l, length))
-    _props = f"_{length}_{mult}"
+    distance = multiplier * (highest(h, length) - lowest(l, length))
+    _props = f"_{length}_{multiplier}"
 
     # Offset, Fill, Name and Category
     data = {
@@ -241,7 +241,7 @@ def hurst_channel(
 
 
 def linreg_channel(
-    close: Series, length: Int = None, mult: IntFloat = None,
+    close: Series, length: Int = None, std: IntFloat = None,
     offset: Int = None, **kwargs: DictLike
 ) -> DataFrame:
     """Linear Regression Channel
@@ -258,7 +258,7 @@ def linreg_channel(
     Parameters:
         close (pd.Series): ```close``` Series
         length (int): The period. Default: ```20```
-        mult (float): The number of deviations. Default: ```2.0```
+        std (float): The number of deviations. Default: ```2.0```
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
@@ -269,7 +269,7 @@ def linreg_channel(
     """
     # Validate
     length = v_lowerbound(length, 1, 20)
-    mult = v_pos_default(mult, 2.0)
+    std = v_pos_default(std, 2.0)
     data = v_arrays(length, close)
     if data is None:
         return
@@ -277,8 +277,8 @@ def linreg_channel(
     # Calculate
     c = data[0]
     _, middle = linear(c, length)
-    distance = mult * residual(c, length)
-    _props = f"_{length}_{mult}"
+    distance = std * residual(c, length)
+    _props = f"_{length}_{std}"
 
     # Offset, Fill, Name and Category
     data = {
@@ -290,7 +290,7 @@ def linreg_channel(
 
 
 def stderr_bands(
-    close: Series, length: Int = None, mult: IntFloat = None,
+    close: Series, length: Int = None, multiplier: IntFloat = None,
     offset: Int = None, **kwargs: DictLike
 ) -> DataFrame:
     """Standard Error Bands
@@ -309,7 +309,7 @@ def stderr_bands(
     Parameters:
         close (pd.Series): ```close``` Series
         length (int): The period. Default: ```21```
-        mult (float): The number of standard errors. Default: ```2.0```
+        multiplier (float): The number of standard errors. Default: ```2.0```
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
@@ -320,7 +320,7 @@ def stderr_bands(
     """
     # Validate
     length = v_lowerbound(length, 2, 21)
-    mult = v_pos_default(mult, 2.0)
+    multiplier = v_pos_default(multiplier, 2.0)
     data = v_arrays(length, close)
     if data is None:
         return
@@ -328,8 +328,8 @@ def stderr_bands(
     # Calculate
     c = data[0]
     _, middle = linear(c, length)
-    distance = mult * residual(c, length, 2)
-    _props = f"_{length}_{mult}"
+    distance = multiplier * residual(c, length, 2)
+    _props = f"_{length}_{multiplier}"
 
     # Offset, Fill, Name and Category
     data = {
@@ -341,7 +341,7 @@ def stderr_bands(
 
 
 def median_channel(
-    close: Series, length: Int = None, mult: IntFloat = None,
+    close: Series, length: Int = None, std: IntFloat = None,
     offset: Int = None, **kwargs: DictLike
 ) -> DataFrame:
     """Median Channel
@@ -352,7 +352,7 @@ def median_channel(
     Parameters:
         close (pd.Series): ```close``` Series
         length (int): The period. Default: ```20```
-        mult (float): The number of deviations. Default: ```2.0```
+        std (float): The number of deviations. Default: ```2.0```
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
@@ -363,7 +363,7 @@ def median_channel(
     """
     # Validate
     length = v_lowerbound(length, 1, 20)
-    mult = v_pos_default(mult, 2.0)
+    std = v_pos_default(std, 2.0)
     data = v_arrays(length, close)
     if data is None:
         return
@@ -371,8 +371,8 @@ def median_channel(
     # Calculate
     c = data[0]
     middle, distance = nb_rolling_medad(c, length)
-    distance *= mult
-    _props = f"_{length}_{mult}"
+    distance *= std
+    _props = f"_{length}_{std}"
 
     # Offset, Fill, Name and Category
     data = {

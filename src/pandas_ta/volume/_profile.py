@@ -21,10 +21,10 @@ from numpy import (
 from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.utils import (
+    v_anchor,
     v_datetime_ordered,
     v_lowerbound,
-    v_pos_default,
-    v_str
+    v_pos_default
 )
 from pandas_ta.utils._arrays import groups, v_arrays
 from pandas_ta.utils._pivots import on_valid
@@ -76,7 +76,7 @@ def naked_poc(
     # Validate
     length = v_pos_default(length, 20)
     bins = v_lowerbound(bins, 1, 24)
-    anchor = v_str(anchor, "")
+    anchor = v_anchor(anchor, "")
     data = v_arrays(length, high, low, close, volume)
     if data is None:
         return

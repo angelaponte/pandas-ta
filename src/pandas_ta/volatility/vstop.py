@@ -48,7 +48,7 @@ def nb_vstop(close, arc, n):
 
 def vstop(
     high: Series, low: Series, close: Series, length: Int = None,
-    scalar: IntFloat = None, talib: bool = None,
+    multiplier: IntFloat = None, talib: bool = None,
     offset: Int = None, **kwargs: DictLike
 ) -> DataFrame:
     """Volatility Stop
@@ -66,7 +66,7 @@ def vstop(
         low (pd.Series): ```low``` Series
         close (pd.Series): ```close``` Series
         length (int): Period of the ATR. Default: ```7```
-        scalar (float): Multiple of the ATR. Default: ```3```
+        multiplier (float): Multiple of the ATR. Default: ```3```
         talib (bool): If installed, use TA Lib. Default: ```True```
         offset (int): Post shift. Default: ```0```
 
@@ -90,18 +90,18 @@ def vstop(
     if high is None or low is None or close is None:
         return
 
-    scalar = float(v_pos_default(scalar, 3))
+    multiplier = float(v_pos_default(multiplier, 3))
 
     # Calculate
     atr_ = atr(high, low, close, length=length, talib=v_talib(talib))
     if atr_ is None:
         return  # Not enough data
-    np_close, arc = close.to_numpy(), (scalar * atr_).to_numpy()
+    np_close, arc = close.to_numpy(), (multiplier * atr_).to_numpy()
     v_sizes(np_close, arc)
     stop, direction = nb_vstop(np_close, arc, length)
 
     # Offset, Fill, Name and Category
-    _props = f"_{length}_{scalar}"
+    _props = f"_{length}_{multiplier}"
     data = {f"VSTOP{_props}": stop, f"VSTOPd{_props}": direction}
     return finish(
         data, f"VSTOP{_props}", "volatility", close.index, offset, kwargs

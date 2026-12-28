@@ -17,7 +17,7 @@ def midprice(
     Parameters:
         high (pd.Series): ```high``` Series
         low (pd.Series): ```low``` Series
-        length (int): The period. Default: ```2```
+        length (int): The period. Default: ```14```
         talib (bool): If installed, use TA Lib. Default: ```True```
         offset (int): Post shift. Default: ```0```
 
@@ -30,7 +30,7 @@ def midprice(
         (pd.Series): 1 column
     """
     # Validate
-    length = v_pos_default(length, 2)
+    length = v_pos_default(length, 14)
     if "min_periods" in kwargs and kwargs["min_periods"] is not None:
         min_periods = int(kwargs["min_periods"])
     else:

@@ -1,5 +1,68 @@
 # Changelog
 
+## 0.6.5 - 2026-12-28
+
+All functions have the same rules for their arguments, and each method of `df.ta` has the same settings as its function. The [README](README.md#arguments) describes them. Some names, defaults and column names change, see below. If a model was trained with one of these columns, calculate it again or use the former setting.
+
+### Results that are different
+
+| Function | Before | Now | For the former result |
+| --- | --- | --- | --- |
+| `adx` | `ADXR_14_2`, the mean of `ADX` and its value 2 bars before | `ADXR_14_13`, as Wilder defined it and like `adxr` and TA Lib | `adxr_length=2` |
+| `midpoint`, `midprice` | 2 bars, `MIDPOINT_2` and `MIDPRICE_2` | 14 bars like TA Lib, `MIDPOINT_14` and `MIDPRICE_14` | `length=2` |
+| `hma` | Several kinds of averages were not known | All 17 averages of `ta.ma()` | |
+
+The column names have numbers of one type: `kc(20, 2.0)` and `kc(20, 2)` have the same names. `df.ta` also finds a column by the other form, like `BBL_20_2_2` for `BBL_20_2.0_2.0`. `percent_rank` returns a Series with the name `PCTRANK_n`.
+
+### Names of arguments
+
+The former names are still accepted.
+
+| Function | Before | Now |
+| --- | --- | --- |
+| `apz`, `atr_bands`, `atr_ratchet`, `hurst_bands`, `hurst_channel`, `safezone`, `stderr_bands`, `trend_detect`, `volty_stop`, `yoyo` | `mult` | `multiplier` |
+| `atrstop`, `hwc`, `kc`, `kcp`, `starc`, `vstop` | `scalar` | `multiplier` |
+| `atrts` | `k` | `multiplier` |
+| `cusum`, `kase_devstop`, `linreg_channel`, `median_channel` | `mult` | `std` |
+| `adx`, `adxr` | `signal_length` | `signal` |
+| `cycle_rsi`, `ehlers_stoch`, `hurst_cycle` | `low`, `high` | `fast`, `slow` |
+| `chart_duck_head` | `mid` | `medium` |
+| `macdext` | `fastmatype`, `slowmatype`, `signalmatype` | `fast_mamode`, `slow_mamode`, `signal_mamode` |
+| `mavp` | `minperiod`, `maxperiod` | `min_length`, `max_length` |
+| `rmi` | `momentum` | `mom_length` |
+| `wavetrend` | `channel`, `average` | `length`, `ma_length` |
+
+### Order of arguments
+
+This only matters for calls without names.
+
+* About 90 methods of `df.ta` had not all of the settings of their function, or another order. Now they are the same. If you give more than the first setting without its name, compare it with `help(ta.name)`. In particular, `df.ta.squeeze_pro()` had the three widths of the Keltner Channel in reverse, and `dm`, `hwc`, `kst` and `thermo` start with another setting.
+* Prices and volume are always given by name to a method: `df.ta.vwma(volume="other")`.
+* Settings after `offset` are only accepted by name, for example `adxr` of `adx`, `bands` of `qqe`, `signed` of `cdl_inside`, `mamode` of `kst`, `displacement` of `ichimoku` and `method` of `quantile`.
+
+### Checks of arguments
+
+* There is a warning if an argument does not exist, and if a value is not possible and the default is used. Before, both were silent. So `lenght=5` was not noticed, and an unknown `mamode` was an EMA.
+* `length=20.0` is the same as 20. Before, that was an error, another column name or the default, depending on the indicator.
+* `mamode`, `method`, `mode`, `season`, `src`, `timeframe`, `levels` and `anchor` can be in upper or lower case.
+* Lists can also be tuples or arrays, and 0 and 1 are accepted for `True` and `False`.
+* The math functions and performance measures follow the same rules.
+
+### Fixed
+
+* `df.ta` ignored the column given for `close` or `volume` in `ebsw`, `pvol`, `reflex`, `trendflex` and `vwma`.
+* `df.ta.adjusted` had no effect. Now it is the default column for `close`.
+* `vwap(anchor="4h")` stopped with an error, and `avwap` used one hour for "4h". Both accept multiples like "4h" and "2D".
+* `study("all")` includes `beta`, `correl`, `cyq`, `mavp` and `prs` if their column exists. Arguments of a study only go to the indicators that have them.
+* `offset` works for `pivots` and `pvr`.
+* `append=False` does not print the result, and `df.ta(version=True)` prints the version.
+* `cube`, `ifisher`, `percent_rank`, `remap` and `xsignals` return `None` without data, not an error.
+* The `category` of the results is the right one: volume for `pvo`, `vwap` and `vwma`, trend for `ttm_trend`, and transform for `ifisher`, `percent_rank` and `remap`.
+
+### Tests
+
+`tests/test_interface.py` checks the rules for all functions and methods. As before, other tests check that no default setting uses later bars.
+
 ## 0.6.4 - 2026-12-28
 
 An audit of the accuracy of all functions, of the use of later bars, and of the results with real data, which has missing bars, prices that do not move and wrong values. Some results change. If a model was trained with features of this library, calculate them again before you use it with this version. The [README](README.md#features-for-prediction-models) has a new section about such features.

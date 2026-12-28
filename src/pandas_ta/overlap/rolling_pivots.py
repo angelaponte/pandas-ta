@@ -3,10 +3,11 @@
 # with changes. See THIRD_PARTY_LICENSES.
 from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int
-from pandas_ta.utils import v_lowerbound, v_pos_default, v_series, v_str
+from pandas_ta.utils import v_choice, v_lowerbound, v_pos_default, v_series
 from pandas_ta.utils._arrays import divide
 from pandas_ta.utils._result import finish
 from .pivots import (
+    METHODS,
     pivot_camarilla,
     pivot_classic,
     pivot_demark,
@@ -69,7 +70,7 @@ def rolling_pivots(
     if open_ is None or high is None or low is None or close is None:
         return
 
-    method = v_str(method, "traditional").lower()
+    method = v_choice(method, "traditional", METHODS)
 
     # Calculate. The bars before the current one
     shift = gap + 1

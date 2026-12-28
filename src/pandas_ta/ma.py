@@ -18,6 +18,7 @@ from pandas_ta.overlap.tema import tema
 from pandas_ta.overlap.trima import trima
 from pandas_ta.overlap.vidya import vidya
 from pandas_ta.overlap.wma import wma
+from pandas_ta.utils._validate import AVERAGES, v_mamode
 
 
 
@@ -37,23 +38,16 @@ def ma(name: str = None, source: Series = None, **kwargs: DictLike) -> Series:
     Returns:
         (pd.Series): Selected MA
 
-    Esourceample:
+    Example:
         ```py linenums="0"
         ema8 = ta.ma("ema", df.close, length=8)
         sma50 = ta.ma("sma", df.close, length=50)
         pwma10 = ta.ma("pwma", df.close, length=10, asc=False)
         ```
     """
-    _mas = [
-        "dema", "ema", "fwma", "hma", "linreg", "midpoint", "pwma", "rma",
-        "sinwma", "sma", "ssf", "swma", "t3", "tema", "trima", "vidya", "wma"
-    ]
     if name is None and source is None:
-        return _mas
-    elif isinstance(name, str) and name.lower() in _mas:
-        name = name.lower()
-    else:  # "ema"
-        name = _mas[1]
+        return [*AVERAGES]
+    name = v_mamode(name, "ema")
 
     if   name == "dema": return dema(source, **kwargs)
     elif name == "fwma": return fwma(source, **kwargs)

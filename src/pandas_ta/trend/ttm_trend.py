@@ -65,7 +65,7 @@ def ttm_trend(
 
     # Name and Category
     tm_trend.name = f"TTM_TRND_{length}"
-    tm_trend.category = "momentum"
+    tm_trend.category = "trend"
 
     df = DataFrame({tm_trend.name: tm_trend}, index=close.index)
     df.name = f"TTMTREND_{length}"

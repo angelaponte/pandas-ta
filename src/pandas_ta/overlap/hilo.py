@@ -16,7 +16,7 @@ from pandas_ta.utils._result import finish
 def hilo(
     high: Series, low: Series, close: Series,
     high_length: Int = None, low_length: Int = None,
-    mamode: str = None, offset: Int = None, hold: bool = None,
+    mamode: str = None, offset: Int = None, *, hold: bool = None,
     **kwargs: DictLike
 ) -> DataFrame:
     """Gann HiLo Activator
