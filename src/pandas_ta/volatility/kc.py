@@ -34,12 +34,12 @@ def kc(
         close (pd.Series): ```close``` Series
         length (int): The period. Default: ```20```
         scalar (float): Band scalar. Default: ```2```
+        tr (bool): Use True Range calculation. Otherwise use ```high - low```
+            for range computation. Default: ```True```
         mamode (str): See ```help(ta.ma)```. Default: ```"ema"```
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
-        tr (bool): Use True Range calculation. Otherwise use ```high - low```
-            for range computation. Default: ```True```
         fillna (value): ```pd.DataFrame.fillna(value)```
 
     Returns:

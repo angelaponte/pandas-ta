@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
 from pandas import Series
 from pandas_ta._typing import DictLike, Int
-from pandas_ta.maps import Imports
 from pandas_ta.utils import v_offset, v_pos_default, v_series, v_talib
+from pandas_ta.utils._arrays import divide
+from pandas_ta.utils._inputs import has_talib
 
 
 
@@ -28,6 +29,8 @@ def willr(
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
+        min_periods (int): Number of values that a result needs.
+            Default: ```length```
         fillna (value): ```pd.DataFrame.fillna(value)```
 
     Returns:
@@ -51,14 +54,18 @@ def willr(
     offset = v_offset(offset)
 
     # Calculate
-    if Imports["talib"] and mode_tal and min_periods == length:
+    if has_talib(mode_tal, high, low, close, period=length) \
+        and min_periods == length:
         from talib import WILLR
         willr = WILLR(high, low, close, length)
     else:
         lowest_low = low.rolling(length, min_periods=min_periods).min()
         highest_high = high.rolling(length, min_periods=min_periods).max()
 
-        willr = 100 * ((close - lowest_low) / (highest_high - lowest_low) - 1)
+        willr = 100 * Series(
+            divide(close - highest_high, highest_high - lowest_low, 0),
+            index=close.index
+        )
 
     # Offset
     if offset != 0:

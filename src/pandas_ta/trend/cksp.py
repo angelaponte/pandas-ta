@@ -29,13 +29,18 @@ def cksp(
         * [multicharts](https://www.multicharts.com/discussion/viewtopic.php?t=48914)
 
     Parameters:
+        high (pd.Series): ```high``` Series
+        low (pd.Series): ```low``` Series
         close (pd.Series): ```close``` Series
-        p (int): ATR and first stop period; see Note.
-            Default: ```10``` for both modes
-        x (float): ATR scalar; see Note. Default: ```1``` or ```3```
-        q (int): Second stop period; see Note. Default: ```9``` or ```20```
-        tvmode (bool): Trading View mode. Default: ```True```
-        mamode (str): See ```help(ta.ma)```. Default: ```None```
+        p (int): ATR and first stop period. Default: ```10```
+        x (float): ATR scalar. Default: ```3```, or 1 with ```tvmode=True```
+        q (int): Second stop period. Default: ```20```, or 9 with
+            ```tvmode=True```
+        tvmode (bool): The defaults of Trading View if ```True```, or the ones
+            of the book if ```False```, see Note. Default: ```None```, the
+            numbers of the book and the average of Trading View
+        mamode (str): Average of the ATR. See ```help(ta.ma)```.
+            Default: ```"rma"```, or "sma" with ```tvmode=False```
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
@@ -51,7 +56,6 @@ def cksp(
     # Validate
     mode_tv = v_tradingview(tvmode)
     p = v_pos_default(p, 10)
-    # TODO: clean up x and q
     x = float(x) if isinstance(x, (float, int)) and x > 0 else 1 if tvmode is True else 3
     q = int(q) if isinstance(q, (float, int)) and q > 0 else 9 if tvmode is True else 20
     _length = p + q

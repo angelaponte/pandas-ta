@@ -6,9 +6,12 @@ from pandas import Series
 from pandas_ta._typing import DictLike, Int
 from pandas_ta.ma import ma
 from pandas_ta.utils import (
-    non_zero_range, v_drift, v_mamode, v_offset, v_pos_default, v_series
+    v_drift, v_mamode, v_offset, v_pos_default, v_series
 )
+from pandas_ta.utils._arrays import divide
+from pandas_ta.utils._inputs import skip_missing
 from pandas_ta.utils._result import finish
+from pandas_ta.utils._windows import rolling_sum
 
 
 @njit(cache=True)
@@ -29,6 +32,7 @@ def _first_valid(values):
     return int(present[0]) if present.size else None
 
 
+@skip_missing
 def kama(
     close: Series, length: Int = None, fast: Int = None, slow: Int = None,
     mamode: str = None, drift: Int = None,
@@ -83,12 +87,11 @@ def kama(
     if start_valid is None:
         return None
 
-    travel = non_zero_range(close, close.shift(length)).abs()
-    path = non_zero_range(close, close.shift(drift)).abs()
-    efficiency = travel / path.rolling(length).sum()
+    travel = close.diff(length).abs()
+    path = rolling_sum(close.diff(drift).abs(), length)
+    efficiency = divide(travel, path, 0)
     quickest, slowest = 2 / (fast + 1), 2 / (slow + 1)
     weight = (efficiency * (quickest - slowest) + slowest) ** 2
-    weight = weight.to_numpy()
 
     begin = max(warmup, start_valid + 1, _first_valid(weight) or 0)
     result = _adaptive_average(

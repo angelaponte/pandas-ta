@@ -93,3 +93,23 @@ The authors got these corrections as messages. Most of them are mistakes of vers
 * `aobv`: the lowest and highest OBV are calculated before the shift.
 * `rvi`: `scalar` has to be positive, and `close` is always checked.
 * `macd`: the signals are calculated before the shift, so they are shifted once.
+
+## Changes after an audit of the accuracy
+
+These changes were made in the files, by a session that knows them. The specifications
+stay as they were, so they describe the former results.
+
+* All averages that depend on their former value skip a missing bar, instead of having no
+  results from there on.
+* `mama`: starts at the first price instead of zero, and never uses TA Lib, which starts
+  with zero. The results of the first 32 bars are missing.
+* `vidya`: starts at the first price instead of zero, and always uses Chande's momentum
+  oscillator. The one of TA Lib is smoothed.
+* `macd`: both averages start at the same bar, as in TA Lib, and only they can come from
+  it.
+* `kama`, `cmo`, `tsv`, `vhm`: the sums and the deviations of a period have no rounding
+  errors of the bars before. Without a movement, `cmo` and the efficiency of `kama` are 0.
+* `squeeze`, `squeeze_pro`: no state as long as there are no bands.
+* `smc`: the range of a bar is `high - low`, without a tiny number added to it.
+* `thermo`: `long` and `short` are factors, so they can be below 1.
+* `ssf`: the note about later bars was wrong. It does not use them.

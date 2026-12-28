@@ -245,7 +245,10 @@ def kcp(
         return
     lower, middle, upper = channel.to_numpy().T
     result = np.full(valid.size, nan)
-    result[valid] = divide(c.to_numpy() - middle, (upper - lower) / 2)
+    width = (upper - lower) / 2
+    # Rounding errors are not a channel
+    width[width <= 1e-12 * np.abs(middle)] = 0.0
+    result[valid] = divide(c.to_numpy() - middle, width, 0)
 
     # Offset, Fill, Name and Category
     return finish(

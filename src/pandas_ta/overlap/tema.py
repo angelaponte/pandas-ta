@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 from pandas import Series
 from pandas_ta._typing import DictLike, Int
-from pandas_ta.maps import Imports
-from pandas_ta.utils import v_offset, v_pos_default, v_series, v_talib
+from pandas_ta.utils import v_bool, v_offset, v_pos_default, v_series, v_talib
+from pandas_ta.utils._inputs import has_talib
 from .ema import ema
 
 
@@ -25,8 +25,9 @@ def tema(
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
-        adjust (bool): Default: ```True```
+        adjust (bool): Default: ```False```
         presma (bool): If True, uses SMA for initial value.
+            Default: ```True```
         fillna (value): ```pd.DataFrame.fillna(value)```
 
     Returns:
@@ -46,7 +47,8 @@ def tema(
     _kwargs = {k: v for k, v in kwargs.items() if k not in ["fillna", "length"]}
 
     # Calculate
-    if Imports["talib"] and mode_tal:
+    if has_talib(mode_tal, close) and v_bool(kwargs.get("presma"), True) \
+        and not kwargs.get("adjust"):
         from talib import TEMA
         tema = TEMA(close, length)
     else:

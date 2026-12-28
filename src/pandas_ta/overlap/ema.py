@@ -1,9 +1,6 @@
 # -*- coding: utf-8 -*-
-from numpy import nan
-from numba import njit
 from pandas import Series
 from pandas_ta._typing import DictLike, Int
-from pandas_ta.maps import Imports
 from pandas_ta.utils import (
     v_bool,
     v_offset,
@@ -11,6 +8,9 @@ from pandas_ta.utils import (
     v_series,
     v_talib
 )
+from pandas_ta.utils._arrays import nb_ema
+from pandas_ta.utils._inputs import has_talib
+from pandas_ta.utils._windows import finite
 
 
 
@@ -55,21 +55,20 @@ def ema(
     adjust = kwargs.setdefault("adjust", False)
 
     # Calculate
-    if Imports["talib"] and mode_tal and length > 1 \
+    if has_talib(mode_tal, close) and length > 1 \
         and presma and not adjust:
         from talib import EMA
         ema = EMA(close, length)
+    elif adjust:
+        ema = close.ewm(span=length, adjust=True, ignore_na=True).mean()
+        ema = ema.where(close.notna())
     else:
-        if presma:  # TA Lib implementation
-            # Starts with the SMA of the first valid values
-            close = close.copy()
-            first = int(close.notna().to_numpy().argmax())
-            start = first + length - 1
-            sma_nth = close.iloc[first:start + 1].mean()
-            close.iloc[:start] = nan
-            if start < close.size:
-                close.iloc[start] = sma_nth
-        ema = close.ewm(span=length, adjust=adjust).mean()
+        # It starts with the average of the first values, or the first value
+        ema = nb_ema(
+            finite(close.to_numpy()), int(length) if presma else 1,
+            2 / (length + 1)
+        )
+        ema = Series(ema, index=close.index)
 
     # Offset
     if offset != 0:

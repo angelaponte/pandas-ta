@@ -6,6 +6,7 @@ from pandas import Series
 
 from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.utils import v_bool, v_offset, v_pos_default, v_series
+from pandas_ta.utils._inputs import skip_missing
 from pandas_ta.utils._result import finish
 
 from .ssf3 import all_pole, three_poles
@@ -23,6 +24,7 @@ def two_poles(prices, length, pi, sqrt2, average):
     return all_pole((1 - feedback.sum()) * drive, prices, feedback)
 
 
+@skip_missing
 def ssf(
     close: Series, length: Int = None, everget: bool = None,
     pi: IntFloat = None, sqrt2: IntFloat = None,
@@ -65,9 +67,6 @@ def ssf(
     Note:
         * For the exact constants use ```pi=np.pi``` and
             ```sqrt2=np.sqrt(2)```
-
-    Danger:
-        Possible Data Leak
     """
     length = v_pos_default(length, 20)
     close = v_series(close, length)

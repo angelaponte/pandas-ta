@@ -4,6 +4,7 @@ from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int, SeriesFrame
 from pandas_ta.utils import v_offset, v_pos_default, v_series
 from pandas_ta.utils._windows import nb_rolling_extreme
+from pandas_ta.utils._windows import rolling_sum as window_sum
 
 __all__ = [
     "add",
@@ -140,7 +141,7 @@ def rolling_sum(
     if close is None:
         return
 
-    result = close.rolling(length).sum()
+    result = window_sum(close, length)
     return _finish(result, f"SUM_{length}", offset, kwargs)
 
 

@@ -1,8 +1,11 @@
 # -*- coding: utf-8 -*-
 from numpy import arange, array, polyfit, std
-from pandas import DataFrame, DatetimeIndex, Series
+from pandas import DataFrame, Series
+from pandas.api.types import is_numeric_dtype
 from pandas_ta._typing import DictLike, Int, List
 from pandas_ta.utils import v_bool, v_list, v_lowerbound, v_offset, v_series
+from pandas_ta.utils._arrays import deviation, divide, sma
+from pandas_ta.utils._windows import nb_rolling_products
 
 
 
@@ -74,30 +77,37 @@ def tos_stdevall(
     if not all(i < j for i, j in zip(stds, stds[1:])):
         stds = stds[::-1]
 
-    ddof = int(ddof) if isinstance(ddof, int) and 0 <= ddof < length else 1
+    ddof = v_lowerbound(ddof, 0, 1, strict=False)
+    ddof = int(ddof) if ddof < length else 1
     offset = v_offset(offset)
 
     # Calculate
     src_index = close.index
+    X = src_index.to_numpy(dtype=float) if is_numeric_dtype(src_index) \
+        else arange(close.size, dtype=float)
     if lookahead:
-        X = src_index
-        if isinstance(src_index, DatetimeIndex):
-            X = arange(close.size)
-            close = array(close)
+        close = array(close)
         m, b = polyfit(X, close, 1)
         lr = Series(m * X + b, index=src_index)
         stdev = std(close, ddof=ddof)
     else:
         # The regression line at the last bar of each window
-        X = arange(close.size, dtype=float) \
-            if isinstance(src_index, DatetimeIndex) else src_index.astype(float)
         X = Series(X, index=src_index).where(close.notna())
         X -= X.min()
-        x = X.rolling(length, min_periods=min_periods)
-        y = close.rolling(length, min_periods=min_periods)
-        m = x.cov(close) / x.var()
-        lr = y.mean() + m * (X - x.mean())
-        stdev = y.std(ddof=ddof)
+        if min_periods is None:
+            x, y = X.to_numpy(), close.to_numpy()
+            m = divide(
+                nb_rolling_products(x, y, length),
+                nb_rolling_products(x, x, length)
+            )
+            lr = sma(y, length) + m * (x - sma(x, length))
+            stdev = deviation(y, length, ddof)
+        else:  # All of the values until each bar
+            x = X.rolling(length, min_periods=min_periods)
+            y = close.rolling(length, min_periods=min_periods)
+            m = x.cov(close) / x.var()
+            lr = y.mean() + m * (X - x.mean())
+            stdev = y.std(ddof=ddof)
 
     # Name and Category
     df = DataFrame({f"{_props}_LR": lr}, index=src_index)

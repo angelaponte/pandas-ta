@@ -4,16 +4,17 @@ from numpy import cos, exp, full, nan, pi, sin, sqrt
 from pandas import Series
 from pandas_ta._typing import DictLike, Int
 from pandas_ta.utils import v_bool, v_offset, v_pos_default, v_series
+from pandas_ta.utils._inputs import skip_missing
 
 
-@njit(cache=True, error_model="numpy")
+@njit(cache=True)
 def nb_ebsw(x, length, alpha1, c1, c2, c3):
     m = x.size
     result = full(m, nan)
-    result[length - 1] = 0.0
-    last_close = last_hp = 0.0
+    last_close, last_hp = x[0], 0.0
     f0 = f1 = 0.0  # The two prior filter values
-    for i in range(length, m):
+    # The filters need about length bars until their start does not matter
+    for i in range(1, m):
         # HighPass filter cyclic components whose periods are shorter than
         # Duration input
         hp = 0.5 * (1 + alpha1) * (x[i] - last_close) + alpha1 * last_hp
@@ -23,9 +24,13 @@ def nb_ebsw(x, length, alpha1, c1, c2, c3):
 
         # 3 Bar average of wave amplitude and power. Normalize the Average
         # Wave to Square Root of the Average Power
-        wave = (f0 + f1 + f2) / 3
-        power = (f0 * f0 + f1 * f1 + f2 * f2) / 3
-        result[i] = wave / sqrt(power)
+        # Divided by the largest one, since the square of a small wave is zero
+        if i >= length - 1:
+            size = max(abs(f0), abs(f1), abs(f2))
+            result[i] = 0.0
+            if size > 0:
+                a, b, c = f0 / size, f1 / size, f2 / size
+                result[i] = (a + b + c) / sqrt(3 * (a * a + b * b + c * c))
 
         # Update past values
         last_close, last_hp = x[i], hp
@@ -33,6 +38,7 @@ def nb_ebsw(x, length, alpha1, c1, c2, c3):
     return result
 
 
+@skip_missing
 def ebsw(
     close: Series, length: Int = None, bars: Int = None,
     initial_version: bool = None,
@@ -53,6 +59,8 @@ def ebsw(
         length (int): Max cycle/trend period. Values between ```40-48``` work
             as expected with minimum value: ```39```. Default: ```40```
         bars (int): Period of low pass filtering. Default: ```10```
+        initial_version (bool): The first version of this function, which
+            reacts faster. Default: ```False```
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:

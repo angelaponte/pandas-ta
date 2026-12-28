@@ -101,12 +101,12 @@ def test_the_first_bars_do_not_use_the_last_ones(prenan):
     t = np.arange(120)
     close = pd.Series(100 + 10 * np.sin(2 * np.pi * t / 33 + 1) + t)
     full = ta.ht_trendline(close, talib=False, prenan=prenan)
-    lines = ta.mama(close, talib=False)
+    lines = ta.mama(close, talib=False, prenan=3)
     for n in range(64 if prenan is None else 14, 70):
         part = ta.ht_trendline(close.iloc[:n], talib=False, prenan=prenan)
         np.testing.assert_allclose(part, full.iloc[:n])
     for n in range(4, 20):
-        np.testing.assert_allclose(ta.mama(close.iloc[:n], talib=False), lines.iloc[:n])
+        np.testing.assert_allclose(ta.mama(close.iloc[:n], talib=False, prenan=3), lines.iloc[:n])
 
 
 # Paths and custom indicators
@@ -258,10 +258,10 @@ def test_compiled_loops_stay_inside_of_the_arrays(tmp_path):
         "    ta.renko(x + 1, x, x, brick=size)",
         "    ta.cyq(x + 1, x, x, x / 500, step=size)",
         "for f in [lambda a, b: ta.pvi(a, b, 5), ta.sarext, ta.zigzag]:",
-        "    for a, b in [(x, x[:299]), (x, x[:50])]:",
-        "        try: f(a, b)",
-        "        except ValueError: print('refused')",
-        "        f(b, a)",
+        "    for y in [x[:299], x[:50]]:",
+        "        for a, b in [(x, y), (y, x)]:",
+        "            try: f(a, b)",
+        "            except ValueError: print('refused')",
         "try: ta.nb_shift(x.to_numpy(), 1); ta.nb_pvi",
         "except AttributeError: pass",
         "from pandas_ta.volume.pvi import nb_pvi",
@@ -275,7 +275,7 @@ def test_compiled_loops_stay_inside_of_the_arrays(tmp_path):
         [sys.executable, "-c", code], capture_output=True, text=True, env=environment
     )
     assert result.returncode == 0, result.stderr[-2000:]
-    assert result.stdout.count("refused") == 6
+    assert result.stdout.count("refused") == 12
     assert "checked" in result.stdout  # The check of Numba is on
 
 
@@ -288,7 +288,7 @@ def test_vidya_with_a_negative_drift(study):
         "df = pd.DataFrame({y: x for y in ['open', 'high', 'low', 'close', 'volume']})",
         "for n in [-10**9, *range(-6200, -6000)]:",
         "    df.ta.study(ta.Study('x', [{'kind': 'vidya', 'drift': n}]), cores=0)"
-        if study else "    assert ta.vidya(df.close, drift=n) is None",
+        if study else "    assert ta.vidya(df.close, drift=n).equals(ta.vidya(df.close))",
         "print('alive')",
     ])
     result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
@@ -298,11 +298,12 @@ def test_vidya_with_a_negative_drift(study):
 def test_vidya_drift():
     close = prices()[0]
     for drift in [3, -3]:
-        change = close.diff(drift)
+        # A negative one would use later prices, so it is the default
+        change = close.diff(max(drift, 1))
         ratio = (change.rolling(9).sum() / change.abs().rolling(9).sum()).abs()
         value, expected = 0.0, []
         for x, y in zip(close, ratio):
-            value = value if np.isnan(y) else value + 0.2 * y * (x - value)
+            value = x if np.isnan(y) else value + 0.2 * y * (x - value)
             expected.append(np.nan if np.isnan(y) else value)
         result = ta.vidya(close, 9, drift=drift)
         np.testing.assert_allclose(result, expected, rtol=1e-9)

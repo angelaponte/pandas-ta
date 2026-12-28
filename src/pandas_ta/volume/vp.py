@@ -27,15 +27,17 @@ def vp(
     Parameters:
         close (pd.Series): ```close``` Series
         volume (pd.Series): ```volume``` Series
-        width (int): Source distrubution count. Default: ```10```
-        sort (value): Sort ```close``` before splitting into ranges.
+        width (int): Source distribution count. Default: ```10```
+        sort (bool): Sort ```close``` before splitting into ranges.
             Default: ```False```
 
     Other Parameters:
         fillna (value): ```pd.DataFrame.fillna(value)```
 
     Returns:
-        (pd.DataFrame): 5 columns
+        (pd.DataFrame): 7 columns: the lowest, average and highest price of
+            each range, the volume of the bars with a rising, falling and
+            equal price, and all of the volume
 
     Note:
         * By default, sorts by date index or chronological.
@@ -59,11 +61,11 @@ def vp(
 
     # Calculate
     signed_price = signed_series(close, 1)
-    pos_volume = volume * signed_price[signed_price > 0]
+    pos_volume = volume.where(signed_price > 0)
     pos_volume.name = volume.name
-    neg_volume = -volume * signed_price[signed_price < 0]
+    neg_volume = volume.where(signed_price < 0)
     neg_volume.name = volume.name
-    neut_volume = volume + signed_price[signed_price == 0]
+    neut_volume = volume.where(signed_price == 0)
     neut_volume.name = volume.name
     vp = concat([close, pos_volume, neg_volume, neut_volume], axis=1)
 
@@ -119,7 +121,8 @@ def vp(
 
         vpdf = DataFrame(result)
 
-    vpdf[total_volume_col] = vpdf[pos_volume_col] + vpdf[neg_volume_col]
+    vpdf[total_volume_col] = vpdf[pos_volume_col] + vpdf[neg_volume_col] \
+        + vpdf[neut_volume_col]
 
     # Fill
     if "fillna" in kwargs:

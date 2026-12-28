@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 from pandas import Series
 from pandas_ta._typing import DictLike, Int
-from pandas_ta.overlap import sma
 from pandas_ta.utils import v_offset, v_pos_default, v_series
+from pandas_ta.utils._windows import rolling_sum
 
 
 
@@ -40,8 +40,8 @@ def vwma(
     offset = v_offset(offset)
 
     # Calculate
-    pv = close * volume
-    vwma = sma(close=pv, length=length) / sma(close=volume, length=length)
+    total = rolling_sum(volume, length)
+    vwma = rolling_sum(close * volume, length) / total.where(total != 0)
 
     # Offset
     if offset != 0:

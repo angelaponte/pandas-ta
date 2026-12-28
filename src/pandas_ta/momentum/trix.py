@@ -10,6 +10,7 @@ from pandas_ta.utils import (
     v_scalar,
     v_series
 )
+from pandas_ta.utils._windows import rolling_sum
 
 
 
@@ -27,7 +28,7 @@ def trix(
 
     Parameters:
         close (pd.Series): ```close``` Series
-        length (int): The period. Default: ```18```
+        length (int): The period. Default: ```30```
         signal (int): Signal period. Default: ```9```
         scalar (float): Scalar. Default: ```100```
         drift (int): Difference amount. Default: ```1```
@@ -37,7 +38,7 @@ def trix(
         fillna (value): ```pd.DataFrame.fillna(value)```
 
     Returns:
-        (pd.Series): 1 column
+        (pd.DataFrame): 2 columns
     """
     # Validate
     length = v_pos_default(length, 30)
@@ -70,8 +71,9 @@ def trix(
     if all(isnan(ema3)):
         return  # Emergency Break
 
-    trix = scalar * ema3.pct_change(drift)
-    trix_signal = trix.rolling(signal).mean()
+    previous = ema3.shift(drift)
+    trix = scalar * (ema3 - previous) / previous.where(previous != 0)
+    trix_signal = rolling_sum(trix, signal) / signal
 
     # Offset
     if offset != 0:

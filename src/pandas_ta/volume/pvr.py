@@ -41,15 +41,12 @@ def pvr(
         return
 
     # Calculate
-    close_diff = close.diff(drift).fillna(0)
-    volume_diff = volume.diff(drift).fillna(0)
-
+    close_diff, volume_diff = close.diff(drift), volume.diff(drift)
     pvr = Series(nan, index=close.index)
-
-    pvr.loc[(close_diff >= 0) & (volume_diff >= 0)] = 1
-    pvr.loc[(close_diff >= 0) & (volume_diff < 0)] = 2
-    pvr.loc[(close_diff < 0) & (volume_diff >= 0)] = 4
-    pvr.loc[(close_diff < 0) & (volume_diff < 0)] = 3
+    pvr[(close_diff >= 0) & (volume_diff >= 0)] = 1
+    pvr[(close_diff >= 0) & (volume_diff < 0)] = 2
+    pvr[(close_diff < 0) & (volume_diff >= 0)] = 4
+    pvr[(close_diff < 0) & (volume_diff < 0)] = 3
 
     # Name and Category
     pvr.name = f"PVR"

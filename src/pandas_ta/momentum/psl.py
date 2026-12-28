@@ -1,15 +1,14 @@
 # -*- coding: utf-8 -*-
-from numpy import sign
 from pandas import Series
 from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.utils import (
-    nb_idiff,
     v_drift,
     v_offset,
     v_pos_default,
     v_scalar,
     v_series
 )
+from pandas_ta.utils._windows import rolling_sum
 
 
 
@@ -55,14 +54,13 @@ def psl(
     # Calculate
     if open_ is not None:
         open_ = v_series(open_)
-        diff = sign(close - open_)
+        diff = close - open_
     else:
-        diff = sign(close.diff(drift))
+        diff = close.diff(drift)
 
-    diff.fillna(0, inplace=True)
-    diff[diff <= 0] = 0  # Set negative values to zero
-
-    psl = scalar * diff.rolling(length).sum() / length
+    # Part of the bars where the price rises. It needs all of the changes.
+    rising = (diff > 0).astype(float).where(diff.notna())
+    psl = scalar * rolling_sum(rising, length) / length
 
     # Offset
     if offset != 0:

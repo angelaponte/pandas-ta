@@ -43,9 +43,9 @@ __all__ = [
     "v_str",
     "v_talib",
     "v_tradingview",
-    "v_upperbound"
+    "v_upperbound",
+    "v_weight"
 ]
-
 
 
 def v_ascending(var: bool) -> bool:
@@ -76,8 +76,8 @@ def v_datetime_ordered(df: SeriesFrame) -> bool:
 
 
 def v_drift(var: Int) -> Int:
-    """Defaults to 1"""
-    return partial(v_int, default=1, ne=0)(var=var)
+    """Defaults to 1. A negative one would compare with later bars."""
+    return max(v_int(var, default=1), 1)
 
 
 def v_float(
@@ -188,6 +188,13 @@ def v_pos_default(
 ) -> IntFloat:
     return partial(v_lowerbound, bound=0) \
         (var=var, default=default, strict=strict, complement=complement)
+
+
+def v_weight(var: IntFloat, default: IntFloat) -> IntFloat:
+    """The weight of a value in an average: greater than ```0``` and not
+    greater than ```1```, or the default"""
+    weight = v_pos_default(var, default)
+    return weight if weight <= 1 else default
 
 
 def v_scalar(var: IntFloat, default: Optional[IntFloat] = 1) -> Float:

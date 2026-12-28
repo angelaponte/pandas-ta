@@ -2,11 +2,12 @@
 from pandas import Series
 from pandas_ta._typing import DictLike, Int
 from pandas_ta.cycle._hilbert import hilbert
-from pandas_ta.maps import Imports
 from pandas_ta.utils import v_offset, v_series, v_talib
+from pandas_ta.utils._inputs import has_talib, skip_missing
 
 
 
+@skip_missing
 def ht_dcphase(
     close: Series,
     talib: bool = None, offset: Int = None, **kwargs: DictLike
@@ -29,6 +30,10 @@ def ht_dcphase(
 
     Returns:
         (pd.Series): 1 column
+
+    Note:
+        There is no cycle if the price does not move, for example during a
+        halt. Then the result depends on rounding errors.
     """
     # Validate
     close = v_series(close, 2)
@@ -40,7 +45,7 @@ def ht_dcphase(
     offset = v_offset(offset)
 
     # Calculate
-    if Imports["talib"] and mode_tal:
+    if has_talib(mode_tal, close):
         from talib import HT_DCPHASE
         phase = HT_DCPHASE(close)
     else:

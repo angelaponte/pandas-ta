@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
 from pandas import Series
-from pandas_ta._typing import Array, DictLike, Int
-from pandas_ta.maps import Imports
+from pandas_ta._typing import DictLike, Int
 from pandas_ta.utils import (
     nb_idiff,
     v_offset,
@@ -9,6 +8,7 @@ from pandas_ta.utils import (
     v_series,
     v_talib
 )
+from pandas_ta.utils._inputs import has_talib
 
 
 
@@ -30,7 +30,7 @@ def mom(
 
     Parameters:
         close (pd.Series): ```close``` Series
-        length (int): The period. Default: ```1```
+        length (int): The period. Default: ```10```
         talib (bool): If installed, use TA Lib. Default: ```True```
         offset (int): Post shift. Default: ```0```
 
@@ -51,7 +51,7 @@ def mom(
     offset = v_offset(offset)
 
     # Calculate
-    if Imports["talib"] and mode_tal:
+    if has_talib(mode_tal, close):
         from talib import MOM
         mom = MOM(close, length)
     else:

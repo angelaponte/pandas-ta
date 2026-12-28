@@ -1,11 +1,12 @@
 # -*- coding: utf-8 -*-
 from pandas import Series
 from pandas_ta._typing import DictLike, Int
-from pandas_ta.maps import Imports
 from pandas_ta.utils import signed_series, v_offset, v_series, v_talib
+from pandas_ta.utils._inputs import has_talib, skip_missing
 
 
 
+@skip_missing
 def obv(
     close: Series, volume: Series, talib: bool = None,
     offset: Int = None, **kwargs: DictLike
@@ -43,7 +44,7 @@ def obv(
     offset = v_offset(offset)
 
     # Calculate
-    if Imports["talib"] and mode_tal:
+    if has_talib(mode_tal, close, volume):
         from talib import OBV
         obv = OBV(close, volume)
     else:

@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
 from pandas import DataFrame, concat, Series
 from pandas_ta._typing import DictLike, Int, IntFloat
-from pandas_ta.maps import Imports
 from pandas_ta.ma import ma
 from pandas_ta.utils import (
     signals,
@@ -10,9 +9,9 @@ from pandas_ta.utils import (
     v_offset,
     v_pos_default,
     v_scalar,
-    v_series,
-    v_talib
+    v_series
 )
+from pandas_ta.utils._arrays import nb_wilder_rsi
 
 
 
@@ -34,21 +33,23 @@ def rsi(
         length (int): The period. Default: ```14```
         scalar (float): Scalar. Default: ```100```
         mamode (str): See ```help(ta.ma)```. Default: ```"rma"```
-        talib (bool): If installed, use TA Lib. Default: ```True```
+        talib (bool): No effect. The results are the ones of TA Lib.
         drift (int): Difference amount. Default: ```1```
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
+        signal_indicators (bool): Add the columns of ```signals()```. The
+            other arguments of it are accepted too. Default: ```False```
+        xa (float): Above this value is a signal. Default: ```80```
+        xb (float): Below this value is a signal. Default: ```20```
         fillna (value): ```pd.DataFrame.fillna(value)```
 
     Returns:
-        (pd.Series): 1 column
+        (pd.Series): 1 column, or a DataFrame with ```signal_indicators```
 
-    Warning:
-        TA-Lib Correlation: ```np.float64(0.9289853267851295)```
-
-    Tip:
-        Corrective contributions welcome!
+    Note:
+        It is ```50``` until the price changes for the first time, and TA Lib's
+        is ```0```.
     """
     # Validate
     length = v_pos_default(length, 14)
@@ -59,27 +60,23 @@ def rsi(
 
     scalar = v_scalar(scalar, 100)
     mamode = v_mamode(mamode, "rma")
-    mode_tal = v_talib(talib)
     drift = v_drift(drift)
     offset = v_offset(offset)
 
     # Calculate
-    if Imports["talib"] and mode_tal and mamode == "rma" and drift == 1:
-        from talib import RSI
-        rsi = 0.01 * scalar * RSI(close, length)
+    change = close.diff(drift)
+    if mamode == "rma":
+        rsi = nb_wilder_rsi(change.to_numpy(), int(length))
+        rsi = Series(0.01 * scalar * rsi, index=close.index)
     else:
-        negative = close.diff(drift)
-        positive = negative.copy()
-
-        positive[positive < 0] = 0  # Make negatives 0 for the positive series
-        negative[negative > 0] = 0  # Make positives 0 for the negative series
-
-        positive_avg = ma(mamode, positive, length=length, talib=mode_tal)
-        negative_avg = ma(mamode, negative, length=length, talib=mode_tal)
-        if positive_avg is None or negative_avg is None:
+        # Without TA Lib, whose sums are not exactly zero without any change
+        gain = ma(mamode, change.clip(lower=0), length=length, talib=False)
+        loss = ma(mamode, -change.clip(upper=0), length=length, talib=False)
+        if gain is None or loss is None:
             return  # Not enough data
 
-        rsi = scalar * positive_avg / (positive_avg + negative_avg.abs())
+        total = gain + loss
+        rsi = scalar * (gain / total.where(total != 0)).mask(total == 0, 0.5)
 
     # Offset. The signals shift their own result
     unshifted = rsi

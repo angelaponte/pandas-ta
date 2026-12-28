@@ -4,12 +4,13 @@ from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int
 from pandas_ta.overlap import swma
 from pandas_ta.utils import (
-    non_zero_range,
     v_bool,
     v_offset,
     v_pos_default,
     v_series
 )
+from pandas_ta.utils._arrays import divide
+from pandas_ta.utils._windows import rolling_sum
 
 
 
@@ -59,15 +60,10 @@ def rvgi(
     offset = v_offset(offset)
 
     # Calculate
-    high_low_range = non_zero_range(high, low)
-    close_open_range = non_zero_range(close, open_)
-
-    numerator = swma(close_open_range, length=swma_length) \
-        .rolling(length).sum()
-    denominator = swma(high_low_range, length=swma_length) \
-        .rolling(length).sum()
-
-    rvgi = numerator / denominator
+    numerator = rolling_sum(swma(close - open_, length=swma_length), length)
+    denominator = rolling_sum(swma(high - low, length=swma_length), length)
+    # Without a range there is no direction either
+    rvgi = Series(divide(numerator, denominator, 0), index=close.index)
     signal = swma(rvgi, length=swma_length)
 
     if all(isnan(signal.to_numpy())):

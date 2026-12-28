@@ -3,6 +3,7 @@ from numpy import sqrt
 from pandas import Series
 from pandas_ta._typing import DictLike, Int
 from pandas_ta.utils import v_lowerbound, v_offset, v_series
+from .stdev import stdev
 
 
 
@@ -34,11 +35,10 @@ def stderr(
     if close is None:
         return
 
-    ddof = int(ddof) if isinstance(ddof, int) and 0 <= ddof < length else 1
     offset = v_offset(offset)
 
     # Calculate
-    stderr = close.rolling(length).std(ddof=ddof) / sqrt(length)
+    stderr = stdev(close, length=length, ddof=ddof) / sqrt(length)
 
     # Offset
     if offset != 0:

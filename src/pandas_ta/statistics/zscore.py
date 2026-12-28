@@ -22,10 +22,11 @@ def zscore(
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
+        ddof (int): Delta Degrees of Freedom. Default: ```1```
         fillna (value): ```pd.DataFrame.fillna(value)```
 
     Returns:
-        (pd.Series): 1 column
+        (pd.Series): 1 column. It is zero if all values are equal
     """
     # Validate
     length = v_lowerbound(length, 1, 30)
@@ -41,9 +42,9 @@ def zscore(
     _kwargs = {k: v for k, v in kwargs.items() if k not in ["fillna", "length"]}
 
     # Calculate
-    std *= stdev(close=close, length=length, **_kwargs)
+    deviation = std * stdev(close=close, length=length, **_kwargs)
     mean = sma(close=close, length=length, **_kwargs)
-    zscore = (close - mean) / std
+    zscore = ((close - mean) / deviation).mask(deviation == 0, 0.0)
 
     # Offset
     if offset != 0:

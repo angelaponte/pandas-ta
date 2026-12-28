@@ -39,7 +39,7 @@ pip install --upgrade git+https://github.com/angelaponte/pandas-ta.git
 ```
 
 > [!IMPORTANT]
-> Version 0.5.1 corrects many calculations, so some indicators return other values than version 0.4. See [Results that change](CHANGELOG.md#results-that-change). Version 0.5.2 changes some default settings, so that they are suitable for backtests. See [Backtesting](#backtesting).
+> Versions [0.6.4](CHANGELOG.md#064---2026-12-28) and [0.5.1](CHANGELOG.md#results-that-change) correct many calculations, so some indicators return other values than before. If you have trained models, stored results or tuned thresholds, calculate them again. Version 0.5.2 changes some default settings, so that they are suitable for backtests. See [Backtesting](#backtesting).
 
 To work on the source code, clone the repository and install it in editable mode with the development tools:
 
@@ -49,7 +49,7 @@ cd pandas-ta
 pip install -e ".[dev]"
 ```
 
-[TA Lib](https://ta-lib.org) is optional. If it is installed, many indicators and the candlestick patterns use it, unless `talib=False`:
+[TA Lib](https://ta-lib.org) is optional. If it is installed, many indicators and the candlestick patterns use it, unless `talib=False`. The results are the same:
 
 ```bash
 pip install TA-Lib
@@ -80,7 +80,7 @@ help(ta.macd)                             # Arguments and results
 df.ta.indicators()                        # List of the indicators
 ```
 
-All of them are in the [list of indicators](INDICATORS.md). An indicator returns `None` if there is not enough data.
+All of them are in the [list of indicators](INDICATORS.md). An indicator returns `None` if there is not enough data, also with `df.ta`.
 
 Many indicators accept these arguments:
 
@@ -110,7 +110,19 @@ These settings use later bars. They are useful for charts, but not for a backtes
 | `tos_stdevall` | `lookahead=True` | One straight channel through all bars |
 | `zigzag` | `backtest=False` | Each swing on the bar of its high or low, before it is confirmed |
 
-A negative `offset` also moves later values to earlier bars. The [`"classic"` defaults](#compatibility-with-pandas-ta-classic) include some of these settings. `vp` and the performance measures, like `ta.sharpe_ratio()`, summarize all of the data that you pass.
+A negative `offset` or `trade_offset` also moves later values to earlier bars. The [`"classic"` defaults](#compatibility-with-pandas-ta-classic) include some of these settings. `vp`, `footprint` and the performance measures, like `ta.sharpe_ratio()`, summarize all of the data that you pass.
+
+### Features for prediction models
+
+With the default settings, the results have no information about later bars, so they can be the features of a model. The [tests](tests/test_look_ahead.py) compare the results of all indicators with those of less data. These points depend on your data:
+
+* **Order.** The first row has to be the oldest bar. If the dates have another order, indicators would use later bars, so there is a warning.
+* **Several symbols.** Calculate each one by itself, for example with `df.groupby("symbol")["close"].transform(ta.rsi)`. Otherwise the first results of a symbol depend on the symbol before it.
+* **First bars.** Results are missing while there are not enough bars, but conditions and patterns are `0` then. After that, recursive averages, like the ones of `ema`, `rsi` and `atr`, still depend on the first bars for a while. Leave out the beginning, about five times the period.
+* **Missing bars.** A window with a missing value has no result, and a recursive average continues after it. Infinite values are missing values. If the arguments have different dates, their values are combined by date.
+* **All of the bars.** The level of these indicators depends on every bar since the first one, so it is another one if the data starts later. Use their changes, or always start with the same bar: `ad`, `ad_line`, `aobv`, `asi`, `avwap`, `cfi`, `cumsum`, `cvd`, `cyq`, `ifisher`, `kalman_hedge`, `maxindex`, `mcclellan`, `minindex`, `minmaxindex`, `nvi`, `obv`, `oi_flow`, `pressure`, `pvi`, `pvt`, `recovery`, `renko_stop`, `rsi_anchored`, `seasonal`, `seasonal_volume`, `sobv`, `step_stop`, `td_dwave`, `tos_stdevall`, `turn_of_month`, `tvi`, `vegas`, `vpin`, `wad` and `wobv`.
+* **Wrong prices.** A single price that is much too high or too low matters for a long time in `atr_ratchet`, `correction`, `dd_duration`, `decay`, `drawdown`, `mcgd`, `running_dd` and `yoyo`, and forever in the ones above.
+* **New versions.** Corrections can change results, see the [changelog](CHANGELOG.md). Calculate the features for training and for predictions with the same version.
 
 ### Polars
 

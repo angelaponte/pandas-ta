@@ -3,6 +3,7 @@ from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.overlap import ema
 from pandas_ta.utils import v_pos_default, v_series, v_talib
+from pandas_ta.utils._arrays import divide
 from pandas_ta.utils._result import finish
 from pandas_ta.volatility.atr import atr
 
@@ -65,8 +66,12 @@ def macdv(
         return  # Not enough data
 
     # Without any movement of the price it is neutral
-    macdv = scalar * (fast_ma - slow_ma) / atr_.where(atr_ != 0)
-    macdv = macdv.mask(atr_ == 0, 0.0)
+    difference = fast_ma - slow_ma
+    # Rounding errors are not a difference
+    equal = difference.abs() <= 1e-12 * slow_ma.abs()
+    macdv = scalar * Series(
+        divide(difference.mask(equal, 0.0), atr_, 0), index=close.index
+    )
     average = ema(macdv, length=signal, talib=mode_tal)
     if average is None:
         return  # Not enough data

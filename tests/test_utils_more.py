@@ -198,7 +198,7 @@ def test_ifisher_values(amp):
 def test_percent_rank():
     x = Series([100, 80, 75, 123, 140, 80, 70, 40, 100, 120])
     np.testing.assert_allclose(ta.percent_rank(x, 3), [
-        nan, nan, nan, 66.666667, 66.666667, 0, 33.333333, 0, 100, 66.666667
+        nan, nan, nan, nan, 66.666667, 0, 33.333333, 0, 100, 66.666667
     ], rtol=1e-6)
 
 

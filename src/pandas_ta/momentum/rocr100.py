@@ -37,7 +37,8 @@ def rocr100(
     offset = v_offset(offset)
 
     # Calculate
-    rocr100 = 100 * close / close.shift(length)
+    previous = close.shift(length)
+    rocr100 = 100 * close / previous.where(previous != 0)
 
     # Offset
     if offset != 0:

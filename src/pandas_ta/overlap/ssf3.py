@@ -7,6 +7,7 @@ from pandas import Series
 
 from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.utils import v_offset, v_pos_default, v_series
+from pandas_ta.utils._inputs import skip_missing
 from pandas_ta.utils._result import finish
 
 
@@ -37,6 +38,7 @@ def three_poles(prices, length, pi, sqrt3):
     return all_pole(gain * prices, prices, feedback)
 
 
+@skip_missing
 def ssf3(
     close: Series, length: Int = None,
     pi: IntFloat = None, sqrt3: IntFloat = None,

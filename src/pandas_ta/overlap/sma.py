@@ -1,14 +1,12 @@
 # -*- coding: utf-8 -*-
 from pandas import Series
-from pandas_ta._typing import Array, DictLike, Int
-from pandas_ta.maps import Imports
+from pandas_ta._typing import DictLike, Int
 from pandas_ta.utils import (
     v_offset,
     v_pos_default,
-    v_series,
-    v_talib
+    v_series
 )
-from pandas_ta.utils._windows import nb_rolling_mean
+from pandas_ta.utils._windows import nb_rolling_mean, rolling_moments
 
 
 def sma(
@@ -26,12 +24,13 @@ def sma(
     Parameters:
         close (pd.Series): ```close``` Series
         length (int): The period. Default: ```10```
-        talib (bool): If installed, use TA Lib. Default: ```True```
+        talib (bool): It has no effect. The sums of TA Lib keep the rounding
+            errors of all the bars before. Default: ```True```
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
-        adjust (bool): Adjust the values. Default: ```True```
-        presma (bool): If True, uses SMA for initial value.
+        min_periods (int): Number of values that a result needs.
+            Default: ```length```
         fillna (value): ```pd.DataFrame.fillna(value)```
 
     Returns:
@@ -48,16 +47,12 @@ def sma(
     if close is None:
         return
 
-    mode_tal = v_talib(talib)
     offset = v_offset(offset)
 
     # Calculate
-    if Imports["talib"] and mode_tal and length > 1 \
-        and min_periods == length:
-        from talib import SMA
-        sma = SMA(close, length)
-    elif min_periods != length:
-        sma = close.rolling(length, min_periods=min_periods).mean()
+    if min_periods != length:
+        sma = rolling_moments(close, length, min_periods)[1]
+        sma = Series(sma, index=close.index)
     else:
         np_close = close.to_numpy()
         sma = nb_rolling_mean(np_close, length, False)

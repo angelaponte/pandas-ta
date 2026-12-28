@@ -93,7 +93,7 @@ def renko(
         low (pd.Series): ```low``` Series
         close (pd.Series): ```close``` Series
         volume (pd.Series): Optional ```volume``` Series. Default: ```None```
-        brick (float): Size of the bricks. Default: the last ```atr```
+        brick (float): Size of the bricks. Default: the first ```atr```
         length (int): Period of the ```atr```. Default: ```14```
         wicks (bool): Use the high and the low to complete bricks, instead of
             the close. Default: ```False```
@@ -112,9 +112,11 @@ def renko(
         It is not a Time ```Series``` with the index of the DataFrame, so it
         can not be appended to it.
 
-    Danger: Possible Data Leak
-        The default size depends on the last bar. Select a ```brick``` for a
-        backtest.
+    Note:
+        With the default size, the chart starts at the bar where the first
+        ```atr``` is known, and later bars do not change the bricks. For a
+        chart of the recent prices, ```ta.atr(high, low, close).iloc[-1]``` is
+        a better size, but do not use that one in a backtest.
     """
     # Validate
     length = v_pos_default(length, 14)
@@ -135,11 +137,12 @@ def renko(
     if brick <= 0:
         from pandas_ta.volatility.atr import atr  # Volatility uses overlap
         average = atr(high, low, close, length=length)
-        if average is None:
+        if average is None or not (average > 0).any():
             return
-        brick = average.iloc[-1]
-        if not brick > 0:
-            return
+        begin = int((average > 0).to_numpy().argmax())
+        brick = average.iloc[begin]
+        high, low, close = (x.iloc[begin:] for x in (high, low, close))
+        volume = None if volume is None else volume.iloc[begin:]
     brick = float(brick)
     if not isfinite(brick):
         return

@@ -3,7 +3,7 @@ from math import ceil
 
 from pandas import Series
 from pandas_ta._typing import DictLike, Int, IntFloat
-from pandas_ta.utils import v_offset, v_pos_default, v_series
+from pandas_ta.utils import v_lowerbound, v_offset, v_pos_default, v_series
 from pandas_ta.utils._arrays import quantile as rolling_quantile
 from pandas_ta.utils._windows import finite
 
@@ -27,6 +27,8 @@ def quantile(
             PERCENTILE of TA Lib. Default: ```"linear"```
 
     Other Parameters:
+        min_periods (int): Number of values that a result needs.
+            Default: ```length```
         fillna (value): ```pd.DataFrame.fillna(value)```
 
     Returns:
@@ -43,7 +45,8 @@ def quantile(
     if close is None:
         return
 
-    q = float(q) if isinstance(q, float) and 0 < q < 1 else 0.5
+    q = float(v_lowerbound(q, 0, 0.5, strict=False))
+    q = q if q <= 1 else 0.5
     offset = v_offset(offset)
 
     # Calculate

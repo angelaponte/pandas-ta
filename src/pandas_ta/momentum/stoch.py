@@ -1,12 +1,9 @@
 # -*- coding: utf-8 -*-
+from functools import partial
 from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int
 from pandas_ta.ma import ma
-from pandas_ta.maps import Imports
 from pandas_ta.utils import (
-    has_tal_ma,
-    non_zero_range,
-    tal_ma,
     v_bool,
     v_mamode,
     v_offset,
@@ -14,6 +11,8 @@ from pandas_ta.utils import (
     v_series,
     v_talib
 )
+from pandas_ta.utils._arrays import divide, highest, lowest
+from pandas_ta.utils._inputs import from_first
 
 
 
@@ -40,7 +39,8 @@ def stoch(
         d (int): The Slow %D period. Default: ```3```
         smooth_k (int): The Slow %K period. Default: ```3```
         mamode (str): See ```help(ta.ma)```. Default: ```"sma"```
-        talib (bool): If installed, use TA Lib. Default: ```True```
+        talib (bool): If installed, use TA Lib for the averages.
+            Default: ```True```
         histogram (bool): Include the difference of the lines.
             Default: ```True```
         offset (int): Post shift. Default: ```0```
@@ -69,34 +69,21 @@ def stoch(
     offset = v_offset(offset)
 
     # Calculate
-    if Imports["talib"] and mode_tal and smooth_k > 2 \
-        and has_tal_ma(mamode):
-        from talib import STOCH
-        stoch_ = STOCH(
-            high, low, close, k, smooth_k, tal_ma(mamode), d, tal_ma(mamode)
-        )
-        stoch_k, stoch_d = stoch_[0], stoch_[1]
-    else:
-        ll = low.rolling(k).min()
-        hh = high.rolling(k).max()
+    ll = lowest(low.to_numpy(), k)
+    hh = highest(high.to_numpy(), k)
 
-        stoch = 100 * (close - ll) / non_zero_range(hh, ll)
-
-        if stoch is None: return
-
-        stoch_fvi = stoch.loc[stoch.first_valid_index():, ]
-        if smooth_k == 1:
-            stoch_k = stoch
-        else:
-            stoch_k = ma(mamode, stoch_fvi, length=smooth_k)
-            if stoch_k is None:
-                return  # Not enough data
-
-        stochk_fvi = stoch_k.loc[stoch_k.first_valid_index():, ]
-        stoch_d = ma(mamode, stochk_fvi, length=d)
-        if stoch_d is None:
+    # As in TA Lib, it is zero without any range
+    stoch_k = 100 * divide(close.to_numpy() - ll, hh - ll, 0)
+    stoch_k = Series(stoch_k, index=close.index)
+    average = partial(ma, mamode, talib=mode_tal)
+    if smooth_k > 1:
+        stoch_k = from_first(average, stoch_k, length=smooth_k)
+        if stoch_k is None:
             return  # Not enough data
-
+    # TA Lib does not show the first line until there is a second one
+    stoch_d = from_first(average, stoch_k, length=d)
+    if stoch_d is None:
+        return  # Not enough data
     stoch_h = stoch_k - stoch_d  # Histogram
 
     # Offset

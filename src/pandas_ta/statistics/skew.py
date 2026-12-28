@@ -1,7 +1,11 @@
 # -*- coding: utf-8 -*-
+from numpy import nan, sqrt
 from pandas import Series
 from pandas_ta._typing import DictLike, Int
-from pandas_ta.utils import v_offset, v_pos_default, v_series
+from pandas_ta.utils import v_pos_default, v_series
+from pandas_ta.utils._arrays import divide
+from pandas_ta.utils._result import finish
+from pandas_ta.utils._windows import rolling_moments
 
 
 
@@ -19,13 +23,12 @@ def skew(
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
+        min_periods (int): Number of values that a result needs.
+            Default: ```length```
         fillna (value): ```pd.DataFrame.fillna(value)```
 
     Returns:
-        (pd.Series): 1 column
-
-    Danger:
-        Possible Data Leak
+        (pd.Series): 1 column. It is zero if all values are equal
     """
     # Validate
     length = v_pos_default(length, 30)
@@ -38,21 +41,13 @@ def skew(
     if close is None:
         return
 
-    offset = v_offset(offset)
-
     # Calculate
-    skew = close.rolling(length, min_periods=min_periods).skew()
+    count, _, m2, m3, _ = rolling_moments(close, length, min_periods)
+    count[count < 3] = nan
+    skew = sqrt(count * (count - 1)) / (count - 2) \
+        * divide(sqrt(count) * m3, m2 ** 1.5, 0)
 
-    # Offset
-    if offset != 0:
-        skew = skew.shift(offset)
-
-    # Fill
-    if "fillna" in kwargs:
-        skew.fillna(kwargs["fillna"], inplace=True)
-
-    # Name and Category
-    skew.name = f"SKEW_{length}"
-    skew.category = "statistics"
-
-    return skew
+    # Offset, Fill, Name and Category
+    return finish(
+        skew, f"SKEW_{length}", "statistics", close.index, offset, kwargs
+    )

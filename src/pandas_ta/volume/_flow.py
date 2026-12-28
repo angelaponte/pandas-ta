@@ -266,7 +266,8 @@ def demand_index(
     h, l, c, v = data
     ranges = maximum(h, shift(h)) - minimum(l, shift(l))
     middle = (h + l + 2 * c) / 4
-    change = (middle - shift(middle)) / minimum(middle, shift(middle))
+    previous = shift(middle)
+    change = divide(middle - previous, minimum(middle, previous))
     size = divide(v, sma(v, length))
     exponent = divide(3 * middle, sma(ranges, length)) * abs(change)
     other = size * exp(-minimum(exponent, 88))

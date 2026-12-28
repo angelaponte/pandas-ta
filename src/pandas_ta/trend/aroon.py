@@ -2,7 +2,6 @@
 from numpy import arange
 from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int, IntFloat
-from pandas_ta.maps import Imports
 from pandas_ta.utils import (
     v_offset,
     v_pos_default,
@@ -10,6 +9,7 @@ from pandas_ta.utils import (
     v_series,
     v_talib
 )
+from pandas_ta.utils._inputs import has_talib
 from pandas_ta.utils._windows import finite, nb_rolling_extreme
 
 
@@ -53,7 +53,7 @@ def aroon(
     offset = v_offset(offset)
 
     # Calculate
-    if Imports["talib"] and mode_tal:
+    if has_talib(mode_tal, high, low, period=length):
         from talib import AROON, AROONOSC
         aroon_down, aroon_up = AROON(high, low, length)
         aroon_osc = AROONOSC(high, low, length)

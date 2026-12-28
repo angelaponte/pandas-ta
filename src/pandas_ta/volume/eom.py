@@ -3,7 +3,6 @@ from pandas import Series
 from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.overlap import hl2, sma
 from pandas_ta.utils import (
-    non_zero_range,
     v_drift,
     v_pos_default,
     v_offset,
@@ -59,12 +58,13 @@ def eom(
     offset = v_offset(offset)
 
     # Calculate
-    hl_range = non_zero_range(high, low)
+    hl_range = high - low
     distance = hl2(high=high, low=low)
     distance -= hl2(high=high.shift(drift), low=low.shift(drift))
-    box_ratio = volume / divisor
-    box_ratio /= hl_range
-    eom = distance / box_ratio
+    # Without a range there is no movement, and without volume it is not known
+    box_ratio = (volume / divisor) / hl_range.where(hl_range != 0)
+    eom = distance / box_ratio.where(box_ratio != 0)
+    eom = eom.mask(hl_range == 0, 0.0)
     eom = sma(eom, length=length)
 
     # Offset

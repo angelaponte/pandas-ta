@@ -1,8 +1,7 @@
 # -*- coding: utf-8 -*-
 from pandas import Series
 from pandas_ta._typing import DictLike, Int
-from pandas_ta.maps import Imports
-from pandas_ta.utils import v_offset, v_pos_default, v_series, v_talib
+from pandas_ta.utils import v_offset, v_pos_default, v_series
 from .sma import sma
 
 
@@ -23,11 +22,11 @@ def trima(
     Parameters:
         close (pd.Series): ```close``` Series
         length (int): The period. Default: ```10```
-        talib (bool): If installed, use TA Lib. Default: ```True```
+        talib (bool): It has no effect. The sums of TA Lib keep the rounding
+            errors of all the bars before. Default: ```True```
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
-        adjust (bool): Default: True
         fillna (value): ```pd.DataFrame.fillna(value)```
 
     Returns:
@@ -44,17 +43,13 @@ def trima(
     if close is None:
         return
 
-    mode_tal = v_talib(talib)
     offset = v_offset(offset)
 
     # Calculate
-    if Imports["talib"] and mode_tal:
-        from talib import TRIMA
-        trima = TRIMA(close, length)
-    else:
-        half_length = (length + 1) // 2
-        sma1 = sma(close, length=half_length, talib=mode_tal)
-        trima = sma(sma1, length=length - half_length + 1, talib=mode_tal)
+    half_length = (length + 1) // 2
+    trima = sma(
+        sma(close, length=half_length), length=length - half_length + 1
+    )
 
     # Offset
     if offset != 0:

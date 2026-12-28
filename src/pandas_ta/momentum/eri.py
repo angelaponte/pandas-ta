@@ -22,7 +22,7 @@ def eri(
         high (pd.Series): ```high``` Series
         low (pd.Series): ```low``` Series
         close (pd.Series): ```close``` Series
-        length (int): The period. Default: ```14```
+        length (int): The period. Default: ```13```
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:

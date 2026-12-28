@@ -4,9 +4,11 @@
 from numpy import sqrt
 from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int
+from pandas_ta.momentum.roc import roc
 from pandas_ta.overlap import ema
 from pandas_ta.utils import v_pos_default, v_series, v_talib
 from pandas_ta.utils._result import finish
+from pandas_ta.utils._windows import rolling_sum
 
 
 
@@ -47,14 +49,14 @@ def rocwb(
         return
 
     # Calculate
-    roc = 100 * (close / close.shift(length) - 1)
-    average = ema(roc, length=ma_length, talib=v_talib(talib))
-    band = sqrt((roc * roc).rolling(std_length).mean())
+    change = roc(close, length=length)
+    average = ema(change, length=ma_length, talib=v_talib(talib))
+    band = sqrt(rolling_sum(change * change, std_length) / std_length)
 
     # Offset, Fill, Name and Category
     _props = f"_{length}_{ma_length}_{std_length}"
     data = {
-        f"ROCWB{_props}": roc, f"ROCWBm{_props}": average,
+        f"ROCWB{_props}": change, f"ROCWBm{_props}": average,
         f"ROCWBl{_props}": -band, f"ROCWBu{_props}": band
     }
     return finish(

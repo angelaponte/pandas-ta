@@ -25,6 +25,11 @@ from pandas_ta.defaults import other_name, v_defaults
 from pandas_ta.maps import Category
 
 
+def _plain_name(column: Any) -> str:
+    """```Adj Close``` is the same name as ```adj_close```"""
+    return str(column).strip().lower().replace(" ", "_")
+
+
 @contextmanager
 def _new_columns():
     """Without warnings about new columns, but only here and not in the
@@ -340,25 +345,17 @@ class AnalysisIndicators(object):
             # Return the df column since it's in there.
             if series in df.columns:
                 return self._column(series)
-            else:
-                # Attempt to match the 'series' because it was likely
-                # misspelled.
-                name = series.lower()
-                columns = [str(x).lower() for x in df.columns]
-                match = [i for i, x in enumerate(columns) if x == name]
-                if not match:
-                    match = [i for i, x in enumerate(columns) if x.startswith(name)]
-                # If found, awesome.  Return it or return the 'series'.
-                NOT_FOUND = f"[X] The '{series}' column was not found in"
-                cols = ", ".join(str(x) for x in df.columns)
 
-                if len(df.columns): NOT_FOUND += f": {cols}"
-                else:               NOT_FOUND += " the DataFrame"
+            # The name can be written in another way. But "open_interest" is
+            # not "open", even if no other column starts with it.
+            name = _plain_name(series)
+            for i, column in enumerate(df.columns):
+                if _plain_name(column) == name:
+                    return self._column(i)
 
-                if len(match):
-                    return self._column(match[0])
-                else:
-                    print(NOT_FOUND)
+            cols = ", ".join(str(x) for x in df.columns)
+            found = f": {cols}" if len(df.columns) else " the DataFrame"
+            print(f"[X] The '{series}' column was not found in{found}")
 
 
     def _indicators_by_category(self, name: str) -> List:
@@ -382,12 +379,15 @@ class AnalysisIndicators(object):
 
         * Applies prefixes and/or suffixes
         * Appends the result to main DataFrame
+
+        Without enough bars, or without one of the columns, there is no result.
+        It is None and not the DataFrame, whose columns are not an indicator.
         """
         verbose = kwargs.pop("verbose", False)
         if not isinstance(result, (Series, DataFrame)):
             if verbose:
                 print(f"[X] The result is not a Series or DataFrame.")
-            return self._df
+            return None
         else:
             # Append only specific columns to the dataframe (via
             # 'col_numbers':(0,1,3) for example)

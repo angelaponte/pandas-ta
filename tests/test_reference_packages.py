@@ -113,7 +113,8 @@ def test_renko():
         [270.5, 273.16, 271.96, 273, 100801672],
         [243, 246.73, 241.87, 245.5, 51999637.3333]
     ], rtol=1e-9)
-    atr = ta.renko(H, L, C, V, length=14)
+    # This size depends on the last bar, so it is not the default
+    atr = ta.renko(H, L, C, V, brick=ta.atr(H, L, C, length=14).iloc[-1])
     assert atr.shape[0] == 29
     np.testing.assert_allclose(
         atr.iloc[0, :5], [212.8, 220.19, 212.53, 218.9497, 2090292272], rtol=1e-6
@@ -165,10 +166,17 @@ def test_talipp(monkeypatch):
     monkeypatch.setitem(Imports, "talib", False)
     d = DATA["talipp"]
     result = ta.sfx(d.high, d.low, d.close, 12, 12, 3)
-    np.testing.assert_allclose(result.iloc[-3:], [
-        [0.689106, 0.572132, 0.476715], [0.683347, 0.610239, 0.551638],
-        [0.690568, 0.619332, 0.600567]
+    np.testing.assert_allclose(result.iloc[-3:, 1:], [
+        [0.572132, 0.476715], [0.610239, 0.551638], [0.619332, 0.600567]
     ], atol=2e-6)
+    # It also uses the range of the first bar, which has no previous close
+    np.testing.assert_allclose(
+        ta.atr(d.high, d.low, d.close, 12, prenan=False).iloc[-3:],
+        [0.689106, 0.683347, 0.690568], atol=2e-6
+    )
+    np.testing.assert_allclose(
+        result.iloc[:, 0], ta.atr(d.high, d.low, d.close, 12), rtol=1e-12
+    )
     np.testing.assert_allclose(
         ta.sobv(d.close, d.volume, 20).iloc[-3:],
         [90.868499, 139.166499, 187.558499], atol=2e-6

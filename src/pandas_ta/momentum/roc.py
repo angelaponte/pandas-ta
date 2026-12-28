@@ -1,24 +1,19 @@
 # -*- coding: utf-8 -*-
-from numpy import errstate, full, nan
 from pandas import Series
-from pandas_ta._typing import Array, DictLike, Int, IntFloat
-from pandas_ta.maps import Imports
+from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.utils import (
     v_offset,
     v_pos_default,
     v_scalar,
-    v_series,
-    v_talib
+    v_series
 )
-from .mom import mom
+from pandas_ta.utils._arrays import divide, shift
 
 
 
 def np_roc(x, n, k):
-    result = full(x.size, nan)
-    with errstate(divide="ignore", invalid="ignore"):  # Prices of 0
-        result[n:] = k * (x[n:] - x[:-n]) / x[:-n]
-    return result
+    previous = shift(x, n)
+    return k * divide(x - previous, previous)
 
 
 def roc(
@@ -38,14 +33,14 @@ def roc(
         close (pd.Series): ```close``` Series
         length (int): The period. Default: ```10```
         scalar (float): Scalar. Default: ```100```
-        talib (bool): If installed, use TA Lib. Default: ```True```
+        talib (bool): It has no effect, both are the same. Default: ```True```
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
         fillna (value): ```pd.DataFrame.fillna(value)```
 
     Returns:
-        (pd.Series): 1 column
+        (pd.Series): 1 column. It is missing if the price before was zero
     """
     # Validate
     length = v_pos_default(length, 10)
@@ -55,19 +50,11 @@ def roc(
         return
 
     scalar = v_scalar(scalar, 100)
-    mode_tal = v_talib(talib)
     offset = v_offset(offset)
 
     # Calculate
-    if Imports["talib"] and mode_tal:
-        from talib import ROC
-        roc = 0.01 * scalar * ROC(close, length)
-    else:
-        # roc = scalar * mom(close=close, length=length, talib=mode_tal) \
-            # / close.shift(length)
-        np_close = close.to_numpy()
-        _roc = np_roc(np_close, length, scalar)
-        roc = Series(_roc, index=close.index)
+    roc = np_roc(close.to_numpy(), int(length), scalar)
+    roc = Series(roc, index=close.index)
 
     # Offset
     if offset != 0:

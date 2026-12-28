@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
-from numpy import arange, arctan2, convolve, cos, hypot, nan, pi, sin, sqrt
+from numpy import arange, convolve, cos, hypot, nan, pi, sin, sqrt
 from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int
 from pandas_ta.utils import v_lowerbound, v_offset, v_series
+from pandas_ta.utils._windows import rolling_sum
 
 
 
@@ -49,7 +50,7 @@ def msw(
 
     # sin(phase) and sin(phase + 45), where phase = arctan2(imaginary, real) + 90
     size = hypot(real, imaginary)
-    flat = size <= 1e-12 * close.abs().rolling(length).sum().to_numpy()
+    flat = size <= 1e-12 * rolling_sum(close.abs(), length).to_numpy()
     size[flat] = nan
     sine = Series(real / size, index=close.index)
     lead = Series((real - imaginary) / (size * sqrt(2)), index=close.index)

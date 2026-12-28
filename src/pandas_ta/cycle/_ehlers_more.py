@@ -538,6 +538,10 @@ def adaptive_cycle(
 
     Returns:
         (pd.Series): 1 column. A number of bars
+
+    Note:
+        There is no cycle if the price does not move, for example during a
+        halt. Then the result depends on rounding errors.
     """
     # Validate
     min_length = v_pos_default(min_length, 3)
@@ -547,9 +551,10 @@ def adaptive_cycle(
         return
 
     # Calculate
-    c = data[0]
-    period = ht_dcperiod(close).to_numpy()
-    result = clip(floor(period / 2 + 0.5), min_length, max_length)
+    period = ht_dcperiod(close)
+    if period is None:
+        return  # Not enough data
+    result = clip(floor(period.to_numpy() / 2 + 0.5), min_length, max_length)
 
     # Offset, Fill, Name and Category
     return finish(

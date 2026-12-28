@@ -2,11 +2,12 @@
 from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int
 from pandas_ta.cycle._hilbert import hilbert
-from pandas_ta.maps import Imports
 from pandas_ta.utils import v_offset, v_series, v_talib
+from pandas_ta.utils._inputs import has_talib, skip_missing
 
 
 
+@skip_missing
 def ht_phasor(
     close: Series,
     talib: bool = None, offset: Int = None, **kwargs: DictLike
@@ -40,7 +41,7 @@ def ht_phasor(
     offset = v_offset(offset)
 
     # Calculate
-    if Imports["talib"] and mode_tal:
+    if has_talib(mode_tal, close):
         from talib import HT_PHASOR
         inphase, quadrature = HT_PHASOR(close)
     else:

@@ -2,13 +2,13 @@
 from numpy import arctan, pi
 from pandas import Series
 from pandas_ta._typing import DictLike, Int
-from pandas_ta.maps import Imports
 from pandas_ta.utils import (
     v_offset,
     v_pos_default,
     v_series,
     v_talib
 )
+from pandas_ta.utils._inputs import has_talib
 from pandas_ta.utils._windows import nb_rolling_linreg
 
 
@@ -27,7 +27,7 @@ def linreg(
 
     Parameters:
         close (pd.Series): ```close``` Series
-        length (int): The period. Default: ```10```
+        length (int): The period. Default: ```14```
         talib (bool): If installed, use TA Lib. Default: ```True```
         offset (int): Post shift. Default: ```0```
 
@@ -66,7 +66,7 @@ def linreg(
     # Calculate
     np_close = close.to_numpy()
 
-    if Imports["talib"] and mode_tal and not r:
+    if has_talib(mode_tal, close, period=length) and not r:
         from talib import LINEARREG, LINEARREG_ANGLE, LINEARREG_INTERCEPT, LINEARREG_SLOPE, TSF
         if tsf:
             linreg = TSF(close, timeperiod=length)

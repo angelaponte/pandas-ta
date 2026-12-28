@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 from pandas import Series
 from pandas_ta._typing import DictLike, Int
-from pandas_ta.maps import Imports
 from pandas_ta.utils import v_offset, v_series, v_talib
+from pandas_ta.utils._inputs import has_talib
 
 
 
@@ -18,11 +18,11 @@ def hlc3(
         high (pd.Series): ```high``` Series
         low (pd.Series): ```low``` Series
         close (pd.Series): ```close``` Series
+        talib (bool): If installed, use TA Lib. Default: ```True```
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
-        fillna (value): ```pd.DataFrame.fillna(value)```.
-            Only works when offset.
+        fillna (value): ```pd.DataFrame.fillna(value)```
 
     Returns:
         (pd.Series): 1 column
@@ -38,7 +38,7 @@ def hlc3(
         return
 
     # Calculate
-    if Imports["talib"] and mode_tal and close.size:
+    if has_talib(mode_tal, high, low, close) and close.size:
         from talib import TYPPRICE
         hlc3 = TYPPRICE(high, low, close)
     else:

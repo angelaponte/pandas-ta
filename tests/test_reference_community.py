@@ -304,8 +304,8 @@ MARKET_DATA = {
         concat([H - C, C - L, pick(ta.long_short(H - C, C - L), 1, 2,
             3)], axis=1),
     "LongShortRatio": lambda: pick(ta.long_short(V * 0.6, V * 0.4), 0),
-    "McClellanOscillator": lambda: pick(ta.mcclellan(UP, DOWN), 0),
-    "McClellanSummationIndex": lambda: pick(ta.mcclellan(UP, DOWN), 1),
+    "McClellanOscillator": lambda: pick(ta.mcclellan(UP, DOWN, presma=False), 0),
+    "McClellanSummationIndex": lambda: pick(ta.mcclellan(UP, DOWN, presma=False), 1),
     "Microprice": lambda: pick(ta.microprice(BID, ASK, BID_SIZE, ASK_SIZE), 0),
     "NakedPoc":
         lambda: ta.naked_poc(H, L, C, V, 3, 7).fillna(C).where(C.index >= 2),
@@ -361,7 +361,8 @@ CASES = {
 # division by zero, and this package an empty value
 UNDEFINED = {
     "BurkeRatio": 0, "CalmarRatio": 0, "CommonSenseRatio": 0, "Expectancy": 0,
-    "GainToPainRatio": 0, "IntradayVolatilityProfile": 0, "KRatio": 0,
+    "GainToPainRatio": 0, "IntradayVolatilityProfile": 0,
+    "KalmanHedgeRatio": C.iloc[0], "KRatio": 0,
     "MartinRatio": 0, "OuHalfLife": 0, "RecoveryFactor": 0, "SampleEntropy": 0,
     "SessionRange": 0, "SterlingRatio": 0, "UpsidePotentialRatio": 0
 }
@@ -377,6 +378,21 @@ START = {
 def test_every_result_is_compared():
     # The dominant cycle of ht_dcperiod is not exactly the same as in Wickra
     assert set(CASES) == set(EXPECTED)
+
+
+def test_mcclellan_starts_with_averages():
+    result, net = ta.mcclellan(UP, DOWN), 1000 * (UP - DOWN) / (UP + DOWN)
+    averages = []
+    for n in [19, 39]:
+        # The first value of the exponential average is the one of n values
+        start = net.rolling(n).mean().where(net.index == n - 1)
+        average = start.fillna(net.where(net.index >= n)) \
+            .ewm(span=n, adjust=False).mean()
+        averages.append(average)
+    expected = averages[0] - averages[1]
+    np.testing.assert_allclose(result.iloc[:, 0], expected, rtol=1e-9, atol=1e-9)
+    np.testing.assert_allclose(result.iloc[:, 1], expected.cumsum(), rtol=1e-9)
+    assert result.iloc[38:].notna().all(axis=None)
 
 
 @pytest.mark.parametrize("name", CASES)

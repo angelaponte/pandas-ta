@@ -4,8 +4,8 @@ from numba import njit
 from pandas import DataFrame, Series
 
 from pandas_ta._typing import DictLike, Int, IntFloat
-from pandas_ta.maps import Imports
-from pandas_ta.utils import v_offset, v_pos_default, v_series, v_talib
+from pandas_ta.utils import v_offset, v_pos_default, v_series, v_weight
+from pandas_ta.utils._inputs import skip_missing
 from pandas_ta.utils._result import finish
 
 DEGREES = 180 / np.pi
@@ -41,8 +41,9 @@ def _clamp(value, low, high):
 def _mesa(price, fast, slow):
     first = 3
     size = price.size
-    lead = np.zeros(size)
-    follow = np.zeros(size)
+    # Both averages start at the price
+    lead = price.copy()
+    follow = price.copy()
 
     # Bar t is at position t + first: the longest lag, 6, of the first
     # calculated bar is then position 0.
@@ -96,6 +97,7 @@ def _mesa(price, fast, slow):
     return lead, follow
 
 
+@skip_missing
 def mama(
     close: Series, fastlimit: IntFloat = None, slowlimit: IntFloat = None,
     prenan: Int = None, talib: bool = None,
@@ -116,8 +118,9 @@ def mama(
         fastlimit (float): Fast limit. Default: ```0.5```
         slowlimit (float): Slow limit. Default: ```0.05```
         prenan (int): Number of first values that are missing. Ehlers
-            starts after ```6``` and TA Lib after ```32```. Default: ```3```
-        talib (bool): If installed, use TA Lib. Default: ```True```
+            starts after ```6``` and TA Lib after ```32```. Default: ```32```
+        talib (bool): No effect. TA Lib's averages start at zero, so its first
+            FAMA are far below the price. The later results are the same.
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
@@ -133,22 +136,16 @@ def mama(
     if close is None:
         return None
 
-    fastlimit = v_pos_default(fastlimit, 0.5)
-    slowlimit = v_pos_default(slowlimit, 0.05)
-    prenan = int(v_pos_default(prenan, 3))
-    use_talib = v_talib(talib) and Imports["talib"]
+    fastlimit = v_weight(fastlimit, 0.5)
+    slowlimit = v_weight(slowlimit, 0.05)
+    prenan = int(v_pos_default(prenan, 32))
     offset = v_offset(offset)
 
     price = close.to_numpy()
-    if use_talib:
-        from talib import MAMA
-        lead, follow = MAMA(price, fastlimit, slowlimit)
-    else:
-        lead, follow = _mesa(price, float(fastlimit), float(slowlimit))
-        lead[:prenan] = np.nan
-        follow[:prenan] = np.nan
-
-    if np.isnan(lead).all() or np.isnan(follow).all():
+    lead, follow = _mesa(price, float(fastlimit), float(slowlimit))
+    lead[:prenan] = np.nan
+    follow[:prenan] = np.nan
+    if np.isnan(lead).all():
         return None
 
     limits = f"_{fastlimit}_{slowlimit}"

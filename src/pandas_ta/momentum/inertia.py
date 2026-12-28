@@ -45,6 +45,7 @@ def inertia(
         close (pd.Series): ```close``` Series
         length (int): The period. Default: ```20```
         rvi_length (int): RVI period. Default: ```14```
+        scalar (float): Scalar of the RVI. Default: ```100```
         refined (bool): Use 'refined' calculation. Default: ```False```
         thirds (bool): Use 'thirds' calculation. Default: ```False```
         mamode (str): See ```help(ta.ma)```. Default: ```"ema"```

@@ -2,7 +2,7 @@
 from numpy import full, isnan, nan
 from numba import njit
 from pandas import Series
-from pandas_ta._typing import Array, DictLike, Int, IntFloat
+from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.ma import ma as _ma
 from pandas_ta.utils import (
     v_drift,
@@ -12,6 +12,7 @@ from pandas_ta.utils import (
     v_series,
     v_talib
 )
+from pandas_ta.utils._inputs import skip_missing
 from pandas_ta.volatility import atr
 
 
@@ -22,10 +23,12 @@ def nb_atrts(x, ma, atr_, start):
     m = x.size
     result = full(m, nan)
     for i in range(start, m):
+        if isnan(ma[i]) or isnan(atr_[i]):
+            continue  # Some averages start later
         up = x[i] > ma[i]
         stop = x[i] - atr_[i] if up else x[i] + atr_[i]
         # Only trail within the same trend, a new trend has a new stop
-        if i > start and up == (x[i - 1] > ma[i - 1]):
+        if not isnan(result[i - 1]) and up == (x[i - 1] > ma[i - 1]):
             prior = result[i - 1]
             if (stop < prior) if up else (stop > prior):
                 stop = prior
@@ -33,6 +36,7 @@ def nb_atrts(x, ma, atr_, start):
     return result
 
 
+@skip_missing
 def atrts(
     high: Series, low: Series, close: Series, length: Int = None,
     ma_length: Int = None, k: IntFloat = None,
@@ -53,7 +57,7 @@ def atrts(
         close (pd.Series): ```close``` Series
         length (int): The period. Default: ```14```
         ma_length (int): MA Length. Default: ```20```
-        k (int): ATR multiplier. Default: ```3```
+        k (float): ATR multiplier. Default: ```3.0```
         mamode (str): See ```help(ta.ma)```. Default: ```"ema"```
         talib (bool): If installed, use TA Lib. Default: ```True```
         drift (int): Difference amount. Default: ```1```

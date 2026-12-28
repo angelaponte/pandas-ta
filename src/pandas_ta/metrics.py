@@ -138,7 +138,7 @@ def calmar_ratio(
     Parameters:
         close (pd.Series): ```close``` Series with a DatetimeIndex
         method (str): See ```max_drawdown```. Default: ```"percent"```
-        years (int): Only use the last years. Default: ```3```
+        years (float): Only use the last years. Default: ```3```
     """
     close = _values(close)
     if close is None or _years(close) is None:

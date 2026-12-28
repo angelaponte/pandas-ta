@@ -5,6 +5,7 @@ from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.overlap import hl2
 from pandas_ta.utils import v_mamode, v_offset, v_pos_default, v_series
+from pandas_ta.utils._inputs import skip_missing
 from pandas_ta.volatility import atr
 from pandas_ta.utils._windows import v_sizes
 
@@ -34,6 +35,7 @@ def nb_supertrend(close, lower, upper):
     return trend, direction, long, short
 
 
+@skip_missing
 def supertrend(
     high: Series, low: Series, close: Series,
     length: Int = None, atr_length: Int = None,
@@ -57,7 +59,7 @@ def supertrend(
         atr_length (int): ATR period. Default: ```length```
         multiplier (float): Coefficient for upper and lower band distance to
             midrange. Default: ```3.0```
-        atr_mamode (str) : MA type to be used for ATR calculation.
+        atr_mamode (str): MA type to be used for ATR calculation.
             See ```help(ta.ma)```. Default: ```"rma"```
         offset (int): Post shift. Default: ```0```
 

@@ -1,10 +1,11 @@
 # -*- coding: utf-8 -*-
-from sys import float_info as sflt
 from numba import njit
-from numpy import empty, sqrt
+from numpy import empty, nan, sqrt
 from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int, IntFloat
-from pandas_ta.utils import v_bool, v_offset, v_pos_default, v_series
+from pandas_ta.utils import v_bool, v_offset, v_pos_default, v_series, v_weight
+from pandas_ta.utils._arrays import divide
+from pandas_ta.utils._inputs import skip_missing
 
 
 @njit(cache=True)
@@ -12,23 +13,27 @@ def nb_hwc(x, na, nb, nc, nd):
     """The average, and the standard deviation from it"""
     m = x.size
     result, deviation = empty(m), empty(m)
-    last_a = last_v = last_var = 0.0
-    last_f = last_price = last_result = x[0]
+    last_a = last_v = var = weights = distance = 0.0
+    last_f = x[0]
     for i in range(m):
         f = (1.0 - na) * (last_f + last_v + 0.5 * last_a) + na * x[i]
         v = (1.0 - nb) * (last_v + last_a) + nb * (f - last_f)
         a = (1.0 - nc) * last_a + nc * (v - last_v)
         result[i] = f + v + 0.5 * a
 
-        var = (1.0 - nd) * last_var + \
-            nd * (last_price - last_result) * (last_price - last_result)
-        deviation[i] = sqrt(last_var)
-
-        last_price, last_result = x[i], result[i]
-        last_a, last_f, last_v, last_var = a, f, v, var
+        # Of the differences until two bars before. The average starts at the
+        # first price, so there is none for it. The weights of the others only
+        # have a sum of 1 after many bars, so it is divided by the sum.
+        deviation[i] = sqrt(var / weights) if weights > 0 else nan
+        if i > 1:
+            var = (1.0 - nd) * var + nd * distance ** 2
+            weights = (1.0 - nd) * weights + nd
+        distance = x[i] - result[i]
+        last_a, last_f, last_v = a, f, v
     return result, deviation
 
 
+@skip_missing
 def hwc(
     close: Series, scalar: IntFloat = None, channels: bool = None,
     na: IntFloat = None, nb: IntFloat = None,
@@ -60,16 +65,22 @@ def hwc(
         fillna (value): ```pd.DataFrame.fillna(value)```
 
     Returns:
-        (pd.DataFrame): 3 columns
+        (pd.DataFrame): 5 columns: average, lower and upper line, width, and
+            the position of the price between the lines. 3 columns without
+            ```channels```
+
+    Note:
+        The position can be very large after the price did not move, because
+        the width is close to zero then.
     """
     # Validate
     close = v_series(close, 1)
     scalar = v_pos_default(scalar, 1)
     channels = v_bool(channels, True)
-    na = v_pos_default(na, 0.2)
-    nb = v_pos_default(nb, 0.1)
-    nc = v_pos_default(nc, 0.1)
-    nd = v_pos_default(nd, 0.1)
+    na = v_weight(na, 0.2)
+    nb = v_weight(nb, 0.1)
+    nc = v_weight(nc, 0.1)
+    nd = v_weight(nd, 0.1)
     offset = v_offset(offset)
 
     if close is None:
@@ -90,7 +101,7 @@ def hwc(
     if channels:
         width = upper - lower
         # percentage price position in the channel
-        pctwidth = (np_close - lower) / (width + sflt.epsilon)
+        pctwidth = divide(np_close - lower, width, 0.5)
         hwc_width = Series(width, index=close.index)
         hwc_pctwidth = Series(pctwidth, index=close.index)
 

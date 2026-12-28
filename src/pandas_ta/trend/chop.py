@@ -5,11 +5,13 @@ from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.utils import (
     v_bool,
     v_drift,
+    v_lowerbound,
     v_offset,
     v_pos_default,
     v_scalar,
     v_series
 )
+from pandas_ta.utils._windows import rolling_sum
 from pandas_ta.volatility import atr
 
 
@@ -51,7 +53,7 @@ def chop(
         * Trending: ```~ 0```
     """
     # Validate
-    length = v_pos_default(length, 14)
+    length = v_lowerbound(length, 1, 14)
     high = v_series(high, length + 1)
     low = v_series(low, length + 1)
     close = v_series(close, length + 1)
@@ -67,11 +69,14 @@ def chop(
 
     # Calculate
     diff = high.rolling(length).max() - low.rolling(length).min()
+    diff = diff.where(diff > 0)  # Not defined without a range
 
     atr_ = atr(
         high=high, low=low, close=close, length=atr_length, drift=drift
     )
-    atr_sum = atr_.rolling(length).sum()
+    if atr_ is None:
+        return  # Not enough data
+    atr_sum = rolling_sum(atr_, length).where(diff.notna())
 
     chop = scalar
     if ln:

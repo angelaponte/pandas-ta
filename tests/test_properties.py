@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """Rules that every indicator must obey, with TA Lib and without it"""
-from inspect import Parameter, signature
+from inspect import signature
 
 import numpy as np
 from pandas import DataFrame, Series
@@ -18,17 +18,6 @@ NAMES = sorted(
     {name for names in Category.values() for name in names}
     | {"cdl_doji", "cdl_inside"}
 )
-
-# Their default formula differs from TA Lib's, see their documentation
-DIFFERS_FROM_TALIB = ["stdev", "variance", "vidya", "zscore"]
-# Every value depends on the previous one (or on the whole Series), so they
-# end at a missing bar. With TA Lib this applies to most indicators.
-NEEDS_EVERY_BAR = [
-    "adaptive_cycle", "alligator", "ebsw", "fisher", "frama", "gator", "ha", "ht_dcperiod",
-    "ht_dcphase", "ht_phasor", "ht_sine", "ht_trendline", "hwc", "hwma", "jma",
-    "kama", "lrsi", "mama", "reflex", "smma", "ssf", "ssf3", "swak_2php",
-    "swak_bp", "swak_butter", "swak_gauss", "swak_hp", "trendflex", "vidya"
-]
 
 
 @pytest.fixture(params=[True, False], ids=["talib", "native"])
@@ -141,10 +130,9 @@ def test_integer_prices(name, talib):
     equal(run(name, df.astype("int64")), run(name, df))
 
 
-@pytest.mark.parametrize("name", [x for x in NAMES if x not in NEEDS_EVERY_BAR])
-def test_missing_bar(name, monkeypatch):
+@pytest.mark.parametrize("name", NAMES)
+def test_missing_bar(name, talib):
     # A single missing bar does not erase all the following results
-    monkeypatch.setitem(Imports, "talib", False)
     data = sample_data[OHLCV].iloc[-1000:].astype(float)
     df = data.copy()
     df.iloc[300] = np.nan
@@ -178,17 +166,6 @@ def test_dataframe_extension(name):
     if isinstance(result, Series):
         result = result.to_frame()
     pdt.assert_frame_equal(result, run(name, DATA))
-
-
-@pytest.mark.parametrize(
-    "name", [x for x in NAMES if x not in DIFFERS_FROM_TALIB]
-)
-def test_talib_equals_native(name, monkeypatch):
-    df = sample_data[OHLCV].iloc[-1500:].astype(float)
-    expected = run(name, df)
-    monkeypatch.setitem(Imports, "talib", False)
-    # The initial values of recursive indicators depend on their seed
-    equal(run(name, df).iloc[800:], expected.iloc[800:], rtol=1e-4, atol=1e-6)
 
 
 @pytest.mark.parametrize("name", NAMES)

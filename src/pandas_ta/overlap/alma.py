@@ -4,6 +4,7 @@ from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas import Series
 from pandas_ta.utils import (
     v_bool,
+    v_lowerbound,
     v_offset,
     v_pos_default,
     v_series
@@ -27,9 +28,9 @@ def alma(
     Parameters:
         close (pd.Series): ```close``` Series
         length (int): The period. Default: ```9```
-        sigma (float): Smoothing value. Default ```6.0```
+        sigma (float): Smoothing value. Default: ```6.0```
         dist_offset (float): Distribution offset, range ```[0, 1]```.
-            Default ```0.85```
+            Default: ```0.85```
         floor (bool): Round the position of the largest weight down to a
             whole bar. Default: ```True```
         offset (int): Post shift. Default: ```0```
@@ -49,9 +50,8 @@ def alma(
 
     sigma = v_pos_default(sigma, 6.0)
 
-    if isinstance(dist_offset, float) and 0 <= dist_offset <= 1:
-        offset_ = float(dist_offset)
-    else:
+    offset_ = float(v_lowerbound(dist_offset, 0, 0.85, strict=False))
+    if offset_ > 1:
         offset_ = 0.85
 
     floor = v_bool(floor, True)

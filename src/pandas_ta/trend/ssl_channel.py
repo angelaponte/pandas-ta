@@ -26,9 +26,9 @@ def ssl_channel(
         * [sierrachart](https://www.sierrachart.com/index.php?page=doc/StudiesReference.php&ID=447&Name=Gann_HiLo_Activator)
 
     Parameters:
-        high (Series): ```high``` Series
-        low (Series): ```low``` Series
-        close (Series): ```close``` Series
+        high (pd.Series): ```high``` Series
+        low (pd.Series): ```low``` Series
+        close (pd.Series): ```close``` Series
         length (int): The period. Default: ```10```
         mamode (str): The type of moving average. Default: ```"sma"```
         drift (int): Bars that the averages are delayed when the close is

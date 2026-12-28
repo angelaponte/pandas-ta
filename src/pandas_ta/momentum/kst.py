@@ -9,6 +9,7 @@ from pandas_ta.utils import (
     v_pos_default,
     v_series
 )
+from pandas_ta.utils._windows import rolling_sum
 from .roc import roc
 
 
@@ -41,7 +42,7 @@ def kst(
         sma3 (int): SMA 3 period. Default: ```10```
         sma4 (int): SMA 4 period. Default: ```15```
         signal (int): Signal period. Default: ```9```
-        drift (int): Difference amount. Default: ```1```
+        drift (int): No effect. Default: ```1```
         offset (int): Post shift. Default: ```0```
         mamode (str): Average of the ROCs. See ```help(ta.ma)```.
             Default: ```"sma"```
@@ -80,7 +81,7 @@ def kst(
 
     # Calculate
     def average(x, length, mode):
-        return x.rolling(length).mean() if mode == "sma" \
+        return rolling_sum(x, length) / length if mode == "sma" \
             else ma(mode, x, length=length)
 
     rocmas = [

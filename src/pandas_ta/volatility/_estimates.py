@@ -24,6 +24,7 @@ from pandas_ta.utils._arrays import (
     divide,
     ema,
     highest,
+    log_ratio,
     lowest,
     nb_ema,
     quantile,
@@ -288,7 +289,8 @@ def garman_klass(
 
     # Calculate
     o, h, l, c = data
-    variance = 0.5 * log(h / l) ** 2 - (2 * log(2) - 1) * log(c / o) ** 2
+    variance = 0.5 * log_ratio(h, l) ** 2 \
+        - (2 * log(2) - 1) * log_ratio(c, o) ** 2
     average = maximum(sma(variance, length), 0)
 
     # Offset, Fill, Name and Category
@@ -336,7 +338,7 @@ def parkinson(
 
     # Calculate
     h, l = data
-    average = sma(log(h / l) ** 2, length) / (4 * log(2))
+    average = sma(log_ratio(h, l) ** 2, length) / (4 * log(2))
 
     # Offset, Fill, Name and Category
     return finish(
@@ -384,8 +386,9 @@ def yang_zhang(
 
     # Calculate
     o, h, l, c = data
-    gap, move = log(o / shift(c)), log(c / o)
-    inside = log(h / c) * log(h / o) + log(l / c) * log(l / o)
+    gap, move = log_ratio(o, shift(c)), log_ratio(c, o)
+    inside = log_ratio(h, c) * log_ratio(h, o) \
+        + log_ratio(l, c) * log_ratio(l, o)
     inside = where(isnan(gap), nan, inside)
     move = where(isnan(gap), nan, move)
     k = 0.34 / (1.34 + (length + 1) / (length - 1))
@@ -615,6 +618,10 @@ def vratio(
 
     Returns:
         (pd.Series): 1 column
+
+    Note:
+        It can be very large after bars without a range, because the average
+        is close to zero then.
     """
     # Validate
     length = v_pos_default(length, 14)
@@ -625,9 +632,12 @@ def vratio(
     # Calculate
     h, l, c = data
     ranges = maximum(h, shift(c)) - minimum(l, shift(c))
+    average = ema(ranges, length)
+    # Long after the last range, its rest in the average is not a range
+    average[average <= 1e-12 * abs(c)] = 0.0
 
     # Offset, Fill, Name and Category
     return finish(
-        divide(ranges, shift(ema(ranges, length))), f"VRATIO_{length}",
+        divide(ranges, shift(average)), f"VRATIO_{length}",
         "volatility", high.index, offset, kwargs
     )

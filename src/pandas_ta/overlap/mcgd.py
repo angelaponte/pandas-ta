@@ -19,8 +19,13 @@ def nb_mcgd(x, n, k):
         if isnan(previous):
             previous = x[i]
             continue
-        d = k * n * (x[i] / previous) ** 4
-        previous += (x[i] - previous) / d
+        if previous == 0:  # There is no ratio to it, so it starts again
+            previous = x[i]
+        else:
+            # After a large fall it would be less than 1. Then the average
+            # would be on the other side of the price.
+            d = max(k * n * (x[i] / previous) ** 4, 1.0)
+            previous += (x[i] - previous) / d
         result[i] = previous
     return result
 

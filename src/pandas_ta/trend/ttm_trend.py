@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int
-from pandas_ta.overlap import hl2
+from pandas_ta.overlap import hl2, sma
 from pandas_ta.utils import v_offset, v_pos_default, v_series
 
 
@@ -50,13 +50,10 @@ def ttm_trend(
 
     # Calculate
     # The average of the previous bars, without the current bar
-    trend_avg = hl2(high.shift(1), low.shift(1))
-    for i in range(2, length + 1):
-        trend_avg = trend_avg + hl2(high.shift(i), low.shift(i))
-    trend_avg = trend_avg / length
+    trend_avg = sma(hl2(high, low), length=length).shift(1)
 
-    tm_trend = (close > trend_avg).astype(int)
-    tm_trend.replace(0, -1, inplace=True)
+    tm_trend = (close > trend_avg).astype(float).replace(0, -1)
+    tm_trend = tm_trend.where(close.notna() & trend_avg.notna())
 
     # Offset
     if offset != 0:

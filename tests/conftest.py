@@ -19,7 +19,7 @@ def testdf():
     """Yields a truncated df from TEST_CSV file"""
     df = read_csv(TEST_CSV, index_col=0, parse_dates=True)
     df.columns = df.columns.str.lower()
-    df.drop(columns=["dividends", "stock splits", "vwap"], errors="ignore", inplace=True)
+    df = df.drop(columns=["dividends", "stock splits", "vwap"], errors="ignore")
     df = df.iloc[:,:5]
     # print(f"{df.columns=}")
 

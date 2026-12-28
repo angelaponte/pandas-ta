@@ -1,9 +1,8 @@
 # -*- coding: utf-8 -*-
-from numpy import isnan, nan
+from numpy import nan
 from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.ma import ma
-from pandas_ta.maps import Imports
 from pandas_ta.utils import (
     v_bool,
     v_drift,
@@ -14,11 +13,13 @@ from pandas_ta.utils import (
     v_series,
     v_talib
 )
-from pandas_ta.utils._math import without_noise
-from pandas_ta.volatility import atr
+from pandas_ta.utils._arrays import divide, nb_wilder_sum
+from pandas_ta.utils._inputs import has_talib, skip_missing
+from pandas_ta.volatility import true_range
 
 
 
+@skip_missing
 def adx(
     high: Series, low: Series, close: Series,
     length: Int = None, signal_length: Int = None, adxr_length: Int = None,
@@ -43,7 +44,8 @@ def adx(
         adxr_length (int): ADXR period. Default: ```2```
         scalar (float): Scalar. Default: ```100```
         talib (bool): If installed, use TA Lib. Default: ```True```
-        tvmode (bool): Trading View. Default: ```False```
+        tvmode (bool): Start the averages like TradingView. Only the first
+            values are different. Default: ```False```
         mamode (str): See ```help(ta.ma)```. Default: ```"rma"```
         adxr (bool): Include the ADXR column. Default: ```True```
         drift (int): Difference amount. Default: ```1```
@@ -82,74 +84,51 @@ def adx(
     offset = v_offset(offset)
 
     # Calculate
-    atr_ = atr(
-        high=high, low=low, close=close,
-        length=length, prenan=kwargs.pop("prenan", True)
-    )
-    if atr_ is None or all(isnan(atr_)):
-        return
-
-    k = scalar / atr_
-
-    up = high - high.shift(drift)  # high.diff(drift)
-    dn = low.shift(drift) - low    # low.diff(-drift).shift(drift)
-
-    pos = ((up > dn) & (up > 0)) * up
-    neg = ((dn > up) & (dn > 0)) * dn
-
-    # Issue #671 Solution
-    # not_close = ~isclose(up, dn)
-    # pos = ((up > dn) & (up > 0) * up & not_close) * up
-    # neg = ((dn > up) & (dn > 0) * dn & not_close) * dn
-
-    pos = without_noise(pos)
-    neg = without_noise(neg)
-
-    if not mode_tv and Imports["talib"] and mode_tal and length > 1 \
+    if not mode_tv and has_talib(mode_tal, high, low, close) and length > 1 \
         and signal_length == length and scalar == 100 \
         and mamode == "rma" and drift == 1:
         from talib import ADX, MINUS_DI, PLUS_DI
         adx = ADX(high, low, close, length)
         dmp = PLUS_DI(high, low, close, length)
         dmn = MINUS_DI(high, low, close, length)
-
-    elif mode_tv:
-        # How to treat the initial value of RMA varies from one another.
-        # It follows the way TradingView does, setting it to the average of
-        # previous values. Since 'pandas' does not provide API to control
-        # the initial value, work around it by modifying input value to get
-        # desired output.
-        pos.iloc[length - 1] = pos[:length].sum()
-        pos[:length - 1] = 0
-        neg.iloc[length - 1] = neg[:length].sum()
-        neg[:length - 1] = 0
-
-        alpha = 1 / length
-        dmp = k * pos.ewm(alpha=alpha, adjust=False, min_periods=length).mean()
-        dmn = k * neg.ewm(alpha=alpha, adjust=False, min_periods=length).mean()
-
-        # The same goes with dx.
-        dx = scalar * (dmp - dmn).abs() / (dmp + dmn)
-        dx = dx.shift(-length)
-        dx.iloc[length - 1] = dx[:length].sum()
-        dx[:length - 1] = 0
-
-        adx = ma(mamode, dx, length=signal_length)
-        if adx is None:
-            return  # Not enough data
-        # Rollback shifted rows.
-        adx[:length - 1] = nan
-        adx = adx.shift(length)
     else:
-        dmp = ma(mamode, pos, length=length)
-        dmn = ma(mamode, neg, length=length)
-        if dmp is None or dmn is None:
+        tr = true_range(high, low, close, talib=mode_tal, drift=drift)
+        if tr is None:
             return  # Not enough data
-        dmp, dmn = k * dmp, k * dmn
-        dx = scalar * (dmp - dmn).abs() / (dmp + dmn)
-        adx = ma(mamode, dx, length=signal_length)
+
+        up = high - high.shift(drift)
+        dn = low.shift(drift) - low
+        pos = ((up > dn) & (up > 0)) * up
+        neg = ((dn > up) & (dn > 0)) * dn
+
+        if mamode == "rma" and not mode_tv:
+            # Wilder's sums start with one value less, see dm()
+            n = int(length)
+            tr, pos, neg = [
+                nb_wilder_sum(x.to_numpy(), n) for x in (tr, pos, neg)
+            ]
+            tr[:n + drift - 1] = nan
+        else:
+            if mode_tv:  # There, the first bar has a movement of zero
+                pos, neg = pos.fillna(0), neg.fillna(0)
+            averages = [
+                ma(mamode, x, length=length, talib=mode_tal)
+                for x in (tr, pos, neg)
+            ]
+            if any(x is None for x in averages):
+                return  # Not enough data
+            tr, pos, neg = [x.to_numpy() for x in averages]
+
+        # Without any movement there is no direction
+        dmp, dmn = scalar * divide(pos, tr, 0), scalar * divide(neg, tr, 0)
+        dx = scalar * divide(abs(dmp - dmn), dmp + dmn, 0)
+        dmp, dmn, dx = [Series(x, index=close.index) for x in (dmp, dmn, dx)]
+        adx = ma(mamode, dx, length=signal_length, talib=mode_tal)
         if adx is None:
             return  # Not enough data
+
+    if dmp.isna().all():
+        return  # Not enough data
 
     adxr = 0.5 * (adx + adx.shift(adxr_length))
 

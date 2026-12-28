@@ -270,7 +270,7 @@ def nb_sr_levels(high, low, close, left, right, count, tolerance):
             groups = 0
             first, excess, members = prices[0], 0.0, 0
             for price in prices:
-                if 100 * (price - first) > tolerance * first:
+                if 100 * (price - first) > tolerance * abs(first):
                     levels[groups] = first + excess / members
                     strengths[groups] = members
                     groups += 1

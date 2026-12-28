@@ -48,6 +48,9 @@ def aberration(
 
     # Calculate
     atr_ = atr(high=high, low=low, close=close, length=atr_length)
+    if atr_ is None:
+        return  # Not enough data
+
     jg = hlc3(high=high, low=low, close=close)
 
     zg = sma(jg, length)

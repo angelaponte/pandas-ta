@@ -2,18 +2,18 @@
 from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.ma import ma
-from pandas_ta.maps import Imports
 from pandas_ta.statistics import stdev
 from pandas_ta.utils import (
     has_tal_ma,
-    non_zero_range,
     tal_ma,
+    v_lowerbound,
     v_mamode,
     v_offset,
     v_pos_default,
     v_series,
     v_talib
 )
+from pandas_ta.utils._inputs import has_talib
 
 
 
@@ -34,22 +34,25 @@ def bbands(
     Parameters:
         close (pd.Series): ```close``` Series
         length (int): The period. Default: ```5```
-        lower_std (IntFloat): Lower standard deviation. Default: ```2.0```
-        upper_std (IntFloat): Upper standard deviation. Default: ```2.0```
+        lower_std (float): Lower standard deviation. Default: ```2.0```
+        upper_std (float): Upper standard deviation. Default: ```2.0```
         ddof (int): Degrees of Freedom to use. Default: ```0```
         mamode (str): See ```help(ta.ma)```. Default: ```"sma"```
-        talib (bool): If installed, use TA Lib. Default: ```True```
+        talib (bool): If installed, use TA Lib for the moving average.
+            Default: ```True```
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
         fillna (value): ```pd.DataFrame.fillna(value)```
 
     Returns:
-        (pd.DataFrame): 5 columns
+        (pd.DataFrame): 5 columns: lower, middle and upper band, their distance
+            in percent of the middle, and the position of ```close``` from
+            ```0``` at the lower to ```1``` at the upper band. The position is
+            in the middle if all prices are equal
 
     Note:
-        * TA Lib does not have a ```ddof``` parameter, it is always ```0```.
-          So TA Lib is not used when ```ddof``` is not ```0```.
+        * TA Lib always uses ```ddof=0```.
         * The divisor used in calculations is: ```N - ddof```, where ```N```
           is the number of elements.
     """
@@ -62,7 +65,8 @@ def bbands(
 
     lower_std = v_pos_default(lower_std, 2.0)
     upper_std = v_pos_default(upper_std, 2.0)
-    ddof = int(ddof) if isinstance(ddof, int) and 0 <= ddof < length else 0
+    ddof = v_lowerbound(ddof, 0, 0, strict=False)
+    ddof = int(ddof) if ddof < length else 0
     mamode = v_mamode(mamode, "sma")
     mode_tal = v_talib(talib)
     offset = v_offset(offset)
@@ -71,24 +75,24 @@ def bbands(
     _kwargs = {k: v for k, v in kwargs.items() if k not in ["fillna", "length"]}
 
     # Calculate
-    if Imports["talib"] and mode_tal and ddof == 0 \
-        and has_tal_ma(mamode):
-        from talib import BBANDS
-        upper, mid, lower = BBANDS(close, length, upper_std, lower_std, tal_ma(mamode))
+    if has_talib(mode_tal, close) and length > 1 and has_tal_ma(mamode):
+        from talib import MA
+        mid = MA(close, length, tal_ma(mamode))
     else:
-        std_dev = stdev(close=close, length=length, ddof=ddof, talib=False)
-        lower_deviations = lower_std * std_dev
-        upper_deviations = upper_std * std_dev
-
         mid = ma(mamode, close, length=length, talib=mode_tal, **_kwargs)
         if mid is None:
             return  # Not enough data
-        lower = mid - lower_deviations
-        upper = mid + upper_deviations
 
-    ulr = non_zero_range(upper, lower)
+    std_dev = stdev(close=close, length=length, ddof=ddof)
+    lower = mid - lower_std * std_dev
+    upper = mid + upper_std * std_dev
+
+    ulr = (lower_std + upper_std) * std_dev
+    ulr = ulr.where(mid.notna())
     bandwidth = 100 * ulr / mid
-    percent = non_zero_range(close, lower) / ulr
+    percent = ((close - lower) / ulr).mask(
+        ulr == 0, lower_std / (lower_std + upper_std)
+    )
 
     # Offset
     if offset != 0:

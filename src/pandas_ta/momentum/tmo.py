@@ -11,9 +11,11 @@ from pandas_ta.utils import (
     v_pos_default,
     v_series
 )
+from pandas_ta.utils._inputs import skip_missing
 from pandas_ta.utils._result import finish
 
 
+@skip_missing
 def tmo(
     open_: Series,
     close: Series,
@@ -42,7 +44,8 @@ def tmo(
         smooth_length (int): Main and smooth signal MA period. Default: ```3```
         mamode (str): See ```help(ta.ma)```. Default: ```"ema"```
         momentum (bool): Compute main and smooth momentum. Default: ```False```
-        normalize (bool): Normalize. Default: ```False```
+        normalize (bool): No effect. The oscillator is always between
+            ```-tmo_length``` and ```tmo_length```. Default: ```False```
         exclusive (bool): Exclusive period over ```n``` bars, or inclusively
             over ```n-1``` bars. Default: ```True```
         offset (int): Post shift. Default: ```0```

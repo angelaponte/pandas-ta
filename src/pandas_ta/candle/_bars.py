@@ -25,7 +25,7 @@ from numpy import (
 from pandas import DataFrame, Series
 from pandas_ta._typing import Any, Array, DictLike, Int, IntFloat, List
 from pandas_ta.utils import v_pos_default
-from pandas_ta.utils._arrays import v_arrays
+from pandas_ta.utils._arrays import first_price, v_arrays
 from pandas_ta.utils._memory import v_memory
 from pandas_ta.utils._result import finish
 
@@ -313,7 +313,7 @@ def _close(close: Series, size: IntFloat, part: IntFloat) -> Any:
     if data is None:
         return None, None, None
     x = data[0]
-    size = float(v_pos_default(size, part * abs(x[0])))
+    size = float(v_pos_default(size, part * abs(first_price(x))))
     if not 0 < size < inf or not isfinite(float(np_abs(x).max()) / size):
         return None, None, None  # There is no number of bars
     return x, index, size

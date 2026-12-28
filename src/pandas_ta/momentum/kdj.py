@@ -2,12 +2,12 @@
 from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int
 from pandas_ta.utils import (
-    non_zero_range,
     pd_rma,
     v_offset,
     v_pos_default,
     v_series
 )
+from pandas_ta.utils._arrays import divide
 
 
 
@@ -60,8 +60,10 @@ def kdj(
     highest_high = high.rolling(length).max()
     lowest_low = low.rolling(length).min()
 
-    fastk = 100 * (close - lowest_low) / \
-        non_zero_range(highest_high, lowest_low)
+    fastk = 100 * Series(
+        divide(close - lowest_low, highest_high - lowest_low, 0),
+        index=close.index
+    )
 
     k = pd_rma(fastk, n=signal)
     d = pd_rma(k, n=signal)

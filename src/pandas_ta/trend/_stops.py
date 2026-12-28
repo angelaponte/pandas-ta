@@ -10,6 +10,7 @@ from pandas_ta.utils import v_lowerbound, v_pos_default
 from pandas_ta.utils._arrays import (
     deviation,
     divide,
+    first_price,
     rma,
     shift,
     sma,
@@ -431,10 +432,7 @@ def step_stop(
 
 def _size(x: Array, size: IntFloat) -> IntFloat:
     """2% of the first price if there is no size"""
-    valid = x[~isnan(x)]
-    if size > 0 or valid.size == 0:
-        return size
-    return 0.02 * abs(valid[0]) or nan
+    return size if size > 0 else 0.02 * abs(first_price(x))
 
 
 def renko_stop(

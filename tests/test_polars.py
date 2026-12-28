@@ -291,7 +291,7 @@ def test_columns_and_settings(capsys):
     expected = ta.sma(PANDAS.close).to_numpy()
     for result in [df.ta.sma(), df.ta.sma(close="close"), df.ta.sma(close=df["Close"])]:
         np.testing.assert_array_equal(values(result), expected)
-    assert df.ta.sma(close="nothing") is df  # Like Pandas
+    assert df.ta.sma(close="nothing") is None  # Like Pandas
     assert "was not found" in capsys.readouterr().out
 
     df.ta.adjusted = "Close"
@@ -408,7 +408,7 @@ def test_column_with_the_dates():
     with pytest.raises(ValueError):
         df.ta.timestamps = "b"
     df = polars().drop("date")
-    assert df.ta.vwap() is df
+    assert df.ta.vwap() is None
 
 
 # Kinds of input
@@ -487,7 +487,7 @@ def test_too_short():
     assert ta.rsi(close) is None
     assert ta.macd(close) is None
     df = polars()[:3]
-    assert df.ta.rsi() is df  # Like Pandas
+    assert df.ta.rsi() is None  # Like Pandas
     df.ta.study("overlap")
 
 

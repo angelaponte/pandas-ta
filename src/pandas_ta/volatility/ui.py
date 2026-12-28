@@ -4,6 +4,7 @@ from pandas import Series
 from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.overlap import sma
 from pandas_ta.utils import v_offset, v_pos_default, v_series
+from pandas_ta.utils._windows import rolling_sum
 
 
 
@@ -28,7 +29,8 @@ def ui(
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
-        everget (value): Use Evergets' TradingView SMA.
+        everget (value): Use the average of the squares instead of their sum,
+            so the results are smaller by the factor ```sqrt(length)```.
             Default: ```False```
         fillna (value): ```pd.DataFrame.fillna(value)```
 
@@ -55,7 +57,7 @@ def ui(
         # Everget uses SMA instead of SUM for calculation
         _ui = sma(d2, length)
     else:
-        _ui = d2.rolling(length).sum()
+        _ui = rolling_sum(d2, length)
     ui = sqrt(_ui / length)
 
     # Offset

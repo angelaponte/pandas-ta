@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
 from numpy import where
 from pandas import Series
-from pandas_ta.utils._core import non_zero_range
 
 __all__ = ["candle_color", "high_low_range", "real_body"]
 
@@ -35,7 +34,7 @@ def high_low_range(high: Series, low: Series) -> Series:
     Returns:
         (pd.Series): 1 column
     """
-    return non_zero_range(high, low)
+    return high - low
 
 
 def real_body(open_: Series, close: Series) -> Series:
@@ -50,4 +49,4 @@ def real_body(open_: Series, close: Series) -> Series:
     Returns:
         (pd.Series): 1 column
     """
-    return non_zero_range(close, open_)
+    return close - open_

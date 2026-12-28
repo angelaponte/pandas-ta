@@ -3,6 +3,7 @@ from numpy import sqrt
 from pandas import Series
 from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.performance import log_return
+from pandas_ta.statistics import stdev
 from pandas_ta.utils import v_lowerbound, v_offset, v_pos_default, v_series
 
 
@@ -40,7 +41,7 @@ def hvol(
 
     # Calculate
     returns = log_return(close)
-    hvol = 100 * returns.rolling(length).std() * sqrt(annualization)
+    hvol = 100 * stdev(returns, length=length) * sqrt(annualization)
 
     # Offset
     if offset != 0:

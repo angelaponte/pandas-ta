@@ -3,7 +3,6 @@ from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.ma import ma
 from pandas_ta.utils import (
-    non_zero_range,
     v_drift,
     v_mamode,
     v_offset,
@@ -30,10 +29,10 @@ def accbands(
         high (pd.Series): ```high``` Series
         low (pd.Series): ```low``` Series
         close (pd.Series): ```close``` Series
-        length (int): The period. Default: ```10```
-        c (int): Multiplier. Default: ```4```
+        length (int): The period. Default: ```20```
+        c (float): Multiplier. Default: ```4```
         mamode (str): See ```help(ta.ma)```. Default: ```"sma"```
-        drift (int): Difference amount. Default: ```1```
+        drift (int): No effect. Default: ```1```
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
@@ -57,8 +56,7 @@ def accbands(
     offset = v_offset(offset)
 
     # Calculate
-    high_low_range = non_zero_range(high, low)
-    hl_ratio = high_low_range / (high + low)
+    hl_ratio = (high - low) / (high + low)
     hl_ratio *= c
     _lower = low * (1 - hl_ratio)
     _upper = high * (1 + hl_ratio)

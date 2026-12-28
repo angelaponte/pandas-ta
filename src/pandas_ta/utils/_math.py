@@ -161,7 +161,7 @@ def cube(
 
     Parameters:
         src (pd.Series): Source
-        pwr (float): The transform power. Default: ```3```
+        pwr (float): The transform power. Default: ```3.0```
         signal_offset (int): Bars the signal lags. Negative values look
             ahead. Default: ```1```
         offset (int): Post shift. Default: ```0```
@@ -290,7 +290,8 @@ def fibonacci(n: Int = 2, weighted: bool = False) -> Array:
 def geometric_mean(x: Series) -> Float:
     """Geometric Mean
 
-    Computes the Geometric Mean of positive values.
+    Computes the Geometric Mean of positive values. If some values are zero, it
+    is the one of ```x + 1```, minus one. Missing values are skipped.
 
     Parameters:
         x (Series): Values
@@ -298,17 +299,11 @@ def geometric_mean(x: Series) -> Float:
     Returns:
         (Float): Geometric Mean
     """
-    n = x.size
-    if n < 1:
+    x = x.dropna()
+    one = 1 if (x == 0).any() else 0
+    if x.empty or (x + one <= 0).any():
         return 0
-
-    has_zeros = 0 in x.to_numpy()
-    if has_zeros:
-        x = x.fillna(0) + 1
-    if all(x > 0):
-        mean = x.prod() ** (1 / n)
-        return mean if not has_zeros else mean - 1
-    return 0
+    return exp(log(x + one).mean()) - one
 
 
 
@@ -494,7 +489,8 @@ def linear_regression(x: Series, y: Series) -> Dict[str, Union[Float, Array]]:
 def log_geometric_mean(x: Series) -> Float:
     """Logarithmic Geometric Mean
 
-    Computes the Logarithmic Geometric Mean of positive values.
+    Computes the Logarithmic Geometric Mean of positive values. Missing values
+    are skipped.
 
     Parameters:
         x (Series): Values
@@ -502,12 +498,10 @@ def log_geometric_mean(x: Series) -> Float:
     Returns:
         (Float): LogGeometric Mean or zero
     """
-    n = x.size
-    if n > 1:
-        x = x.fillna(0) + 1
-        if all(x > 0):
-            return exp(log(x).sum() / n) - 1
-    return 0
+    x = x.dropna()
+    if x.size < 2 or (x + 1 <= 0).any():
+        return 0
+    return exp(log(x + 1).mean()) - 1
 
 
 
@@ -569,15 +563,16 @@ def percent_rank(x: Series, length: int) -> Series:
     Percent Rank of values over a specified length.
 
     Parameters:
-        x (Series): ```x``` values
+        x (pd.Series): ```x``` values
         length (int): The period, at least ```1```.
 
     Returns:
         (Series): Percent Rank values.
 
     Note: Logic
-        Yield a Series where the initial part (up to ```length - 1```) is
-        padded with NaNs, and the rest contains the Percent Rank values.
+        Yield a Series where the initial part (up to ```length```) is
+        padded with NaNs, since the first value has no return, and the rest
+        contains the Percent Rank values.
 
         1. Computes the daily percentage returns.
         2. Creates a rolling window of these returns.
@@ -590,16 +585,12 @@ def percent_rank(x: Series, length: int) -> Series:
         ```py
         x = Series([100, 80, 75, 123, 140, 80, 70, 40, 100, 120])
         result = percent_rank(x, 3)
-        expected_result = Series([np.nan, np.nan, np.nan, 66.666667, 66.666667, 0.0, 33.333333, 0.0, 100.0, 66.666667])
+        expected_result = Series([np.nan, np.nan, np.nan, np.nan, 66.666667, 0.0, 33.333333, 0.0, 100.0, 66.666667])
         np.allclose(result, expected_result, rtol=1e-6, equal_nan=True)
         ```
     """
-    np_pctchg = x.pct_change().to_numpy()
-
-    result = nb_rolling_rank(np_pctchg, length)
-
-    # return Series(padded_percent_ranks, index=x.index)
-    return result
+    returns = x / x.shift(1) - 1
+    return nb_rolling_rank(returns.to_numpy(), length)
 
 
 
@@ -619,11 +610,11 @@ def remap(
 
     Parameters:
         x (pd.Series): Series of 'x's
-        from_min (IntFloat): Input minimum. Default: ```0.0```
-        from_max (IntFloat): Input maximum. Default: ```100.0```
-        to_min (IntFloat): Output minimum. Default: ```-1.0```
-        to_max (IntFloat): Output maximum. Default: ```1.0```
-        offset (Int): Post shift. Default: ```0```
+        from_min (float): Input minimum. Default: ```0.0```
+        from_max (float): Input maximum. Default: ```100.0```
+        to_min (float): Output minimum. Default: ```-1.0```
+        to_max (float): Output maximum. Default: ```1.0```
+        offset (int): Post shift. Default: ```0```
 
     Other Parameters:
         fillna (value): ```pd.DataFrame.fillna(value)```

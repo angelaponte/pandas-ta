@@ -1,5 +1,4 @@
 # -*- coding: utf-8 -*-
-from numpy import isnan
 from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int
 from pandas_ta.volatility import atr
@@ -63,12 +62,13 @@ def rwi(
         high=high, low=low, close=close,
         length=length, mamode=mamode, talib=mode_tal, drift=drift
     )
-    if atr_ is None or all(isnan(atr_)):
-        return  # Emergency Break
+    if atr_ is None:
+        return  # Not enough data
 
-    denom = atr_ * (length ** 0.5)
-    rwi_high = (high - low.shift(length)) / denom
-    rwi_low = (high.shift(length) - low) / denom
+    # Without any movement of the price it is neutral
+    denom = (atr_ * (length ** 0.5)).where(atr_ != 0)
+    rwi_high = ((high - low.shift(length)) / denom).mask(atr_ == 0, 0.0)
+    rwi_low = ((high.shift(length) - low) / denom).mask(atr_ == 0, 0.0)
 
     # Offset
     if offset != 0:

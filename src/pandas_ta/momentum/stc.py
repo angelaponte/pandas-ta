@@ -1,32 +1,39 @@
 # -*- coding: utf-8 -*-
 from numba import njit
-from numpy import float64, nan, round as round_, zeros
+from numpy import float64, full, isnan, nan, round as round_
 from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.overlap import ema
 from pandas_ta.utils import (
     v_offset,
     v_pos_default,
-    v_series
+    v_series,
+    v_weight
 )
+from pandas_ta.utils._inputs import skip_missing
 
 
 @njit(cache=True)
 def nb_schaff_tc(seed, lowest, seed_range, n, factor):
     m = seed.size
     stoch1 = stoch2 = 0.0
-    pf, pff = zeros(m), zeros(m)
-    for i in range(1, m):
+    pf, pff = full(m, nan), full(m, nan)
+    first = 0
+    while first < m and isnan(seed_range[first]):
+        first += 1
+    for i in range(first, m):
         # %Fast K of MACD
         if seed_range[i] > 0:
             stoch1 = 100 * ((seed[i] - lowest[i]) / seed_range[i])
-        # Smoothed Calculation for % Fast D of MACD
-        pf[i] = round_(pf[i - 1] + factor * (stoch1 - pf[i - 1]), 8)
 
-        # The min and max so far, if there are not enough elements for a full
-        # window
+        # Smoothed Calculation for % Fast D of MACD
+        last = pf[i - 1] if i > first else stoch1
+        pf[i] = round_(last + factor * (stoch1 - last), 8)
+
+        if i < first + n - 1:
+            continue
         lowest_pf = highest_pf = pf[i]
-        for j in range(max(0, i - n + 1), i):
+        for j in range(i - n + 1, i):
             lowest_pf = min(lowest_pf, pf[j])
             highest_pf = max(highest_pf, pf[j])
         pf_range = highest_pf - lowest_pf
@@ -34,7 +41,8 @@ def nb_schaff_tc(seed, lowest, seed_range, n, factor):
         # % of Fast K of PF
         if pf_range > 0:
             stoch2 = 100 * ((pf[i] - lowest_pf) / pf_range)
-        pff[i] = round_(pff[i - 1] + factor * (stoch2 - pff[i - 1]), 8)
+        last = pff[i - 1] if i > first + n - 1 else stoch2
+        pff[i] = round_(last + factor * (stoch2 - last), 8)
     return pff, pf
 
 
@@ -48,6 +56,7 @@ def schaff_tc(close: Series, seed: Series, tc_length: int, factor: IntFloat):
     return Series(pff, index=close.index), Series(pf, index=close.index)
 
 
+@skip_missing
 def stc(
     close: Series, tc_length: Int = None,
     fast: Int = None, slow: Int = None, factor: IntFloat = None,
@@ -69,7 +78,7 @@ def stc(
         slow (int): Slow MA period. Default: ```26```
         factor (float): Smoothing factor for last stoch. calculation.
             Default: ```0.5```
-        offset (int): How many bars to shift the results. Default: ```0``
+        offset (int): How many bars to shift the results. Default: ```0```
 
     Other Parameters:
         ma1 (Series): User chosen MA. Default: ```False```
@@ -97,7 +106,7 @@ def stc(
     if close is None:
         return
 
-    factor = v_pos_default(factor, 0.5)
+    factor = v_weight(factor, 0.5)
     offset = v_offset(offset)
 
     # Calculate
@@ -128,13 +137,10 @@ def stc(
         seed = fastma - slowma
 
     pff, pf = schaff_tc(close, seed, tc_length, factor)
-    pf[:_length - 1] = nan
 
     stc = Series(pff, index=close.index)
     macd = Series(seed, index=close.index)
     stoch = Series(pf, index=close.index)
-
-    stc.iloc[:_length - 1] = nan
 
     # Offset
     if offset != 0:

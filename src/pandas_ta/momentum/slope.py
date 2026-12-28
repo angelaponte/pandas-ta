@@ -26,7 +26,7 @@ def slope(
         length (int): The period. Default: ```1```
         as_angle (bool): Converts slope to an angle in radians
             per ```np.arctan()```. Default: ```False```
-        to_degrees (value): If ```as_angle=True```, converts radians to
+        to_degrees (bool): If ```as_angle=True```, converts radians to
             degrees. Default: ```False```
         offset (int): Post shift. Default: ```0```
 

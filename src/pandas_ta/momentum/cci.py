@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
 from pandas import Series
 from pandas_ta._typing import DictLike, Int, IntFloat
-from pandas_ta.maps import Imports
 from pandas_ta.overlap import hlc3, sma
 from pandas_ta.statistics import mad
 from pandas_ta.utils import v_offset, v_pos_default, v_series, v_talib
+from pandas_ta.utils._inputs import has_talib
 
 
 
@@ -50,7 +50,7 @@ def cci(
     offset = v_offset(offset)
 
     # Calculate
-    if Imports["talib"] and mode_tal:
+    if has_talib(mode_tal, high, low, close, period=length):
         from talib import CCI
         cci = (0.015 / c) * CCI(high, low, close, length)
     else:

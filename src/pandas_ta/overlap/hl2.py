@@ -19,8 +19,7 @@ def hl2(
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
-        fillna (value): ```pd.DataFrame.fillna(value)```.
-            Only works when offset.
+        fillna (value): ```pd.DataFrame.fillna(value)```
 
     Returns:
         (pd.Series): 1 column

@@ -21,8 +21,7 @@ def ohlc4(
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
-        fillna (value): ```pd.DataFrame.fillna(value)```.
-            Only works when offset.
+        fillna (value): ```pd.DataFrame.fillna(value)```
 
     Returns:
         (pd.Series): 1 column
@@ -32,6 +31,10 @@ def ohlc4(
     high = v_series(high)
     low = v_series(low)
     close = v_series(close)
+
+    if open_ is None or high is None or low is None or close is None:
+        return
+
     offset = v_offset(offset)
 
     # Calculate

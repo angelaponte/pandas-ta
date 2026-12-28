@@ -4,6 +4,7 @@ from numba import njit
 from pandas import Series
 from pandas_ta._typing import DictLike, Int
 from pandas_ta.utils import v_lowerbound, v_offset, v_series
+from pandas_ta.utils._inputs import skip_missing
 
 
 
@@ -26,6 +27,7 @@ def nb_frama(x, alpha):
     return result
 
 
+@skip_missing
 def frama(
     high: Series, low: Series,
     length: Int = None, offset: Int = None, **kwargs: DictLike

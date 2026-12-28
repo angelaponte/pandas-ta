@@ -1,8 +1,10 @@
 # -*- coding: utf-8 -*-
-from numpy import log, sqrt
+from numpy import sqrt
 from pandas import Series
 from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.utils import v_offset, v_pos_default, v_series
+from pandas_ta.utils._arrays import log_ratio
+from pandas_ta.utils._windows import rolling_sum
 
 
 
@@ -49,9 +51,11 @@ def rogerssatchell(
     offset = v_offset(offset)
 
     # Calculate
-    variance = log(high / close) * log(high / open_) \
-        + log(low / close) * log(low / open_)
-    average = variance.rolling(length).mean().clip(lower=0)
+    o, h, l, c = [x.to_numpy() for x in (open_, high, low, close)]
+    variance = log_ratio(h, c) * log_ratio(h, o) \
+        + log_ratio(l, c) * log_ratio(l, o)
+    variance = Series(variance, index=close.index)
+    average = (rolling_sum(variance, length) / length).clip(lower=0)
     rs = sqrt(annualization * average)
 
     # Offset

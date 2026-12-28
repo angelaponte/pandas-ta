@@ -4,9 +4,11 @@ from pandas import Series
 from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.momentum import dm
 from pandas_ta.utils import v_lowerbound, v_offset, v_scalar, v_series
+from pandas_ta.utils._inputs import skip_missing
 
 
 
+@skip_missing
 def dx(
     high: Series, low: Series, close: Series,
     length: Int = None, scalar: IntFloat = None, mamode: str = None,

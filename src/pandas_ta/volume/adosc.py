@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
 from pandas import Series
 from pandas_ta._typing import DictLike, Int
-from pandas_ta.maps import Imports
 from pandas_ta.overlap import ema
 from pandas_ta.utils import v_offset, v_pos_default, v_series, v_talib
+from pandas_ta.utils._inputs import has_talib
 from pandas_ta.volume import ad
 
 
@@ -28,12 +28,14 @@ def adosc(
         close (pd.Series): ```close``` Series
         open_ (pd.Series): ```open``` Series
         volume (pd.Series): ```volume``` Series
-        fast (int): Fast MA period. Default: ```12```
-        slow (int): Slow MA period. Default: ```26```
+        fast (int): Fast MA period. Default: ```3```
+        slow (int): Slow MA period. Default: ```10```
         talib (bool): If installed, use TA Lib. Default: ```True```
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
+        presma (bool): Start both averages with an SMA, and not with the first
+            value like TA Lib. Default: ```False```
         fillna (value): ```pd.DataFrame.fillna(value)```
 
     Returns:
@@ -41,12 +43,6 @@ def adosc(
 
     Note:
          Also known as Chaikin Oscillator
-
-    Warning:
-        TA-Lib Correlation: ```np.float64(0.9989721423605135)```
-
-    Tip:
-        Corrective contributions welcome!
     """
     # Validate
     fast = v_pos_default(fast, 3)
@@ -65,16 +61,15 @@ def adosc(
 
     # fillna is only applied to the final result
     _kwargs = {k: v for k, v in kwargs.items() if k not in ["fillna", "length"]}
+    presma = _kwargs.setdefault("presma", False)
 
     # Calculate
-    if Imports["talib"] and mode_tal and open_ is None:
+    if has_talib(
+        mode_tal, high, low, close, volume, period=min(fast, slow)
+    ) and open_ is None and not presma:
         from talib import ADOSC
         adosc = ADOSC(high, low, close, volume, fast, slow)
     else:
-        # remove length so it doesn't override ema length
-        if "length" in kwargs:
-            kwargs.pop("length")
-
         ad_ = ad(
             high=high, low=low, close=close, volume=volume,
             open_=open_, talib=mode_tal
@@ -82,6 +77,8 @@ def adosc(
         fast_ad = ema(close=ad_, length=fast, **_kwargs, talib=mode_tal)
         slow_ad = ema(close=ad_, length=slow, **_kwargs, talib=mode_tal)
         adosc = fast_ad - slow_ad
+        # Hidden until it has as many values as the slow average
+        adosc = adosc.where(ad_.notna().cumsum() >= _length)
 
     # Offset
     if offset != 0:

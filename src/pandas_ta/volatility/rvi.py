@@ -67,6 +67,7 @@ def rvi(
         thirds (bool): Average of ```high```, ```low``` and ```close```.
             Default: ```False```
         mamode (str): See ```help(ta.ma)```. Default: ```"ema"```
+        drift (int): Difference amount. Default: ```1```
         offset (int): Post shift. Default: ```0```
         std_length (int): Period of the standard deviation. TA Lib uses
             ```10```, and ```mamode="rma"```. Default: ```length```

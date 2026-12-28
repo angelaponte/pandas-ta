@@ -687,6 +687,10 @@ def td_sequential(
     Returns:
         (pd.DataFrame): 3 columns: setup, countdown, and the direction of the
             countdown: 1 if it is a sign of rising prices, -1 or 0
+
+    Note:
+        The countdown keeps its last number until a setup in the other
+        direction is complete. So the signal is the first bar with it.
     """
     # Validate
     lookback = v_pos_default(lookback, 4)

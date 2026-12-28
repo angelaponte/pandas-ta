@@ -1,5 +1,4 @@
 # -*- coding: utf-8 -*-
-from sys import float_info
 
 from pandas import DataFrame, Series
 
@@ -9,6 +8,7 @@ from pandas_ta.utils import (
     v_drift, v_mamode, v_offset, v_pos_default, v_series
 )
 from pandas_ta.utils._result import finish
+from pandas_ta.utils._windows import rolling_sum
 
 
 def tsv(
@@ -60,7 +60,6 @@ def tsv(
         return None
 
     size = volume.abs()
-    size = size.mask(size < float_info.epsilon, 0.0)
     change = close.diff(drift)
     previous = close.shift(1)
 
@@ -70,7 +69,7 @@ def tsv(
     unknown |= change.isna() | size.isna()
 
     flow = (size * change).mask(close == previous, 0.0).mask(unknown)
-    total = flow.rolling(length).sum()
+    total = rolling_sum(flow, length)
     if total.isna().all():
         return None
 
@@ -82,7 +81,7 @@ def tsv(
     columns = {
         f"TSV{suffix}": total,
         f"TSVs{suffix}": average,
-        f"TSVr{suffix}": total / average,
+        f"TSVr{suffix}": total / average.where(average != 0),
     }
     return finish(
         columns, f"TSV{suffix}", "volume", close.index,

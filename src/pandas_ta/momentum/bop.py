@@ -1,14 +1,14 @@
 # -*- coding: utf-8 -*-
 from pandas import Series
 from pandas_ta._typing import DictLike, Int, IntFloat
-from pandas_ta.maps import Imports
 from pandas_ta.utils import (
-    non_zero_range,
     v_offset,
     v_scalar,
     v_series,
     v_talib
 )
+from pandas_ta.utils._arrays import divide
+from pandas_ta.utils._inputs import has_talib
 
 
 
@@ -45,18 +45,21 @@ def bop(
     high = v_series(high)
     low = v_series(low)
     close = v_series(close)
+
+    if open_ is None or high is None or low is None or close is None:
+        return
+
     scalar = v_scalar(scalar, 1)
     mode_tal = v_talib(talib)
     offset = v_offset(offset)
 
     # Calculate
-    if Imports["talib"] and mode_tal and close.size:
+    if has_talib(mode_tal, open_, high, low, close) and close.size:
         from talib import BOP
         bop = scalar * BOP(open_, high, low, close)
     else:
-        high_low_range = non_zero_range(high, low)
-        close_open_range = non_zero_range(close, open_)
-        bop = scalar * close_open_range / high_low_range
+        range_ = (high - low).clip(lower=0)
+        bop = scalar * Series(divide(close - open_, range_, 0), close.index)
 
     # Offset
     if offset != 0:

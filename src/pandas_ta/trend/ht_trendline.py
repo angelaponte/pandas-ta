@@ -1,21 +1,20 @@
 # -*- coding: utf-8 -*-
-from numpy import arctan, copy, isnan, nan, rad2deg, zeros_like, zeros
+from numpy import arctan, isnan, nan, rad2deg, zeros_like
 from numba import njit
 from pandas import Series
-from pandas_ta._typing import DictLike, Int, IntFloat
-from pandas_ta.maps import Imports
+from pandas_ta._typing import DictLike, Int
 from pandas_ta.utils import (
-    v_bool,
     v_offset,
     v_pos_default,
     v_series,
     v_talib
 )
+from pandas_ta.utils._inputs import has_talib, skip_missing
 
 
 
 @njit(cache=True)
-def nb_ht_trendline(x):
+def nb_ht_trendline(x, start=6):
     a, b, m = 0.0962, 0.5769, x.size
 
     wma4, dt = zeros_like(x), zeros_like(x)
@@ -29,8 +28,7 @@ def nb_ht_trendline(x):
     result = zeros_like(x)
     result[:13] = x[:13]
 
-    # Ehlers's starts from 6, TALib from 63
-    for i in range(6, m):
+    for i in range(start, m):
         adj_prev_period = 0.075 * period[i - 1] + 0.54
 
         wma4[i] = 0.4 * x[i] + 0.3 * x[i - 1] + 0.2 * x[i - 2] + 0.1 * x[i - 3]
@@ -88,6 +86,7 @@ def nb_ht_trendline(x):
     return result
 
 
+@skip_missing
 def ht_trendline(
     close: Series, talib: bool = None,
     prenan: Int = None, offset: Int = None,
@@ -105,8 +104,9 @@ def ht_trendline(
     Parameters:
         close (pd.Series): ```close``` Series.
         talib (bool): If installed, use TA Lib. Default: ```True```
-        prenan (int): Prenans to apply. Ehlers's ```6``` or ```12```,
-            TALib ```63``` Default: ```63```
+        prenan (int): Number of first values that are missing. Ehlers starts
+            after ```6``` or ```12``` and TA Lib after ```63```.
+            Default: ```63```
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
@@ -114,12 +114,6 @@ def ht_trendline(
 
     Returns:
         (pd.Series): 1 column
-
-    Warning:
-        TA-Lib Correlation: ```np.float64(0.9979308363057683)```
-
-    Tip:
-        Corrective contributions welcome!
     """
     # Validate
     prenan = v_pos_default(prenan, 63)
@@ -131,12 +125,13 @@ def ht_trendline(
     mode_tal = v_talib(talib)
     offset = v_offset(offset)
 
-    if Imports["talib"] and mode_tal:
+    if has_talib(mode_tal, close) and prenan == 63:
         from talib import HT_TRENDLINE
         tl = HT_TRENDLINE(close)
     else:
-        np_close = close.to_numpy()
-        np_tl = nb_ht_trendline(np_close)
+        # TA Lib calculates the period with the 26 bars before its first value
+        start = 37 if prenan == 63 else 6
+        np_tl = nb_ht_trendline(close.to_numpy(), start)
 
         if prenan > 0:
             np_tl[:prenan] = nan

@@ -4,6 +4,7 @@ from pandas import DataFrame
 from pandas_ta._typing import DictLike, Int
 from pandas_ta.utils import v_pos_default
 from pandas_ta.utils._result import finish
+from pandas_ta.utils._windows import nb_rolling_mean
 
 __all__ = ["breadth_counts"]
 
@@ -50,15 +51,24 @@ def breadth_counts(
     # Calculate
     change = close - close.ffill().shift()
     windows = close.rolling(length)
+    top, bottom = windows.max(), windows.min()
+    average = DataFrame({
+        i: nb_rolling_mean(close.iloc[:, i].to_numpy(), ma_length, False)
+        for i in range(close.shape[1])
+    }, index=close.index).set_axis(close.columns, axis=1)
     data = {
         "advances": change > 0,
         "declines": change < 0,
-        "new_highs": (close >= windows.max()) & (close > windows.min()),
-        "new_lows": (close <= windows.min()) & (close < windows.max()),
-        "above": close > close.rolling(ma_length).mean(),
+        "new_highs": (close >= top) & (close > bottom),
+        "new_lows": (close <= bottom) & (close < top),
+        "above": close > average,
         "total": close.notna()
     }
     data = {k: x.sum(axis=1).astype(float) for k, x in data.items()}
+    # A number is not known until one of the assets has enough bars for it
+    known = {"new_highs": top, "new_lows": bottom, "above": average}
+    for k, x in known.items():
+        data[k] = data[k].where(x.notna().any(axis=1))
     if volume is not None:
         volume = volume.set_axis(close.index).reindex(columns=close.columns)
         data["up_volume"] = volume.where(change > 0).sum(axis=1).astype(float)

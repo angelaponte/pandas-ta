@@ -4,6 +4,7 @@
 from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int
 from pandas_ta.utils import v_lowerbound, v_pos_default, v_series, v_str
+from pandas_ta.utils._arrays import divide
 from pandas_ta.utils._result import finish
 from .pivots import (
     pivot_camarilla,
@@ -81,7 +82,7 @@ def rolling_pivots(
     if method == "camarilla":
         # The levels are from the close, and S5 and R5 are not symmetric
         levels = [last, *pivot_camarilla(top, bottom, last)[1:]]
-        r5 = top / bottom * last
+        r5 = divide(top, bottom) * last
         names = [*_LEVELS, "S5", "R5"]
         levels += [2 * last - r5, r5]
     elif method == "classic":

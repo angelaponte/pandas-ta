@@ -31,7 +31,8 @@ def nb_atrstop(close, above, below):
                 upper = above[i]
             if below[i] > lower or last < lower:
                 lower = below[i]
-            trend = -1 if close[i] <= (lower if trend > 0 else upper) else 1
+            if above[i] > below[i]:  # Without a range nothing has changed
+                trend = -1 if close[i] <= (lower if trend > 0 else upper) else 1
             stop[i] = lower if trend > 0 else upper
             direction[i] = trend
         last = close[i]

@@ -31,6 +31,10 @@ def cvi(
 
     Returns:
         (pd.Series): 1 column
+
+    Note:
+        It can be very large after bars without a range, because the average
+        is close to zero then.
     """
     # Validate
     length = v_pos_default(length, 10)
@@ -45,6 +49,8 @@ def cvi(
 
     # Calculate
     average = ema(high - low, length=length, talib=mode_tal)
+    # Long after the last range, its rest in the average is not a range
+    average = average.mask(average <= 1e-12 * high.abs(), 0.0)
     previous = average.shift(length)
     cvi = 100 * (average - previous) / previous.where(previous != 0)
     cvi = cvi.mask((average == 0) & (previous == 0), 0.0)

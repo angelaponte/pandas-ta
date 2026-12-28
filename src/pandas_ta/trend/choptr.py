@@ -3,6 +3,7 @@ from numpy import log10, maximum, minimum
 from pandas import Series
 from pandas_ta._typing import DictLike, Int
 from pandas_ta.utils import v_lowerbound, v_offset, v_series
+from pandas_ta.utils._windows import rolling_sum
 
 
 
@@ -49,7 +50,7 @@ def choptr(
     true_high = maximum(high, prev_close).where(known)
     true_low = minimum(low, prev_close).where(known)
 
-    total = (true_high - true_low).rolling(length).sum()
+    total = rolling_sum(true_high - true_low, length)
     hl_range = true_high.rolling(length).max() - true_low.rolling(length).min()
     ratio = (total / hl_range.where(hl_range > 0)).mask(hl_range <= 0, length)
     choptr = 100 * log10(ratio) / log10(length)

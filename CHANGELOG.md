@@ -1,5 +1,50 @@
 # Changelog
 
+## 0.6.4 - 2026-12-28
+
+An audit of the accuracy of all functions, of the use of later bars, and of the results with real data, which has missing bars, prices that do not move and wrong values. Some results change. If a model was trained with features of this library, calculate them again before you use it with this version. The [README](README.md#features-for-prediction-models) has a new section about such features.
+
+### Later bars
+
+* With the default settings, only `renko` used later bars: the size of the bricks was the last `atr`, so all earlier bricks depended on it. Now it is the first one, and the chart starts there.
+* If the Series have different dates, like `close` and `benchmark`, their values are combined by date. Most indicators combined them by position, which could be the value of a later date. Without dates, different sizes are a `ValueError`.
+* If the dates are not in ascending order, there is a warning, because the indicators would use later bars.
+* `mfi` with a `drift` above 1 compared the first bars with the last ones. A negative `drift` is replaced by the default for all indicators.
+
+### Results that are different
+
+The numbers of bars are for the default settings and prices without missing bars.
+
+* **All bars:** If TA Lib is installed, `stdev`, `variance` and `zscore` divided by `n` instead of `n - 1`. Now it is `ddof=1` as documented, and `ddof=0` is the former result. `vidya` used another momentum oscillator than Chande's with TA Lib, and the summation index of `mcclellan` starts at another level.
+* **The first bars:** The averages in `consensus`, `crsi`, `ebsw`, `evstc`, `fisher`, `hwc`, `mama`, `mcclellan`, `percent_rank`, `psl`, `reflex`, `rma`, `rsx`, `stc`, `tke`, `trendflex` and `vidya` started with zero or with a single value. That had an effect for up to 600 bars.
+* **The first bars without TA Lib:** `adosc`, `adx`, `atr`, `dm`, `ht_trendline`, `macd`, `rsi`, `true_range`, `uo` and all that use them, like `kc`, `qqe`, `stochrsi` and `supertrend`, start like the ones of TA Lib. Before, up to 430 bars were different.
+* **The first bars with TA Lib:** `macd`, `stoch` and `stochf` do not wait for their signals any more, so the first line starts 8 or 2 bars earlier.
+* **Missing instead of made up:** `chandelier_exit`, `chart_consolidation`, `chart_golden_pit`, `ht_trendmode`, `pvr`, `ttm_trend`, `SQZ_NO` of the squeezes, the error of `kalman_hedge` and the counts of `breadth_counts` had a state before it was known.
+* **Missing bars:** With TA Lib, a single missing bar ended 196 columns, and for all later bars `rsi` was 50 and `uo` was 0. Without it, 29 indicators ended there. Now all of them continue after it. An infinite value is a missing one.
+* **Prices that do not move:** Many results were rounding errors divided by other ones, for example of `stochrsi`, `kcp`, `pgo`, `zscore`, `beta` and `sharpe`, and the signs of `ttm_trend` and `cointegration`. Now the sums of a period are exact, and the results are neutral, like 50 for `rsi` and `mfi`, 0 for `er`, `cmf` and `zscore`, or missing if there is no neutral value.
+* **Prices of zero:** After a single one, `nvi`, `pvt` and others were infinite for all later bars, and `mcgd`, `pvi`, `sr_levels` and `zigzag` stopped with an error.
+
+### Fixed
+
+* `df.ta` returns `None` if there is no result, not the DataFrame. `df["SMA_500"] = df.ta.sma(500)` stored the price as the average, if there were only 300 bars and no other column.
+* The bands of `vwap` compared each price with the average of its own bar instead of the current one, so they were a few percent too narrow.
+* The total volume of `vp` did not include the bars without a change.
+* `er` with `signal_indicators=True` compared a value between 0 and 1 with 80 and 20. Now it is 0.8 and 0.2.
+* `mcgd` passed the price after a large fall. `adx` with another `mamode` did not use it for the True Range. `uo` needed its periods in ascending order.
+* `long` and `short` of `thermo` can be below 1 again.
+* `squeeze` and `squeeze_pro` with `prenan=True` had states for two bars without bands.
+* The second DataFrame of `ichimoku` had business days as the next dates of all daily, weekly and monthly bars. Now they are the next bars. With a `displacement` above `kijun`, its first rows were empty.
+* `ichimoku`, and so `study("all")`, stopped with an error if the index had texts, like the dates of a file that are not parsed.
+* Numbers of NumPy, like `ddof=np.int64(0)`, were ignored by several arguments.
+* `df.ta` uses only the column with the right name. `open` could also be `open_interest`.
+* A period of 1 was an error of TA Lib in 14 indicators. `ad`, `bop`, `drawdown`, `ohlc4`, `pdist` and `pvol` stopped with an error if a column was missing, and 24 indicators if there were no prices at all.
+* Weights above 1 of `hwc`, `mama`, `reflex`, `stc` and `trendflex` are replaced by the default.
+* The documentation had wrong defaults for `accbands`, `adosc`, `cdl_z`, `cksp`, `er`, `eri`, `linreg`, `log_return`, `mom`, `smma` and `trix`. It names the arguments that have no effect, like `drift` of `cfo`, and some that were missing. The warning about later bars of `ssf` was wrong.
+
+### Tests
+
+There are about 12,000 new tests. They check that one missing or wrong bar does not matter much later, that unusual data has no errors, warnings or infinite values, that TA Lib does not change the results, and that the documented defaults are the real ones.
+
 ## 0.6.3 - 2026-12-27
 
 Faster indicators that need less memory. All of them together take about 40% less time, and so does `study("all")`.

@@ -17,12 +17,12 @@ from pandas_ta.volatility import bbands, kc
 from .mom import mom
 
 
-def _state_column(state, blank, asint):
-    """The booleans in the requested dtype, the first ``blank`` missing."""
-    if blank < 1:
+def _state_column(state, known, asint):
+    """The booleans in the requested dtype, missing where not known."""
+    if known.all():
         return state.astype("int64") if asint else state
     column = state.astype("float64" if asint else object)
-    column[:blank] = np.nan
+    column[~known] = np.nan
     return column
 
 
@@ -73,14 +73,15 @@ def squeeze(
         low (pd.Series): ```low``` Series
         close (pd.Series): ```close``` Series
         bb_length (int): BB period. Default: ```20```
-        bb_std (float): BB Std. Dev. Default: ```2```
+        bb_std (float): BB Std. Dev. Default: ```2.0```
         kc_length (int): KC period. Default: ```20```
         kc_scalar (float): KC scalar. Default: ```1.5```
         mom_length (int): Momentum Period. Default: ```12```
         mom_smooth (int): Momentum Smoothing period. Default: ```6```
         use_tr (bool): Use True Range for Keltner Channels. Default: ```True```
         mamode (str): One of: "ema" or "sma". Default: ```"sma"```
-        prenan (bool): Apply prenans. Default: ```False```
+        prenan (bool): The states are missing while there are no bands.
+            Otherwise all of them are ```0``` there. Default: ```False```
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
@@ -150,18 +151,20 @@ def squeeze(
     kc_low, kc_high = (channel.iloc[:, i].to_numpy() for i in (0, 2))
     inside = (bb_low > kc_low) & (bb_high < kc_high)
     outside = (bb_low < kc_low) & (bb_high > kc_high)
+    # Without both of the bands, the state is not known
+    known = ~np.isnan(bb_low + bb_high + kc_low + kc_high)
 
     source = "" if true_range else "hlr"
     variant = "_LB" if lazybear else ""
     name = (
         f"SQZ{source}_{bb_length}_{bb_std}_{kc_length}_{kc_scalar}{variant}"
     )
-    blank = max(bb_length, kc_length) - 2 if prenan else 0
+    shown = known if prenan else np.ones(known.size, dtype=bool)
     data = {
         name: momentum,
-        "SQZ_ON": _state_column(inside, blank, asint),
-        "SQZ_OFF": _state_column(outside, blank, asint),
-        "SQZ_NO": _state_column(~(inside | outside), blank, asint),
+        "SQZ_ON": _state_column(inside, shown, asint),
+        "SQZ_OFF": _state_column(outside, shown, asint),
+        "SQZ_NO": _state_column(known & ~(inside | outside), shown, asint),
     }
     result = finish(data, name, "momentum", close.index, offset, kwargs)
 

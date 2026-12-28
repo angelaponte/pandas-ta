@@ -1,18 +1,14 @@
 # -*- coding: utf-8 -*-
-from sys import float_info as sflt
-from numpy import convolve, maximum, nan, ones, roll, sign
 from pandas import Series
 from pandas_ta._typing import DictLike, Int
-from pandas_ta.maps import Imports
-from pandas_ta.overlap import hlc3
 from pandas_ta.utils import (
-    nb_nonzero_range,
     v_drift,
     v_offset,
     v_pos_default,
-    v_series,
-    v_talib
+    v_series
 )
+from pandas_ta.utils._arrays import divide
+from pandas_ta.utils._windows import rolling_sum
 
 
 
@@ -35,7 +31,7 @@ def mfi(
         close (pd.Series): ```close``` Series
         volume (pd.Series): ```volume``` Series
         length (int): The period. Default: ```14```
-        talib (bool): If installed, use TA Lib. Default: ```True```
+        talib (bool): It has no effect, both are the same. Default: ```True```
         drift (int): Difference amount. Default: ```1```
         offset (int): Post shift. Default: ```0```
 
@@ -56,27 +52,17 @@ def mfi(
     if high is None or low is None or close is None or volume is None:
         return
 
-    mode_tal = v_talib(talib)
     drift = v_drift(drift)
     offset = v_offset(offset)
 
     # Calculate
-    if Imports["talib"] and mode_tal and drift == 1:
-        from talib import MFI
-        mfi = MFI(high, low, close, volume, length)
-    else:
-        m, _ones = close.size, ones(length)
-
-        tp = (high.to_numpy() + low.to_numpy() + close.to_numpy()) / 3.0
-        smf = tp * volume.to_numpy() * sign(tp - roll(tp, shift=drift))
-
-        pos, neg = maximum(smf, 0), maximum(-smf, 0)
-        avg_gain, avg_loss = convolve(pos, _ones)[:m], convolve(neg, _ones)[:m]
-
-        _mfi = (100.0 * avg_gain) / (avg_gain + avg_loss + sflt.epsilon)
-        _mfi[:length] = nan
-
-        mfi = Series(_mfi, index=close.index)
+    price = (high + low + close) / 3.0
+    change, flow = price.diff(drift), price * volume
+    known = change.notna() & flow.notna()
+    rises = rolling_sum(flow.where(change > 0, 0.0).where(known), length)
+    falls = rolling_sum(flow.where(change < 0, 0.0).where(known), length)
+    # It is neutral without any flow
+    mfi = Series(divide(100 * rises, rises + falls, 50), index=close.index)
 
     # Offset
     if offset != 0:

@@ -2,9 +2,9 @@
 from pandas import Series
 from pandas_ta._typing import DictLike, Int
 from pandas_ta.ma import ma
-from pandas_ta.maps import Imports
 from pandas_ta.utils import has_tal_ma, tal_ma, v_mamode, v_offset
 from pandas_ta.utils import v_pos_default, v_series, v_talib
+from pandas_ta.utils._inputs import has_talib
 
 
 
@@ -53,7 +53,8 @@ def apo(
     offset = v_offset(offset)
 
     # Calculate
-    if Imports["talib"] and mode_tal and has_tal_ma(mamode):
+    if has_talib(mode_tal, close, period=min(fast, slow)) \
+        and has_tal_ma(mamode):
         from talib import APO
         apo = APO(close, fast, slow, tal_ma(mamode))
     else:

@@ -8,6 +8,7 @@ from numpy import (
     empty,
     float64,
     full,
+    inf,
     int64,
     isfinite,
     isnan,
@@ -16,8 +17,8 @@ from numpy import (
     where,
     zeros
 )
-from pandas_ta._typing import Array
-
+from pandas import Series
+from pandas_ta._typing import Array, Int
 
 
 def finite(x: Array) -> Array:
@@ -39,6 +40,27 @@ def rolling_dot(x: Array, w: Array) -> Array:
     if 0 < w.size <= x.size:
         result[w.size - 1:] = correlate(x, w, "valid")
     return result
+
+
+def rolling_sum(x: Series, n: Int, min_periods: Int = None) -> Series:
+    """The same as ```x.rolling(n, min_periods).sum()```, but the values that
+    have left the window do not leave rounding errors in it: the sum of zeros
+    is exactly zero, so a division by it can be recognized."""
+    min_periods = n if min_periods is None else min_periods
+    if min_periods > n:
+        raise ValueError(f"min_periods {min_periods} must be <= {n}")
+    values = finite(x.to_numpy(dtype=float64))
+    return Series(nb_rolling_sums(values, int(n), int(min_periods)), x.index)
+
+
+def rolling_moments(x: Series, n: Int, min_periods: Int = None) -> Array:
+    """The rows of ```nb_rolling_moments()```: number of values, average, and
+    the sums of the second, third and fourth power of the differences"""
+    min_periods = n if min_periods is None else min_periods
+    if min_periods > n:
+        raise ValueError(f"min_periods {min_periods} must be <= {n}")
+    values = finite(x.to_numpy(dtype=float64))
+    return nb_rolling_moments(values, int(n), int(min_periods))
 
 
 @njit(cache=True)
@@ -70,6 +92,36 @@ def nb_rolling_extreme(x, n, largest):
             head += 1
         if i >= n - 1 and missing <= i - n:
             result[i] = queue[head]
+    return result
+
+
+@njit(cache=True)
+def nb_rolling_highest(x, n):
+    """The largest value of each window
+
+    A window has the end of one block of ```n``` values and the start of the
+    next one. ```ends``` has the largest value from each position of the
+    previous block until its end. So there are three comparisons for each
+    value, whatever the size of the window (van Herk, 1992).
+    """
+    result = full(x.size, nan)
+    if not 1 <= n <= x.size:
+        return result
+    ends = full(n + 1, -inf)
+    for start in range(0, x.size, n):
+        stop = min(start + n, x.size)
+        best = -inf  # It stays missing after a missing value
+        for i in range(start, stop):
+            if not (best >= x[i] or isnan(best)):
+                best = x[i]
+            if i >= n - 1:
+                last = ends[i - start + 1]
+                result[i] = best if best >= last or isnan(best) else last
+        best = -inf
+        for i in range(stop - 1, start - 1, -1):
+            if not (best >= x[i] or isnan(best)):
+                best = x[i]
+            ends[i - start] = best
     return result
 
 
@@ -128,8 +180,8 @@ def nb_rolling_mad(x, n, min_periods):
         start = max(0, i - n + 1)
         size, total = i + 1 - start, 0.0
         for j in range(start, i + 1):
-            total += x[j]
-        average, total = total / size, 0.0
+            total += x[j] - x[start]  # So the mean of equal values is exact
+        average, total = x[start] + total / size, 0.0
         for j in range(start, i + 1):
             total += abs(x[j] - average)
         result[i] = total / size
@@ -138,12 +190,17 @@ def nb_rolling_mad(x, n, min_periods):
 
 @njit(cache=True)
 def nb_rolling_rank(x, n):
-    """Percentage of the ```n``` previous values that are less than each value"""
+    """Percentage of the ```n``` previous values that are less than each value.
+    It is missing if one of them is."""
     m = x.size
     result = full(m, nan)
     if n < 1:
         return result
-    for i in range(n, m):
+    valid = 0  # How many of the last values are not missing
+    for i in range(m):
+        valid = 0 if isnan(x[i]) else valid + 1
+        if valid <= n:
+            continue
         count = 0
         for j in range(i - n, i):
             count += x[j] < x[i]
@@ -352,6 +409,104 @@ def nb_rolling_sum(x, n):
             end = b - k + n - 1
             if end < m:
                 result[end] = s + right[n - 1 - k]
+    return result
+
+
+@njit(cache=True)
+def nb_rolling_sums(x, n, min_periods):
+    """Sum of the values of each window that are not missing, if there are at
+    least ```min_periods``` of them. See ```nb_rolling_linreg()```, nothing is
+    subtracted."""
+    m = x.size
+    result = full(m, nan)
+    if n < 1:
+        return result
+    right, counts = empty(min(n, m)), empty(min(n, m), dtype=int64)
+    for b in range(0, m, n):
+        s, count = 0.0, 0
+        for k in range(min(n, m - b)):
+            if not isnan(x[b + k]):
+                s += x[b + k]
+                count += 1
+            right[k], counts[k] = s, count
+        s, count = 0.0, 0
+        for k in range(max(n - m, 0), n):
+            if 0 < k <= b and not isnan(x[b - k]):
+                s += x[b - k]
+                count += 1
+            r = n - 1 - k
+            if b + r < m and count + counts[r] >= max(min_periods, 1):
+                result[b + r] = s + right[r]
+    return result
+
+
+@njit(cache=True)
+def nb_rolling_moments(x, n, min_periods):
+    """The number of values of each window that are not missing, their average,
+    and the sums of the second, third and fourth power of the differences from
+    it, if there are at least ```min_periods``` values. The differences of
+    equal values are exactly zero. See ```nb_rolling_linreg()```."""
+    m = x.size
+    result = full((5, m), nan)
+    if n < 1:
+        return result
+    right = empty((min(n, m), 5))
+    equal, last = 0, nan  # How many of the last values are the same
+    same = empty(m, dtype=int64)
+    for i in range(m):
+        if not isnan(x[i]):
+            equal = equal + 1 if x[i] == last else 1
+            last = x[i]
+        same[i] = equal
+    for b in range(0, m, n):
+        # Relative to a value near the window, for the precision
+        base = 0.0
+        for k in range(min(n, m)):
+            if b + k < m and isfinite(x[b + k]):
+                base = x[b + k]
+                break
+            if k <= b and isfinite(x[b - k]):
+                base = x[b - k]
+                break
+        s1 = s2 = s3 = s4 = count = 0.0
+        for k in range(min(n, m - b)):
+            v = x[b + k] - base
+            if not isnan(v):
+                count += 1
+                s1 += v
+                s2 += v * v
+                s3 += v * v * v
+                s4 += v * v * v * v
+            right[k, 0], right[k, 1], right[k, 2] = count, s1, s2
+            right[k, 3], right[k, 4] = s3, s4
+        s1 = s2 = s3 = s4 = count = 0.0
+        for k in range(max(n - m, 0), n):
+            if 0 < k <= b:
+                v = x[b - k] - base
+                if not isnan(v):
+                    count += 1
+                    s1 += v
+                    s2 += v * v
+                    s3 += v * v * v
+                    s4 += v * v * v * v
+            r = n - 1 - k
+            end = b + r
+            if end >= m:
+                continue
+            c = count + right[r, 0]
+            if c < max(min_periods, 1):
+                continue
+            d = (s1 + right[r, 1]) / c
+            a2, a3, a4 = s2 + right[r, 2], s3 + right[r, 3], s4 + right[r, 4]
+            result[0, end], result[1, end] = c, base + d
+            if same[end] >= c:
+                result[2:, end] = 0.0
+                continue
+            result[2, end] = max(a2 - c * d * d, 0.0)
+            result[3, end] = a3 - 3 * d * a2 + 2 * c * d ** 3
+            result[4, end] = max(
+                a4 - 4 * d * a3 + 6 * d * d * a2 - 3 * c * d ** 4, 0.0
+            )
     return result
 
 

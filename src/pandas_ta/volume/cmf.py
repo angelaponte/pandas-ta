@@ -1,7 +1,9 @@
 # -*- coding: utf-8 -*-
 from pandas import Series
 from pandas_ta._typing import DictLike, Int
-from pandas_ta.utils import non_zero_range, v_offset, v_pos_default, v_series
+from pandas_ta.utils import v_offset, v_pos_default, v_series
+from pandas_ta.utils._arrays import divide
+from pandas_ta.utils._windows import rolling_sum
 
 
 
@@ -23,11 +25,14 @@ def cmf(
         low (pd.Series): ```low``` Series
         close (pd.Series): ```close``` Series
         volume (pd.Series): ```volume``` Series
+        open_ (pd.Series): Optional ```open``` Series, which is used instead
+            of the high and the low. Default: ```None```
         length (int): The period. Default: ```20```
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
-        open_ (pd.Series): Optional ```open``` Series. Default: ```None```
+        min_periods (int): Number of values that a result needs.
+            Default: ```length```
         fillna (value): ```pd.DataFrame.fillna(value)```
 
     Returns:
@@ -56,15 +61,17 @@ def cmf(
     # Calculate
     if open_ is not None:
         open_ = v_series(open_)
-        ad = non_zero_range(close, open_)  # AD with Open
+        ad = close - open_  # AD with Open
     else:
         ad = 2 * close - (high + low)  # AD with High, Low, Close
 
     high_low_range = high - low
     ad *= volume / high_low_range
     ad = ad.mask(high_low_range == 0, 0)  # No range, no flow
-    cmf = ad.rolling(length, min_periods=min_periods).sum() \
-        / volume.rolling(length, min_periods=min_periods).sum()
+    cmf = Series(divide(
+        rolling_sum(ad, length, min_periods),
+        rolling_sum(volume, length, min_periods), 0
+    ), index=close.index)
 
     # Offset
     if offset != 0:

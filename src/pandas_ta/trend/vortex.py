@@ -2,6 +2,7 @@
 from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int
 from pandas_ta.utils import v_drift, v_offset, v_pos_default, v_series
+from pandas_ta.utils._windows import rolling_sum
 from pandas_ta.volatility import true_range
 
 
@@ -28,6 +29,8 @@ def vortex(
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
+        min_periods (int): Number of values that a result needs.
+            Default: ```length```
         fillna (value): ```pd.DataFrame.fillna(value)```
 
     Returns:
@@ -52,13 +55,16 @@ def vortex(
 
     # Calculate
     tr = true_range(high=high, low=low, close=close)
-    tr_sum = tr.rolling(length, min_periods=min_periods).sum()
+    if tr is None:
+        return  # Not enough data
+    tr_sum = rolling_sum(tr, length, min_periods)
+    tr_sum = tr_sum.where(tr_sum != 0)  # Not defined without a range
 
     vmp = (high - low.shift(drift)).abs()
     vmm = (low - high.shift(drift)).abs()
 
-    vip = vmp.rolling(length, min_periods=min_periods).sum() / tr_sum
-    vim = vmm.rolling(length, min_periods=min_periods).sum() / tr_sum
+    vip = rolling_sum(vmp, length, min_periods) / tr_sum
+    vim = rolling_sum(vmm, length, min_periods) / tr_sum
 
     # Offset
     if offset != 0:

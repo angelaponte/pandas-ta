@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
-from numpy import log, seterr
 from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int
 from pandas_ta.utils import v_offset, v_series
+from pandas_ta.utils._arrays import divide, log_ratio
 
 
 
@@ -30,17 +30,18 @@ def drawdown(
     """
     # Validate
     close = v_series(close)
+
+    if close is None:
+        return
+
     offset = v_offset(offset)
 
     # Calculate
     max_close = close.cummax()
     dd = max_close - close
-    dd_pct = 1 - (close / max_close)
-
-    _np_err = seterr()
-    seterr(divide="ignore", invalid="ignore")
-    dd_log = log(max_close) - log(close)
-    seterr(divide=_np_err["divide"], invalid=_np_err["invalid"])
+    np_close, np_max = close.to_numpy(), max_close.to_numpy()
+    dd_pct = Series(1 - divide(np_close, np_max), index=close.index)
+    dd_log = Series(-log_ratio(np_close, np_max), index=close.index)
 
     # Offset
     if offset != 0:

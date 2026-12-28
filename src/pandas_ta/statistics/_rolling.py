@@ -96,6 +96,8 @@ def nb_autocorr(x, n, lag):
     result = full(x.size, nan)
     for i in range(n - 1, x.size):
         d = x[i - n + 1:i + 1]
+        if not d.min() < d.max():
+            continue  # Without a deviation it is not defined
         d = d - d.mean()
         squares = (d * d).sum()
         if squares > 0:
@@ -227,6 +229,8 @@ def nb_jarque_bera(x, n):
     result = full(x.size, nan)
     for i in range(n - 1, x.size):
         d = x[i - n + 1:i + 1]
+        if not d.min() < d.max():
+            continue  # Without a deviation it is not defined
         d = d - d.mean()
         m2 = (d ** 2).mean()
         if m2 > 0:

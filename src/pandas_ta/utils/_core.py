@@ -100,19 +100,17 @@ def ms2secs(ms, p: Int) -> IntFloat:
 def non_zero_range(x: Series, y: Series) -> Series:
     """Non-Zero Range
 
-    Calculates the difference of two Series plus epsilon to any zero values.
+    Calculates the difference of two Series, with epsilon instead of zero.
 
     Parameters:
         x (Series): Series of 'x's
         y (Series): Series of 'y's
 
     Returns:
-        (Series): Value of ```x - y + epsilon``` per bar.
+        (Series): Value of ```x - y```, or ```epsilon``` if it is zero, per bar.
     """
     diff = x - y
-    if diff.eq(0).any().any():
-        diff += sflt.epsilon
-    return diff
+    return diff.mask(diff == 0, sflt.epsilon)
 
 
 def recent_maximum_index(x) -> Int:
@@ -159,7 +157,9 @@ def pd_rma(x: Series, n: Int) -> Series:
     if x is None:
         return
     a = (1.0 / n) if n > 0 else 0.5
-    return x.ewm(alpha=a, min_periods=n).mean()
+    # A missing value is skipped and has no result
+    average = x.ewm(alpha=a, min_periods=n, ignore_na=True).mean()
+    return average.where(x.notna())
 
 
 def signed_series(x: Series, initial: Int = None, lag: Int = None) -> Series:
@@ -262,9 +262,8 @@ def speed_test(df: DataFrame,
             data = _speed_group(df.copy(), _indicators, talib, _iname, places)
         _this.close()
 
-    tdf = DataFrame.from_dict(data)
-    tdf.set_index(_iname, inplace=True)
-    tdf.sort_values(by=sortby, ascending=ascending, inplace=True)
+    tdf = DataFrame(data).set_index(_iname) \
+        .sort_values(by=sortby, ascending=ascending)
 
     total_timedf = DataFrame(
         tdf.describe().loc[['min', '50%', 'mean', 'max']]).T

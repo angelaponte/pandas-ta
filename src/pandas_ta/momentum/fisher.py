@@ -5,23 +5,25 @@ from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int
 from pandas_ta.overlap import hl2
 from pandas_ta.utils import v_offset, v_pos_default, v_series
+from pandas_ta.utils._inputs import skip_missing
 
 
 @njit(cache=True)
 def nb_fisher(position, length):
     m = position.size
     result = full(m, nan)
-    result[length - 1] = v = 0.0
-    for i in range(length, m):
+    v = last = 0.0
+    for i in range(length - 1, m):
         v = 0.66 * position[i] + 0.67 * v
         if v < -0.99:
             v = -0.999
         if v > 0.99:
             v = 0.999
-        result[i] = 0.5 * (log((1 + v) / (1 - v)) + result[i - 1])
+        result[i] = last = 0.5 * (log((1 + v) / (1 - v)) + last)
     return result
 
 
+@skip_missing
 def fisher(
     high: Series, low: Series, length: Int = None, signal: Int = None,
     offset: Int = None, **kwargs: DictLike

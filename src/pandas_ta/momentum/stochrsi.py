@@ -2,16 +2,15 @@
 from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int
 from pandas_ta.ma import ma
-from pandas_ta.maps import Imports
 from pandas_ta.momentum import rsi
 from pandas_ta.utils import (
-    non_zero_range,
     v_mamode,
     v_offset,
     v_pos_default,
     v_series,
     v_talib
 )
+from pandas_ta.utils._arrays import divide
 
 
 
@@ -65,16 +64,15 @@ def stochrsi(
     offset = v_offset(offset)
 
     # Calculate
-    # if Imports["talib"] and mode_tal:
-    #     from talib import RSI
-    #     rsi_ = RSI(close, length)
-    # else:
-
     rsi_ = rsi(close, length=rsi_length, talib=mode_tal)
     lowest_rsi = rsi_.rolling(length).min()
     highest_rsi = rsi_.rolling(length).max()
 
-    stoch = 100 * (rsi_ - lowest_rsi) / non_zero_range(highest_rsi, lowest_rsi)
+    # It is zero where the RSI does not change
+    stoch = Series(
+        100 * divide(rsi_ - lowest_rsi, highest_rsi - lowest_rsi, 0),
+        index=close.index
+    )
 
     stochrsi_k = ma(mamode, stoch, length=k)
     if stochrsi_k is None:

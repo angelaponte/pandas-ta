@@ -1,23 +1,17 @@
 # -*- coding: utf-8 -*-
-from numpy import nan
 from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int
 from pandas_ta.momentum.macd import macd
 from pandas_ta.utils import v_bool, v_offset, v_pos_default, v_series
+from pandas_ta.utils._result import seeded_ewm
 
 
 
 def _ema(x, length, delay, alpha):
     """The ema of a smoothing factor. It starts with the average of the first
     ```length``` values after a ```delay```."""
-    x = x.copy()
-    first = int(x.notna().to_numpy().argmax()) + delay
-    start = first + length - 1
-    seed = x.iloc[first:start + 1].mean()
-    x.iloc[:start] = nan
-    if start < x.size:
-        x.iloc[start] = seed
-    return x.ewm(alpha=alpha, adjust=False).mean()
+    late = x.notna().to_numpy().cumsum() > delay
+    return seeded_ewm(x.where(late), length, alpha)
 
 
 def macdfix(

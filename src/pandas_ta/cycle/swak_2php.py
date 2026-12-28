@@ -3,9 +3,11 @@ from pandas import Series
 from pandas_ta._typing import DictLike, Int
 from pandas_ta.utils._filters import swiss_army_knife
 from pandas_ta.utils import v_lowerbound, v_offset, v_series
+from pandas_ta.utils._inputs import skip_missing
 
 
 
+@skip_missing
 def swak_2php(
     close: Series,
     length: Int = None, offset: Int = None, **kwargs: DictLike

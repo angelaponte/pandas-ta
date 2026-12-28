@@ -14,6 +14,7 @@ from numpy import (
 from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.utils import v_pos_default, v_series
+from pandas_ta.utils._arrays import first_price
 from pandas_ta.utils._result import finish
 from pandas_ta.utils._windows import v_sizes
 
@@ -164,7 +165,7 @@ def cyq(
         cost (float): Part of the shares, from ```0``` to ```1```, for the
             second column. Default: ```0.5```
         step (float): Size of the price intervals. A smaller one is more
-            precise and slower. Default: ```0.2%``` of the first close
+            precise and slower. Default: 0.2% of the first close
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
@@ -196,7 +197,7 @@ def cyq(
         cost = 0.5
     _step = v_pos_default(step, 0)
     if _step <= 0:
-        _step = 0.002 * abs(close.dropna().iloc[0])
+        _step = 0.002 * abs(first_price(close.to_numpy()))
     _step = float(_step)
     if not 0 < _step < inf:
         return

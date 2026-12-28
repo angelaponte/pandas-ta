@@ -4,7 +4,7 @@
 """Market breadth from the R community"""
 from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int
-from pandas_ta.utils import v_pos_default
+from pandas_ta.utils import v_bool, v_pos_default
 from pandas_ta.utils._arrays import (
     accumulate,
     divide,
@@ -273,7 +273,7 @@ def hl_index(
 
     # Offset, Fill, Name and Category
     return finish(
-        sma(100 * divide(h, h + l, 0), length), f"HLI_{length}", "breadth",
+        sma(100 * divide(h, h + l, 0.5), length), f"HLI_{length}", "breadth",
         new_highs.index, offset, kwargs
     )
 
@@ -302,6 +302,8 @@ def mcclellan(
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
+        presma (bool): Start both averages with the average of their first
+            values, and not with the first value. Default: ```True```
         fillna (value): ```pd.DataFrame.fillna(value)```
 
     Returns:
@@ -318,7 +320,9 @@ def mcclellan(
     a, d = data
     fast, slow = min(fast, slow), max(fast, slow)
     net = 1000 * divide(a - d, a + d, 0)
-    result = nb_ema(net, 1, 2 / (fast + 1)) - nb_ema(net, 1, 2 / (slow + 1))
+    presma = v_bool(kwargs.get("presma"), True)
+    result = nb_ema(net, fast if presma else 1, 2 / (fast + 1)) \
+        - nb_ema(net, slow if presma else 1, 2 / (slow + 1))
 
     # Offset, Fill, Name and Category
     data = {

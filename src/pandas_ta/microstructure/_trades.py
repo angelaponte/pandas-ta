@@ -9,7 +9,6 @@ from pandas_ta._typing import Array, DictLike, Int, IntFloat
 from pandas_ta.utils import v_lowerbound, v_pos_default
 from pandas_ta.utils._arrays import (
     accumulate,
-    deviation,
     divide,
     shift,
     sma,
@@ -21,6 +20,7 @@ from pandas_ta.utils._result import finish
 from pandas_ta.utils._windows import (
     nb_cross_products,
     nb_eliminate,
+    nb_rolling_products,
     nb_rolling_sum
 )
 
@@ -65,7 +65,7 @@ def amihud(
 
     Returns:
         (pd.Series): 1 column. It is per million of the currency. Bars without
-            volume are skipped
+            volume or price are skipped
     """
     # Validate
     length = v_pos_default(length, 20)
@@ -75,7 +75,7 @@ def amihud(
 
     # Calculate
     c, v = data
-    traded = v > 0
+    traded = c * v > 0
     price, size = where(traded, c, nan), where(traded, v, nan)
     result = on_valid(_illiquidity, price, size, args=(length,))
 
@@ -288,12 +288,12 @@ def kyle(
     move, signed = c - shift(c), v * sign(x_side)
     missing = isnan(move + signed)
     move, signed = where(missing, nan, move), where(missing, nan, signed)
-    covariance = sma(move * signed, length) \
-        - sma(move, length) * sma(signed, length)
+    covariance = nb_rolling_products(move, signed, length)
+    variance = nb_rolling_products(signed, signed, length)
 
     # Offset, Fill, Name and Category
     return finish(
-        divide(covariance, deviation(signed, length) ** 2), f"KYLE_{length}",
+        divide(covariance, variance), f"KYLE_{length}",
         "microstructure", close.index, offset, kwargs
     )
 

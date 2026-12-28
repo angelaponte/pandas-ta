@@ -28,6 +28,10 @@ def pvol(
     # Validate
     close = v_series(close)
     volume = v_series(volume)
+
+    if close is None or volume is None:
+        return
+
     signed = v_bool(signed, False)
     offset = v_offset(offset)
 

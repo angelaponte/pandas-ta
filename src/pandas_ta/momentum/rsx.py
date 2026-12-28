@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 from numba import njit
-from numpy import full, nan
+from numpy import full, nan, zeros
 from pandas_ta._typing import DictLike, Int
 from pandas import concat, DataFrame, Series
 from pandas_ta.utils import (
@@ -10,75 +10,36 @@ from pandas_ta.utils import (
     v_pos_default,
     v_series
 )
+from pandas_ta.utils._inputs import skip_missing
 
 
 @njit(cache=True)
 def nb_rsx(x, length):
+    """The change, and the size of the change, are both smoothed three times"""
     m = x.size
-    vC, v1C = 0.0, 0.0
-    v4, v8, v10, v14, v18, v20 = 0.0, 0.0, 0.0, 0.0, 0.0, 0.0
-
-    f0, f8, f10, f18, f20, f28, f30, f38 = 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0
-    f40, f48, f50, f58, f60, f68, f70, f78 = 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0
-    f80, f88, f90 = 0.0, 0.0, 0.0
-
+    k = 3.0 / (length + 2.0)
+    # Two averages of each stage, for the change and for the size of it
+    change, size = zeros((3, 2)), zeros((3, 2))
     result = full(m, nan)
-    result[length - 1] = 50.0
-    for i in range(length, m):
-        if f90 == 0:
-            f90 = 1.0
-            f0 = 0.0
-            if length - 1.0 >= 5:
-                f88 = length - 1.0
-            else:
-                f88 = 5.0
-            f8 = 100.0 * x[i]
-            f18 = 3.0 / (length + 2.0)
-            f20 = 1.0 - f18
-        else:
-            if f88 <= f90:
-                f90 = f88 + 1
-            else:
-                f90 = f90 + 1
-            f10 = f8
-            f8 = 100 * x[i]
-            v8 = f8 - f10
-            f28 = f20 * f28 + f18 * v8
-            f30 = f18 * f28 + f20 * f30
-            vC = 1.5 * f28 - 0.5 * f30
-            f38 = f20 * f38 + f18 * vC
-            f40 = f18 * f38 + f20 * f40
-            v10 = 1.5 * f38 - 0.5 * f40
-            f48 = f20 * f48 + f18 * v10
-            f50 = f18 * f48 + f20 * f50
-            v14 = 1.5 * f48 - 0.5 * f50
-            f58 = f20 * f58 + f18 * abs(v8)
-            f60 = f18 * f58 + f20 * f60
-            v18 = 1.5 * f58 - 0.5 * f60
-            f68 = f20 * f68 + f18 * v18
-            f70 = f18 * f68 + f20 * f70
-            v1C = 1.5 * f68 - 0.5 * f70
-            f78 = f20 * f78 + f18 * v1C
-            f80 = f18 * f78 + f20 * f80
-            v20 = 1.5 * f78 - 0.5 * f80
-
-            if f88 >= f90 and f8 != f10:
-                f0 = 1.0
-            if f88 == f90 and f0 == 0.0:
-                f90 = 0.0
-
-        if f88 < f90 and v20 > 0.0000000001:
-            v4 = (v14 / v20 + 1.0) * 50.0
-            if v4 > 100.0:
-                v4 = 100.0
-            if v4 < 0.0:
-                v4 = 0.0
-        else:
-            v4 = 50.0
-        result[i] = v4
+    for i in range(1, m):
+        values = (x[i] - x[i - 1], abs(x[i] - x[i - 1]))
+        smooth = [0.0, 0.0]
+        for j, stages in enumerate((change, size)):
+            value = values[j]
+            for stage in stages:
+                stage[0] = (1.0 - k) * stage[0] + k * value
+                stage[1] = k * stage[0] + (1.0 - k) * stage[1]
+                value = 1.5 * stage[0] - 0.5 * stage[1]
+            smooth[j] = value
+        if i >= length:
+            # Without a movement, only the rounding of the price is left
+            result[i] = 50.0
+            if smooth[1] > 1e-12 * abs(x[i]):
+                result[i] = min(max(50 * (smooth[0] / smooth[1] + 1), 0), 100)
     return result
 
 
+@skip_missing
 def rsx(
     close: Series, length: Int = None, drift: Int = None,
     offset: Int = None, **kwargs: DictLike
@@ -96,14 +57,18 @@ def rsx(
     Parameters:
         close (pd.Series): ```close``` Series
         length (int): The period. Default: ```14```
-        drift (int): Difference amount. Default: ```1```
+        drift (int): No effect. Default: ```1```
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
+        signal_indicators (bool): Add the columns of ```signals()```. The
+            other arguments of it are accepted too. Default: ```False```
+        xa (float): Above this value is a signal. Default: ```80```
+        xb (float): Below this value is a signal. Default: ```20```
         fillna (value): ```pd.DataFrame.fillna(value)```
 
     Returns:
-        (pd.Series): 1 column
+        (pd.Series): 1 column, or a DataFrame with ```signal_indicators```
     """
     # Validate
     length = v_pos_default(length, 14)

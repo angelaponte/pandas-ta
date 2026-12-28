@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
-from numpy import nan, roll
+from numpy import full
 from pandas import Series
 from pandas_ta._typing import DictLike, Int
 from pandas_ta.utils import v_bool, v_offset, v_pos_default, v_series
+from pandas_ta.utils._arrays import divide, first_price, shift
 
 
 
@@ -43,11 +44,10 @@ def percent_return(
     # Calculate
     np_close = close.to_numpy()
     if cumulative:
-        pr = (np_close / np_close[0]) - 1
+        previous = full(close.size, first_price(np_close))
     else:
-        pr = (np_close / roll(np_close, length)) - 1
-        pr[:length] = nan
-    pct_return = Series(pr, index=close.index)
+        previous = shift(np_close, length)
+    pct_return = Series(divide(np_close, previous) - 1, index=close.index)
 
     # Offset
     if offset != 0:

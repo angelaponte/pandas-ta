@@ -113,10 +113,18 @@ def cointegration(
 @njit(cache=True)
 def nb_regression(y, x):
     """Slope of the regression line, and the distances from it"""
-    dx, dy = x - x.mean(), y - y.mean()
+    dx, dy = x - x[0], y - y[0]  # So they are zero for equal values
+    dx, dy = dx - dx.mean(), dy - dy.mean()
     squares = (dx * dx).sum()
     slope = (dx * dy).sum() / squares if squares > 0 else 0.0
-    return slope, dy - slope * dx
+    rest = dy - slope * dx
+    size = 0.0
+    for i in range(y.size):
+        size = max(size, abs(y[i]) + abs(slope * x[i]))
+    for i in range(y.size):
+        if abs(rest[i]) <= 1e-13 * size:  # Only a rounding error
+            rest[i] = 0.0
+    return slope, rest
 
 
 @njit(cache=True)
@@ -181,7 +189,7 @@ def comove(
     x, y = c - shift(c), b - shift(b)
     missing = isnan(x + y)
     x, y = where(missing, nan, x), where(missing, nan, y)
-    covariance = sma(x * y, length) - sma(x, length) * sma(y, length)
+    covariance = nb_rolling_products(x, y, length) / length
     scale = deviation(x, length) * deviation(y, length)
     correlation = clip(divide(covariance, scale, 0), -1, 1)
 
@@ -346,11 +354,13 @@ def nb_kalman_hedge(y, x, delta, noise):
     for i in range(m):
         if i > 0:
             p00, p11 = p00 + step, p11 + step
-        error[i] = y[i] - slope * x[i] - level
+        distance = y[i] - slope * x[i] - level
+        if i > 0:  # There is no expected value for the first one
+            error[i] = distance
         a, b = p00 * x[i] + p01, p01 * x[i] + p11
         variance = a * x[i] + b + noise
-        slope += a / variance * error[i]
-        level += b / variance * error[i]
+        slope += a / variance * distance
+        level += b / variance * distance
         p00, p01, p11 = (
             p00 - a * a / variance, p01 - a * b / variance,
             p11 - b * b / variance

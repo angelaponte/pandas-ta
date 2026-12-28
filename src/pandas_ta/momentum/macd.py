@@ -1,8 +1,6 @@
 # -*- coding: utf-8 -*-
-from numpy import full, nan
 from pandas import DataFrame, Series, concat
 from pandas_ta._typing import DictLike, Int
-from pandas_ta.maps import Imports
 from pandas_ta.overlap import ema
 from pandas_ta.utils import (
     signals,
@@ -11,19 +9,8 @@ from pandas_ta.utils import (
     v_series,
     v_talib
 )
+from pandas_ta.utils._inputs import from_first
 from pandas_ta.utils._result import finish
-
-
-def _signal_line(line: Series, length: Int, talib: bool) -> Series | None:
-    """EMA of a line, which starts at the first valid bar of the line."""
-    # By position, so that an index with duplicates works as well.
-    start = int(line.notna().to_numpy().argmax())
-    average = ema(line.iloc[start:], length=length, talib=talib)
-    if average is None:
-        return None
-    values = full(line.size, nan)
-    values[start:] = average.to_numpy()
-    return Series(values, index=line.index)
 
 
 def _signal_columns(df: DataFrame, offset: Int, options: DictLike) -> list:
@@ -75,7 +62,8 @@ def macd(
         fast (int): Fast MA period. Default: ```12```
         slow (int): Slow MA period. Default: ```26```
         signal (int): Signal period. Default: ```9```
-        talib (bool): If installed, use TA Lib. Default: ```True```
+        talib (bool): If installed, use TA Lib for the averages.
+            Default: ```True```
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
@@ -99,23 +87,22 @@ def macd(
     offset = v_offset(offset)
     asmode = kwargs.get("asmode", False)
 
-    if talib and Imports["talib"]:
-        from talib import MACD
-        line, smoothed, histogram = MACD(close, fast, slow, signal)
-    else:
-        quick = ema(close, length=fast, talib=talib)
-        slack = ema(close, length=slow, talib=talib)
-        if quick is None or slack is None:
-            return None
-        line = quick - slack
-        smoothed = _signal_line(line, signal, talib)
-        if smoothed is None:
-            return None
-        histogram = line - smoothed
+    # As in TA Lib, the first value of both averages is at the same bar. TA Lib
+    # does not show the line until there is a signal line.
+    late = close.notna().to_numpy().cumsum() > slow - fast
+    quick = ema(close.where(late), length=fast, talib=talib)
+    slack = ema(close, length=slow, talib=talib)
+    if quick is None or slack is None:
+        return None
+    line = quick - slack
+    smoothed = from_first(ema, line, length=signal, talib=talib)
+    if smoothed is None:
+        return None
+    histogram = line - smoothed
 
     if asmode:
         line = histogram
-        smoothed = _signal_line(line, signal, talib)
+        smoothed = from_first(ema, line, length=signal, talib=talib)
         if smoothed is None:
             return None
         histogram = line - smoothed

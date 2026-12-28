@@ -1,16 +1,15 @@
 # -*- coding: utf-8 -*-
-from numpy import isnan, nan
-from pandas import concat, Series
+from numpy import isnan, maximum, minimum, where
+from pandas import Series
 from pandas_ta._typing import DictLike, Int
-from pandas_ta.maps import Imports
 from pandas_ta.utils import (
-    non_zero_range,
     v_bool,
     v_drift,
     v_offset,
     v_series,
     v_talib
 )
+from pandas_ta.utils._inputs import has_talib
 
 
 
@@ -32,8 +31,9 @@ def true_range(
         low (pd.Series): ```low``` Series
         close (pd.Series): ```close``` Series
         talib (bool): If installed, use TA Lib. Default: ```True```
-        prenan (bool): Sets initial values to ```nan``` based
-            on ```drift```. Default: ```False```
+        prenan (bool): The first bar has no close before it, so it has no
+            result. If ```False```, it is ```high - low``` there.
+            Default: ```True```
         drift (int): Difference amount. Default: ```1```
         offset (int): Post shift. Default: ```0```
 
@@ -53,22 +53,22 @@ def true_range(
         return
 
     mode_tal = v_talib(talib)
-    prenan = v_bool(prenan, False)
+    prenan = v_bool(prenan, True)
     drift = v_drift(drift)
     offset = v_offset(offset)
 
     # Calculate
-    if Imports["talib"] and mode_tal and drift == 1:
+    if has_talib(mode_tal, high, low, close) and drift == 1 and prenan:
         from talib import TRANGE
         true_range = TRANGE(high, low, close)
     else:
-        hl_range = non_zero_range(high, low)
-        pc = close.shift(drift)
-        ranges = [hl_range, high - pc, pc - low]
-        true_range = concat(ranges, axis=1)
-        true_range = true_range.abs().max(axis=1)
-        if prenan:
-            true_range.iloc[:drift] = nan
+        np_high, np_low = high.to_numpy(), low.to_numpy()
+        # The last close that is known, if one is missing
+        previous = close.ffill().shift(drift).to_numpy()
+        true_range = maximum(np_high, previous) - minimum(np_low, previous)
+        if not prenan:
+            true_range = where(isnan(previous), np_high - np_low, true_range)
+        true_range = Series(true_range, index=close.index)
 
     if all(isnan(true_range)):
         return  # Emergency Break

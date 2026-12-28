@@ -3,6 +3,7 @@ from numpy import sqrt
 from pandas import Series
 from pandas_ta._typing import DictLike, Int
 from pandas_ta.performance import log_return
+from pandas_ta.statistics import stdev
 from pandas_ta.utils import v_offset, v_pos_default, v_series
 
 
@@ -41,7 +42,7 @@ def avolume(
 
     # Calculate
     returns = log_return(close)
-    avolume = returns.rolling(length).std(ddof=0) * sqrt(252)
+    avolume = stdev(returns, length=length, ddof=0) * sqrt(252)
 
     # Offset
     if offset != 0:

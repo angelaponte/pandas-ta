@@ -30,7 +30,7 @@ def cfo(
         close (pd.Series): ```close``` Series
         length (int): The period. Default: ```9```
         scalar (float): Scalar. Default: ```100```
-        drift (int): Difference amount. Default: ```1```
+        drift (int): No effect. Default: ```1```
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
@@ -52,7 +52,8 @@ def cfo(
 
     # Calculate
     # Finding linear regression of Series
-    cfo = scalar * (close - linreg(close, length=length, tsf=True)) / close
+    distance = close - linreg(close, length=length, tsf=True)
+    cfo = scalar * distance / close.where(close != 0)
 
     # Offset
     if offset != 0:

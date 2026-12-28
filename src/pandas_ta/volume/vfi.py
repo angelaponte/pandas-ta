@@ -4,6 +4,7 @@ from pandas import Series
 from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.ma import ma
 from pandas_ta.overlap import hlc3
+from pandas_ta.statistics import stdev
 from pandas_ta.utils import (
     v_mamode,
     v_offset,
@@ -11,6 +12,7 @@ from pandas_ta.utils import (
     v_scalar,
     v_series
 )
+from pandas_ta.utils._windows import rolling_sum
 
 
 
@@ -66,15 +68,16 @@ def vfi(
     # Calculate
     typical = hlc3(high, low, close)
     change = typical.diff()
-    deviation = log(typical).diff().rolling(30).std(ddof=0)
+    returns = log(typical.where(typical > 0)).diff()
+    deviation = stdev(returns, length=30, ddof=0)
     cutoff = coef * deviation * close
 
-    average = volume.rolling(length).mean().shift(1)
+    average = rolling_sum(volume, length).shift(1) / length
     flow = minimum(volume, vcoef * average)
     flow = flow.where(change > cutoff, 0) - flow.where(change < -cutoff, 0)
     flow = flow.where(cutoff.notna() & average.notna())
 
-    vfi = flow.rolling(length).sum() / average.where(average != 0)
+    vfi = rolling_sum(flow, length) / average.where(average != 0)
     vfi = ma(mamode, vfi, length=3)
     if vfi is None:
         return

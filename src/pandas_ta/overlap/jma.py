@@ -5,6 +5,7 @@ from numpy import power as np_power
 from pandas import Series
 from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.utils import v_float, v_offset, v_pos_default, v_series
+from pandas_ta.utils._inputs import skip_missing
 
 
 @njit(cache=True)
@@ -54,8 +55,9 @@ def nb_jma(x, pr, pow1, limit, bet, beta):
     return result
 
 
+@skip_missing
 def jma(
-    close: Series, length: IntFloat = None, phase: IntFloat = None,
+    close: Series, length: Int = None, phase: IntFloat = None,
     offset: Int = None, **kwargs: DictLike
 ) -> Series:
     """Jurik Moving Average
@@ -80,7 +82,7 @@ def jma(
         (pd.Series): 1 column
     """
     # Validate
-    _length = v_pos_default(length, 7)
+    _length = int(v_pos_default(length, 7))
     close = v_series(close, _length)
 
     if close is None:
@@ -93,7 +95,8 @@ def jma(
     # Static variables
     length = 0.5 * (_length - 1)
     pr = 0.5 if phase < -100 else 2.5 if phase > 100 else 1.5 + phase * 0.01
-    length1 = max((log(sqrt(length)) / log(2.0)) + 2.0, 0)
+    # The logarithm of zero is only needed for a length of 1
+    length1 = max((log(sqrt(length)) / log(2.0)) + 2.0, 0) if length else 0
     pow1 = max(length1 - 2.0, 0.5)
     length2 = length1 * sqrt(length)
     bet = length2 / (length2 + 1)

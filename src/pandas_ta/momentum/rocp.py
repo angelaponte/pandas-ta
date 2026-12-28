@@ -37,7 +37,8 @@ def rocp(
     offset = v_offset(offset)
 
     # Calculate
-    rocp = (close - close.shift(length)) / close.shift(length)
+    previous = close.shift(length)
+    rocp = (close - previous) / previous.where(previous != 0)
 
     # Offset
     if offset != 0:

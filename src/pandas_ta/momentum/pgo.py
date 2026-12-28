@@ -3,6 +3,7 @@ from pandas import Series
 from pandas_ta._typing import DictLike, Int
 from pandas_ta.overlap import ema, sma
 from pandas_ta.utils import v_offset, v_pos_default, v_series
+from pandas_ta.utils._arrays import divide
 from pandas_ta.volatility import atr
 
 
@@ -50,8 +51,13 @@ def pgo(
     offset = v_offset(offset)
 
     # Calculate
-    pgo = (close - sma(close, length)) \
-        / ema(atr(high, low, close, length), length)
+    # The average of equal prices is exactly the price
+    distance = close - sma(close, length, talib=False)
+    range_ = atr(high, low, close, length)
+    if range_ is None:
+        return  # Not enough data
+    range_ = ema(range_, length)
+    pgo = Series(divide(distance, range_, 0), index=close.index)
 
     # Offset
     if offset != 0:

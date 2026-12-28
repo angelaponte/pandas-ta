@@ -1,7 +1,11 @@
 # -*- coding: utf-8 -*-
+from numpy import clip, sqrt
 from pandas import Series
 from pandas_ta._typing import DictLike, Int
-from pandas_ta.utils import v_lowerbound, v_offset, v_series
+from pandas_ta.utils import v_lowerbound
+from pandas_ta.utils._arrays import divide, v_arrays
+from pandas_ta.utils._result import finish
+from pandas_ta.utils._windows import nb_rolling_products
 
 
 
@@ -26,34 +30,22 @@ def correl(
         fillna (value): ```pd.DataFrame.fillna(value)```
 
     Returns:
-        (pd.Series): 1 column
+        (pd.Series): 1 column. It is zero if one of the Series does not change
     """
     # Validate
     length = v_lowerbound(length, 1, 30)
-    close = v_series(close, length)
-    benchmark = v_series(benchmark, length)
-
-    if close is None or benchmark is None:
+    data = v_arrays(length, close, benchmark)
+    if data is None:
         return
 
-    offset = v_offset(offset)
-
     # Calculate
-    correl = close.rolling(length).corr(benchmark)
-    flat = (close.rolling(length).std() == 0) \
-        | (benchmark.rolling(length).std() == 0)
-    correl = correl.mask(flat, 0.0)
+    x, y = data
+    covariance = nb_rolling_products(x, y, length)
+    scale = sqrt(nb_rolling_products(x, x, length)) \
+        * sqrt(nb_rolling_products(y, y, length))
+    correl = clip(divide(covariance, scale, 0), -1, 1)
 
-    # Offset
-    if offset != 0:
-        correl = correl.shift(offset)
-
-    # Fill
-    if "fillna" in kwargs:
-        correl.fillna(kwargs["fillna"], inplace=True)
-
-    # Name and Category
-    correl.name = f"CORREL_{length}"
-    correl.category = "statistics"
-
-    return correl
+    # Offset, Fill, Name and Category
+    return finish(
+        correl, f"CORREL_{length}", "statistics", close.index, offset, kwargs
+    )

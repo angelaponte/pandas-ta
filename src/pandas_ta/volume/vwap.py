@@ -1,10 +1,32 @@
 # -*- coding: utf-8 -*-
-from warnings import catch_warnings, simplefilter
+from numba import njit
+from numpy import full, isnan, nan, sqrt
 from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int, List
 from pandas_ta.overlap import hlc3
 from pandas_ta.utils import v_datetime_ordered, v_list, v_offset, v_series
+from pandas_ta.utils._arrays import groups
 
+
+
+@njit(cache=True)
+def nb_vwap(period, price, volume):
+    """The average price since the start of each period, weighted by the volume,
+    and the standard deviation from it. A bar without a price has no volume."""
+    average, deviation = full(price.size, nan), full(price.size, nan)
+    mean = total = squares = 0.0
+    for i in range(price.size):
+        if i > 0 and period[i] != period[i - 1]:
+            mean = total = squares = 0.0
+        if isnan(price[i]) or isnan(volume[i]):
+            continue
+        total += volume[i]
+        if total > 0:
+            distance = price[i] - mean
+            mean += volume[i] / total * distance
+            squares += volume[i] * distance * (price[i] - mean)
+            average[i], deviation[i] = mean, sqrt(max(squares, 0.0) / total)
+    return average, deviation
 
 
 def vwap(
@@ -28,7 +50,8 @@ def vwap(
         close (pd.Series): ```close``` Series
         volume (pd.Series): ```volume``` Series
         anchor (str): VWAP Anchor. Default: ```"D"```.
-        bands (list): List of positive ```IntFloat``` deviations.
+        bands (list): Distances of the bands. The unit is the standard
+            deviation of the prices since the anchor, weighted by the volume.
             Default: ```[]```
         offset (int): Post shift. Default: ```0```
 
@@ -73,21 +96,11 @@ def vwap(
 
     # Calculate
     _props = f"VWAP_{anchor}"
-    wp = typical_price * volume
-    with catch_warnings():
-        # Periods do not have a time zone
-        simplefilter(action="ignore", category=UserWarning)
-        vwap = wp.groupby(wp.index.to_period(anchor)).cumsum() \
-            / volume.groupby(volume.index.to_period(anchor)).cumsum()
-
-        if bands and len(bands):
-            # Calculate vwap stdev bands
-            vwap_var = volume * (typical_price - vwap) ** 2
-            vwap_var_sum = vwap_var \
-                .groupby(vwap_var.index.to_period(anchor)).cumsum()
-            vwap_volume_sum = volume \
-                .groupby(volume.index.to_period(anchor)).cumsum()
-            std_volume_weighted = (vwap_var_sum / vwap_volume_sum) ** 0.5
+    average, deviation = nb_vwap(
+        groups(close.index, anchor), typical_price.to_numpy(), volume.to_numpy()
+    )
+    vwap = Series(average, index=close.index)
+    std_volume_weighted = Series(deviation, index=close.index)
 
     # Name and Category
     vwap.name = _props

@@ -4,7 +4,9 @@ with independent implementations of their formulas"""
 from math import atan2, cos, log, pi, sin, sqrt
 
 import numpy as np
-from pandas import DataFrame, Series, concat, date_range
+from pandas import (
+    DataFrame, Index, RangeIndex, Series, concat, date_range, period_range
+)
 import pandas.testing as pdt
 import pytest
 import talib as tal
@@ -472,6 +474,50 @@ def test_ichimoku_displacement_and_one_dataframe():
     moved = ta.ichimoku(H, L, C, displacement=10, append_span=False)
     check(moved["ISA_9"], leading.shift(10))
     check(result["ISA_9"], leading.shift(25))
+
+
+def test_ichimoku_next_bars():
+    a = (H.rolling(9).max() + L.rolling(9).min()
+         + H.rolling(26).max() + L.rolling(26).min()) / 4
+    b = (H.rolling(52).max() + L.rolling(52).min()) / 2
+    for n, rows in [(10, 26), (25, 26), (26, 26), (40, 40)]:
+        result, future = ta.ichimoku(H, L, C, displacement=n)
+        assert len(future) == rows
+        for i, x in enumerate([a, b]):
+            assert np.allclose(future.iloc[:n, i], x.iloc[-n:])
+            assert future.iloc[n:, i].isna().all()
+
+
+@pytest.mark.parametrize("index, expected", [
+    (date_range("2024-01-07", periods=60, freq="W"), "W"),
+    (date_range("2020-01-01", periods=60, freq="MS"), "MS"),
+    (date_range("2024-01-01", periods=60, freq="D"), "D"),
+    (date_range("2024-01-01", periods=60, freq="B"), "B"),
+    (date_range("2024-01-01", periods=60, freq="4h", tz="Asia/Tokyo"), "4h"),
+    # Without a holiday
+    (date_range("2024-01-01", periods=61, freq="B").delete(9), "B"),
+    (date_range("2024-01-01", periods=61, freq="D").delete(9), "D"),
+    (date_range("2024-01-01", periods=61, freq="h").delete(9), "h"),
+])
+def test_ichimoku_next_dates(index, expected):
+    high, low, close = [Series(x.to_numpy()[:60], index) for x in (H, L, C)]
+    future = ta.ichimoku(high, low, close)[1]
+    dates = date_range(index[-1], periods=27, freq=expected)[1:]
+    assert (future.index == dates).all()
+
+
+def test_ichimoku_next_numbers():
+    for index, expected in [
+        (RangeIndex(60), range(60, 86)),
+        (Index(range(0, 6000, 100), dtype="int64"), range(6000, 8600, 100)),
+        (Index([str(x) for x in range(60)]), range(1, 27)),
+        (period_range("2020-01", periods=60, freq="M"),
+         period_range("2025-01", periods=26, freq="M"))
+    ]:
+        high, low, close = [
+            Series(x.to_numpy()[:60], index) for x in (H, L, C)
+        ]
+        assert [*ta.ichimoku(high, low, close)[1].index] == [*expected]
 
 
 def test_hilo_without_hold():

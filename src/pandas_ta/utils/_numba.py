@@ -63,14 +63,12 @@ def nb_idiff(x, k):
     return result
 
 
-# Returns the difference of two series and adds epsilon to any zero values.
-# This occurs commonly in crypto data when 'high' = 'low'."""
+# Returns the difference of two arrays with epsilon instead of zero values.
+# This occurs commonly in crypto data when 'high' = 'low'.
 @njit(cache=True)
 def nb_nonzero_range(x, y):
     diff = x - y
-    if (diff == 0).any():
-        diff += finfo(float64).eps
-    return diff
+    return where(diff == 0, finfo(float64).eps, diff)
 
 
 # Prepend n values, typically np.nan, to array x.

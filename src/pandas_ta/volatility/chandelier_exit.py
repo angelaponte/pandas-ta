@@ -36,7 +36,7 @@ def chandelier_exit(
         close (pd.Series): ```close``` Series
         high_length (int): Highest high period. Default: ```22```
         low_length (int): Lowest low period. Default: ```22```
-        atr_length (int) : ATR length. Default: ```14```
+        atr_length (int): ATR length. Default: ```14```
         multiplier (float): Lower & Upper Bands scalar. Default: ```2.0```
         mamode (str): See ```help(ta.ma)```. Default: ```"rma"```
         talib (bool): If installed, use TA Lib. Default: ```True```
@@ -93,9 +93,9 @@ def chandelier_exit(
     downtrend = -(close < short.shift(drift)).astype(int)
 
     direction = uptrend + downtrend
-    if direction.iloc[0] == 0:
-        direction.iloc[0] = 1
-    direction = direction.replace(0, nan).ffill()
+    # It starts with a long position, once there are stops
+    direction = direction.replace(0, nan).ffill().fillna(1)
+    direction = direction.where(long.shift(drift).notna() & close.notna())
 
     # Offset
     if offset != 0:

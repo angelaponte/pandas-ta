@@ -12,6 +12,7 @@ import pytest
 import pandas_ta as ta
 from pandas_ta.candle.patterns import PATTERNS
 from pandas_ta.utils import _windows as w
+from pandas_ta.utils._arrays import highest, lowest
 
 nan, inf = np.nan, np.inf
 RESULTS = Path(__file__).parent / "fixtures" / "results_0.5.4.npz"
@@ -71,18 +72,33 @@ CASES = {
 }
 
 
-def prices(missing: bool = False) -> pd.DataFrame:
+# The first results of these have changed since then: they were made up, or the
+# start of a recursion had a large effect. So they are compared at the end of a
+# longer DataFrame, where it does not have any.
+NEW_START = [
+    "atrts", "crsi", "ebsw", "fisher", "ht_trendmode", "hwc", "qqe", "rsx",
+    "stc", "supertrend"
+]
+# A missing bar does not change the results after it any more
+SKIPS_MISSING = [
+    "alligator", "atrts", "crsi", "ebsw", "fisher", "ht_dcperiod",
+    "ht_dcphase", "ht_phasor", "ht_sine", "ht_trendmode", "hwc", "hwma", "jma",
+    "kama", "psar", "rsx", "smma", "stc", "supertrend"
+]
+
+
+def prices(missing: bool = False, bars: int = 130) -> pd.DataFrame:
     """```close``` moves in steps of 0.25, so there are equal values"""
     r = np.random.default_rng(54)
-    close = 100 + np.round(r.normal(0, 4, 130).cumsum()) / 4
+    close = 100 + np.round(r.normal(0, 4, bars).cumsum()) / 4
     open_ = np.r_[100, close[:-1]]
     df = pd.DataFrame({
         "open": open_,
-        "high": np.maximum(open_, close) + r.integers(0, 5, 130) / 4,
-        "low": np.minimum(open_, close) - r.integers(0, 5, 130) / 4,
+        "high": np.maximum(open_, close) + r.integers(0, 5, bars) / 4,
+        "low": np.minimum(open_, close) - r.integers(0, 5, bars) / 4,
         "close": close,
-        "volume": r.integers(100, 999, 130).astype(float),
-    }, index=pd.date_range("2024-01-01", periods=130))
+        "volume": r.integers(100, 999, bars).astype(float),
+    }, index=pd.date_range("2024-01-01", periods=bars))
     if missing:
         df.iloc[:3] = nan
         df.iloc[70] = nan
@@ -112,20 +128,39 @@ def recorded():
         return dict(data)
 
 
-@pytest.mark.parametrize("missing", [False, True])
-@pytest.mark.parametrize("default", [True, False])
-@pytest.mark.parametrize("name", CASES)
-def test_same_results_as_0_5_4(name, default, missing, recorded, no_talib):
-    if name == "crsi" and missing and int(pd.__version__.split(".")[0]) < 3:
-        pytest.skip("pct_change() of pandas 2 fills missing values")
-    kwargs = {} if default else CASES[name]
-    result = calculate(name, prices(missing), **kwargs)
-    expected = recorded[f"{name}-{int(default)}-{int(missing)}"]
-    assert missing or np.isfinite(expected).any()
+def close_to(result, expected):
     np.testing.assert_allclose(
         result, expected, rtol=1e-9,
         atol=1e-10 * np.max(np.abs(expected[np.isfinite(expected)]), initial=0)
     )
+
+
+@pytest.mark.parametrize("name,default,missing", [
+    (x, default, missing) for x in CASES
+    for default in [True, False] for missing in [False, True]
+    if not missing or x not in [*SKIPS_MISSING, "inertia", "qqe"]
+])
+def test_same_results_as_0_5_4(name, default, missing, recorded, no_talib):
+    kwargs = {} if default else CASES[name]
+    if name in NEW_START:
+        result = calculate(name, prices(bars=600), **kwargs)[-60:]
+        expected = recorded[f"{name}-{int(default)}-end"]
+    else:
+        result = calculate(name, prices(missing), **kwargs)
+        expected = recorded[f"{name}-{int(default)}-{int(missing)}"]
+    assert missing or np.isfinite(expected).any()
+    close_to(result, expected)
+
+
+@pytest.mark.parametrize("default", [True, False])
+@pytest.mark.parametrize("name", SKIPS_MISSING)
+def test_missing_bars_do_not_change_the_others(name, default, no_talib):
+    kwargs = {} if default else {**CASES[name], "offset": 0}
+    df = prices(missing=True)
+    known = df.notna().all(axis=1).to_numpy()
+    result = calculate(name, df, **kwargs)
+    assert np.isnan(result[~known]).all()
+    close_to(result[known], calculate(name, df[known], **kwargs))
 
 
 # Each window by itself
@@ -217,6 +252,8 @@ def test_rolling_extreme(data, n, largest):
     np.testing.assert_array_equal(
         w.nb_rolling_extreme(x, n, largest), np.arange(x.size) - ago
     )
+    function = highest if largest else lowest
+    np.testing.assert_array_equal(function(x, n), windows(x, n, extreme))
 
 
 @pytest.mark.parametrize("n", LENGTHS)
@@ -236,11 +273,11 @@ def test_rolling_mad(data, n):
 @pytest.mark.parametrize("n", LENGTHS)
 @pytest.mark.parametrize("data", DATA)
 def test_rolling_rank(data, n):
-    """A missing value is not less than another one, nor the opposite"""
     x = DATA[data]
     expected = np.full(x.size, nan)
     for i in range(n, x.size):
-        expected[i] = 100 * np.mean(x[i - n:i] < x[i])
+        if not np.isnan(x[i - n:i + 1]).any():
+            expected[i] = 100 * np.mean(x[i - n:i] < x[i])
     np.testing.assert_array_equal(w.nb_rolling_rank(x, n), expected)
 
 
@@ -293,11 +330,18 @@ def test_input_is_not_modified(name, no_talib):
 
 def test_series_with_different_sizes():
     """Compiled code must not read after the end of an array"""
-    df = prices()
+    df = prices().reset_index(drop=True)
     with pytest.raises(ValueError):
         ta.hilo(df.high.iloc[:60], df.low, df.close)
     with pytest.raises(ValueError):
         ta.psar(df.high, df.low.iloc[:60])
+    # With dates, only the bars of the first one count
+    df = prices()
+    pd.testing.assert_frame_equal(
+        ta.hilo(df.high.iloc[:60], df.low, df.close), ta.hilo(
+            df.high.iloc[:60], df.low.iloc[:60], df.close.iloc[:60]
+        )
+    )
 
 
 @pytest.mark.parametrize("name", [

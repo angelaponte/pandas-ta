@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 from pandas import Series, DataFrame
 from pandas_ta._typing import DictLike, Int, IntFloat, List, Union
-from pandas_ta.maps import Imports
 from pandas_ta.utils import v_offset, v_scalar, v_series, v_talib
 from pandas_ta.utils._result import frame
 from pandas_ta.candle import cdl_doji, cdl_inside
 from pandas_ta.candle.patterns import PATTERNS
 from pandas_ta.candle.patterns._math import Candles
+from pandas_ta.utils._inputs import has_talib
 
 
 
@@ -60,9 +60,10 @@ def cdl_pattern(
         (pd.DataFrame): Pattern Column(s)
 
     Note: Differences
-        The Python patterns skip candles with missing values. TA Lib finds no
-        more patterns after a missing value in the middle of the data. The
-        Python patterns are compiled at the first use, which takes some time.
+        The Python patterns skip candles with missing values. TA Lib is not
+        used if there are any after the first complete candle, since it would
+        find no more patterns after them. The Python patterns are compiled at
+        the first use, which takes some time.
     """
     # Validate Arguments
     open_ = v_series(open_, 1)
@@ -75,7 +76,7 @@ def cdl_pattern(
 
     offset = v_offset(offset)
     scalar = v_scalar(scalar, 100)
-    mode_tal = Imports["talib"] and v_talib(talib)
+    mode_tal = has_talib(v_talib(talib), open_, high, low, close)
 
     signed = kwargs.pop("signed", None)
 

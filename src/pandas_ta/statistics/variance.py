@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
 from pandas import Series
 from pandas_ta._typing import DictLike, Int
-from pandas_ta.maps import Imports
-from pandas_ta.utils import v_lowerbound, v_offset, v_series, v_talib
+from pandas_ta.utils import v_lowerbound, v_offset, v_series
+from pandas_ta.utils._arrays import divide
+from pandas_ta.utils._windows import rolling_moments
 
 
 
@@ -19,18 +20,20 @@ def variance(
         close (pd.Series): ```close``` Series
         length (int): The period. Default: ```30```
         ddof (int): Delta Degrees of Freedom. Default: ```1```
-        talib (bool): If installed, use TA Lib. Default: ```True```
+        talib (bool): No effect. The result of TA Lib has the rounding errors
+            of all the earlier bars.
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
+        min_periods (int): Number of values that a result needs.
+            Default: ```length```
         fillna (value): ```pd.DataFrame.fillna(value)```
 
     Returns:
         (pd.Series): 1 column
 
     Note:
-        * TA Lib does not have a ```ddof``` parameter. It is the same as
-          ```ddof=0``` and used when ```ddof``` is not set.
+        * TA Lib always uses ```ddof=0```.
         * The divisor used in calculations is: ```N - ddof```, where ```N```
           is the number of elements.
     """
@@ -45,18 +48,13 @@ def variance(
     if close is None:
         return
 
-    mode_tal = v_talib(talib)
-    # TA Lib does not have a ddof, it's calculation is the same as: ddof=0
-    use_talib = Imports["talib"] and mode_tal and ddof in [None, 0]
-    ddof = int(ddof) if isinstance(ddof, int) and 0 <= ddof < length else 1
+    ddof = v_lowerbound(ddof, 0, 1, strict=False)
+    ddof = int(ddof) if ddof < length else 1
     offset = v_offset(offset)
 
     # Calculate
-    if use_talib and min_periods == length:
-        from talib import VAR
-        variance = VAR(close, length)
-    else:
-        variance = close.rolling(length, min_periods=min_periods).var(ddof)
+    count, _, squares, _, _ = rolling_moments(close, length, min_periods)
+    variance = Series(divide(squares, count - ddof), index=close.index)
 
     # Offset
     if offset != 0:

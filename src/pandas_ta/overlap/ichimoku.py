@@ -1,9 +1,46 @@
 # -*- coding: utf-8 -*-
-from pandas import DataFrame, RangeIndex, Timedelta, Series, concat, date_range
-from pandas_ta._typing import DictLike, Int, Tuple, Union
+from warnings import catch_warnings, simplefilter
+from numpy import diff, full, median, nan
+from pandas import (
+    DataFrame, DatetimeIndex, Index, PeriodIndex, RangeIndex, Series,
+    Timedelta, concat, date_range, infer_freq, period_range
+)
+from pandas.api.types import is_integer_dtype
+from pandas_ta._typing import Array, DictLike, Int, Tuple, Union
 from pandas_ta.utils import v_bool, v_offset, v_pos_default, v_series
 from .midprice import midprice
 
+
+
+def _bars_to_come(index: Index, rows: Int) -> Index:
+    """The index of the next bars"""
+    last = index[-1]
+    if is_integer_dtype(index.dtype):
+        step = int(median(diff(index.to_numpy()))) if index.size > 1 else 1
+        step = step or 1
+        return RangeIndex(last + step, last + (rows + 1) * step, step)
+    if isinstance(index, PeriodIndex):
+        return period_range(start=last + 1, periods=rows)
+    if not isinstance(index, DatetimeIndex):
+        return RangeIndex(1, rows + 1)  # For example, no text is the next one
+
+    with catch_warnings():  # Of pandas 3.1: "will return an offset", which is fine
+        simplefilter("ignore")
+        freq = infer_freq(index) if index.size > 2 else None
+    if freq is None:  # Some bars are missing, like holidays
+        freq, day = index.to_series().diff().median(), Timedelta(days=1)
+        if not freq > Timedelta(0):
+            freq = day
+        if freq == day:
+            freq = "B" if (index.day_of_week < 5).all() else "D"
+    return date_range(start=last, periods=rows + 1, freq=freq)[1:]
+
+
+def _ahead(span: Series, displacement: Int, rows: Int) -> Array:
+    """The values of a span for the next bars"""
+    result, known = full(rows, nan), min(displacement, span.size)
+    result[displacement - known:displacement] = span[span.size - known:]
+    return result
 
 
 def ichimoku(
@@ -44,7 +81,9 @@ def ichimoku(
     Returns:
         (Tuple[pd.DataFrame, pd.DataFrame]):
             * Historical DataFrame, 4 columns or 5 with the chikou component
-            * Forward Looking DataFrame, 2 columns
+            * Forward Looking DataFrame, 2 columns. Its index has the dates or
+              numbers of the next bars. If the index of the prices is neither,
+              it counts them: ```1```, ```2```, ...
 
         (pd.DataFrame): If ```append_span``` is ```True``` or ```False```
 
@@ -76,9 +115,10 @@ def ichimoku(
     span_a = 0.5 * (tenkan_sen + kijun_sen)
     span_b = midprice(high=high, low=low, length=senkou)
 
-    # Copy Span A and B values before their shift
-    _span_a = span_a[-kijun:].shift(displacement - kijun).copy()
-    _span_b = span_b[-kijun:].shift(displacement - kijun).copy()
+    # The values for the next bars, before the shift
+    rows = max(kijun, displacement)
+    _span_a = _ahead(span_a, displacement, rows)
+    _span_b = _ahead(span_b, displacement, rows)
 
     span_a = span_a.shift(displacement)
     span_b = span_b.shift(displacement)
@@ -125,24 +165,10 @@ def ichimoku(
     ichimokudf.category = "overlap"
 
     # Prepare Span DataFrame
-    last = close.index[-1]
-    if close.index.dtype == "int64":
-        ext_index = RangeIndex(start=last + 1, stop=last + kijun + 1)
-        spandf = DataFrame(index=ext_index, columns=[span_a.name, span_b.name])
-        _span_a.index = _span_b.index = ext_index
-    else:
-        tdelta = close.index.to_series().diff().median()
-        if tdelta < Timedelta(days=1):  # Intraday
-            new_dt = date_range(start=last + tdelta, periods=kijun, freq=tdelta)
-        else:
-            new_dt = date_range(
-                start=last + Timedelta(days=1), periods=kijun, freq="B"
-            )
-        spandf = DataFrame(index=new_dt, columns=[span_a.name, span_b.name])
-        _span_a.index = _span_b.index = new_dt
-
-    spandf[span_a.name] = _span_a
-    spandf[span_b.name] = _span_b
+    spandf = DataFrame(
+        {span_a.name: _span_a, span_b.name: _span_b},
+        index=_bars_to_come(close.index, rows)
+    )
     spandf.name = f"ICHISPAN_{tenkan}_{kijun}"
     spandf.category = "overlap"
 
@@ -152,7 +178,7 @@ def ichimoku(
     if append_span:
         name, category = ichimokudf.name, ichimokudf.category
         ichimokudf = concat(
-            [ichimokudf, spandf.astype(float).rename_axis(close.index.name)]
+            [ichimokudf, spandf.rename_axis(close.index.name)]
         )
         ichimokudf.name, ichimokudf.category = name, category
     return ichimokudf

@@ -121,8 +121,9 @@ def vwap(n_std=None):
     for _, x in df.groupby([df.index.year, df.index.month]):
         tp = (x.high + x.low + x.close) / 3
         mean = (tp * x.volume).cumsum() / x.volume.cumsum()
-        var = (x.volume * (tp - mean) ** 2).cumsum() / x.volume.cumsum()
-        out.append(mean + (n_std or 0) * var ** 0.5)
+        # The average of the squares minus the square of the average
+        var = (tp ** 2 * x.volume).cumsum() / x.volume.cumsum() - mean ** 2
+        out.append(mean + (n_std or 0) * var.clip(lower=0) ** 0.5)
     return concat(out)
 
 
@@ -295,7 +296,9 @@ CASES = [
     ("percent_return", (C,), {}, lambda: [C.pct_change()], 0),
     ("percent_return", (C,), {"cumulative": True}, lambda: [C / C.iloc[0] - 1], 0),
     ("pgo", HLC_, {}, lambda: [(C - sma(C, 14)) / ema(atr(14), 14)], 0),
-    ("psl", (C,), {}, lambda: [100 * (DIFF > 0).rolling(12).mean()], 0),
+    ("psl", (C,), {}, lambda: [
+        100 * (DIFF > 0).where(DIFF.notna()).astype(float).rolling(12).mean()
+    ], 0),
     ("psl", (C, O), {}, lambda: [100 * (C > O).rolling(12).mean()], 0),
     ("pvi", (C, V), {}, lambda: [positive_volume(), ema(positive_volume(), 255)], 0),
     ("pvo", (V,), {}, lambda: [PVO, PVO - ema(PVO, 9), ema(PVO, 9)], 0),
@@ -308,7 +311,10 @@ CASES = [
     ("pwma", (C,), {"length": 5}, lambda: [weighted(C, [1, 4, 6, 4, 1])], 0),
     ("qstick", (O, C), {}, lambda: [sma(C - O, 10)], 0),
     ("quantile", (C,), {"q": 0.3}, lambda: [C.rolling(30).quantile(0.3)], 0),
-    ("rma", (C,), {}, lambda: [C.ewm(alpha=0.1, adjust=False).mean()], 0),
+    ("rma", (C,), {}, lambda: [wilder(C, 10)], 0),
+    ("rma", (C,), {"presma": False}, lambda: [
+        C.ewm(alpha=0.1, adjust=False).mean()
+    ], 0),
     ("rvgi", OHLC, {}, lambda: [RVGI, weighted(RVGI, SWMA4)], 0),
     ("rvi", (C,), {}, lambda: [volatility_index(C)], 0),
     ("rvi", (C, H, L), {"refined": True}, lambda: [
@@ -377,7 +383,7 @@ CASES = [
     ("chandelier_exit", HLC_, {}, lambda: chandelier(), 0),
     ("atrts", HLC_, {}, lambda: [atr_trailing_stop()], 0),
     ("fisher", (H, L), {}, lambda: [fisher(), fisher().shift(1)], 0),
-    ("stc", (C,), {}, lambda: schaff(), 40),
+    ("stc", (C,), {}, lambda: schaff(), 0),
     ("reflex", (C,), {}, lambda: [ehlers_flex(True)], 0),
     ("trendflex", (C,), {}, lambda: [ehlers_flex(False)], 0),
     ("ebsw", (C,), {}, lambda: [even_better_sinewave()], 0),
@@ -386,6 +392,7 @@ CASES = [
     ("ttm_trend", HLC_, {}, lambda: [
         # John Carter's average is that of the previous bars
         (C > sma(HL2, 6).shift(1)).map({True: 1, False: -1})
+            .where(sma(HL2, 6).shift(1).notna())
     ], 0),
     ("kama", (C,), {"drift": 3}, lambda: [adaptive(10, 3)], 0),
     ("vidya", (C,), {"drift": 3}, lambda: [variable_index(14, 3)], 0),
@@ -429,10 +436,10 @@ def positive_volume():
 
 
 def volume_rank():
-    up, more = C.diff().fillna(0) >= 0, V.diff().fillna(0) >= 0
+    up, more = C.diff() >= 0, V.diff() >= 0
     return Series(np.select(
         [up & more, up & ~more, ~up & ~more], [1, 2, 3], 4
-    ), C.index)
+    ), C.index).where(DIFF.notna())
 
 
 def super_smoother(x, n):
@@ -460,31 +467,32 @@ def ehlers_flex(reflex, n=20):
     # prorealcode.com: Reflex and Trendflex indicators, John F. Ehlers
     a = exp(-1.414 * 3.14159 / (0.5 * n))
     b = 2 * a * cos(1.414 * 3.14159 / (0.5 * n))
-    f, ms, result = [0.0, 0.0], 0, [np.nan] * n
+    f, result = C.iloc[:2].tolist(), [np.nan] * n
     for i in range(2, C.size):
         f.append((1 - b + a * a) * (C.iloc[i] + C.iloc[i - 1]) / 2
             + b * f[-1] - a * a * f[-2])
     for i in range(n, C.size):
         slope = (f[i - n] - f[i]) / n if reflex else 0
         x = sum(f[i] + j * slope - f[i - j] for j in range(1, n + 1)) / n
-        ms = 0.04 * x * x + 0.96 * ms
-        result.append(x / sqrt(ms))
-    return Series(result, C.index)
+        result.append(x)
+    result = Series(result, C.index)
+    # The sum of the weights is 1 from the first value on
+    return result / (result ** 2).ewm(alpha=0.04, adjust=True).mean() ** 0.5
 
 
 def even_better_sinewave(n=40, bars=10):
     alpha = (1 - sin(2 * pi / n)) / cos(2 * pi / n)
     a = exp(-sqrt(2) * pi / bars)
     b = 2 * a * cos(sqrt(2) * pi / bars)
-    hp = previous = 0
-    f, result = [0.0, 0.0, 0.0], [np.nan] * (n - 1) + [0.0]
-    for x in C.iloc[n:]:
+    hp, previous = 0, C.iloc[0]
+    f, result = [0.0, 0.0], [np.nan]
+    for x in C.iloc[1:]:
         hp, last = 0.5 * (1 + alpha) * (x - previous) + alpha * hp, hp
         f.append((1 - b + a * a) * (hp + last) / 2 + b * f[-1] - a * a * f[-2])
         previous = x
         y = f[-3:]
         result.append(sum(y) / 3 / sqrt(sum(z * z for z in y) / 3))
-    return Series(result, C.index)
+    return Series(result, C.index).where(np.arange(C.size) >= n - 1)
 
 
 def connors():
@@ -573,9 +581,11 @@ def chandelier():
     short = L.rolling(22, min_periods=1).min() + band
     direction, value = [], 1
     for i in range(C.size):
-        if i:
-            above, below = C.iloc[i] > long.iloc[i - 1], C.iloc[i] < short.iloc[i - 1]
-            value = 1 if above and not below else -1 if below and not above else value
+        if i == 0 or np.isnan(long.iloc[i - 1]):
+            direction.append(np.nan)  # There is no stop
+            continue
+        above, below = C.iloc[i] > long.iloc[i - 1], C.iloc[i] < short.iloc[i - 1]
+        value = 1 if above and not below else -1 if below and not above else value
         direction.append(value)
     return [long, short, Series(direction, C.index)]
 
@@ -609,7 +619,8 @@ def variable_index(n, drift):
     cmo = change.rolling(n).sum() / change.abs().rolling(n).sum()
     value, result = 0, []
     for x, k in zip(C, cmo.abs() * 2 / (n + 1)):
-        value = value if np.isnan(k) else value + k * (x - value)
+        # It starts at the price before the first oscillator
+        value = x if np.isnan(k) else value + k * (x - value)
         result.append(np.nan if np.isnan(k) else value)
     return Series(result, C.index)
 
@@ -617,11 +628,12 @@ def variable_index(n, drift):
 def fisher(n=9):
     high, low = HL2.rolling(n).max(), HL2.rolling(n).min()
     position = (HL2 - low) / (high - low) - 0.5
-    value, result = 0, [np.nan] * (n - 1) + [0]
-    for x in position.iloc[n:]:
+    value, last, result = 0, 0, [np.nan] * (n - 1)
+    for x in position.iloc[n - 1:]:
         value = 0.66 * x + 0.67 * value
         value = 0.999 if value > 0.99 else -0.999 if value < -0.99 else value
-        result.append(0.5 * log((1 + value) / (1 - value)) + 0.5 * result[-1])
+        last = 0.5 * log((1 + value) / (1 - value)) + 0.5 * last
+        result.append(last)
     return Series(result, HL2.index)
 
 
@@ -629,11 +641,7 @@ def schaff(n=10):
     def smoothed_stochastic(x):
         low, high = x.rolling(n).min(), x.rolling(n).max()
         k = (100 * (x - low) / (high - low).where(high > low)).ffill()
-        result, value = [], 0
-        for y in k.fillna(0):
-            value += 0.5 * (y - value)
-            result.append(value)
-        return Series(result, x.index)
+        return k.ewm(alpha=0.5, adjust=False).mean()
 
     macd = ema(C, 12) - ema(C, 26)
     first = smoothed_stochastic(macd)
@@ -684,11 +692,6 @@ def test_reference(name, args, kwargs, reference, start, talib, monkeypatch):
         result = result[0]
     if isinstance(result, Series):
         result = result.to_frame()
-
-    if not talib:
-        # Without TA Lib, the first bar has a true range (High - Low). It's
-        # effect on the averages fades out.
-        start = max(start, 450)
 
     expected = reference()
     assert result.shape == (C.size, len(expected))
@@ -788,19 +791,19 @@ def test_squeeze_pro():
 
 
 def test_hwc():
-    result = ta.hwc(C)
-    middle, variance, deviation = holt_winters(), 0, [0, 0]
-    for i in range(1, C.size - 1):
-        variance = 0.9 * variance + 0.1 * (C.iloc[i - 1] - middle.iloc[i - 1]) ** 2
-        deviation.append(sqrt(variance))
-    # The variance of the last bar is used from the next bar on
-    deviation = Series(deviation, C.index)
+    result, middle = ta.hwc(C), holt_winters()
+    # The average starts at the first price, so its difference is not one. The
+    # variance of a bar is used two bars later, and its weights have a sum of 1.
+    square = ((C - middle) ** 2).iloc[1:].reindex(C.index)
+    deviation = square.ewm(alpha=0.1, adjust=True).mean().shift(2) ** 0.5
     lower, upper = middle - deviation, middle + deviation
     width = upper - lower
     for i, x in enumerate([middle, lower, upper, width, (C - lower) / width]):
         pdt.assert_series_equal(
-            result.iloc[3:, i], x.iloc[3:], check_names=False, check_freq=False
+            result.iloc[:, i], x, check_names=False, check_freq=False
         )
+    assert result.iloc[:3, 1:].isna().all(axis=None)
+    assert result.iloc[3:].notna().all(axis=None)
 
 
 @pytest.mark.parametrize("length", [None, 100])
@@ -843,7 +846,7 @@ def test_vp(sort):
     assert total["pos_volume"] == pytest.approx(up)
     assert total["neg_volume"] == pytest.approx(down)
     assert total["neut_volume"] == pytest.approx(V[DIFF == 0].sum())
-    assert total["total_volume"] == pytest.approx(up + down)
+    assert total["total_volume"] == pytest.approx(V.sum())
     assert (result.low_close <= result.mean_close).all()
     assert (result.mean_close <= result.high_close).all()
     if not sort:

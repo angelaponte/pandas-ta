@@ -59,6 +59,9 @@ def wavetrend(
     # Calculate
     typical = hlc3(high, low, close, talib=mode_tal)
     distance = typical - ema(typical, length=channel, talib=mode_tal)
+    # Rounding errors are not a distance
+    equal = distance.abs() <= 1e-12 * typical.abs()
+    distance = distance.mask(equal, 0.0)
     deviation = 0.015 * ema(distance.abs(), length=channel, talib=mode_tal)
     index = (distance / deviation.where(deviation > 0)).mask(deviation <= 0, 0.0)
 

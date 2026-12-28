@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+from functools import partial
 from numpy import isnan
 from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int
@@ -12,6 +13,7 @@ from pandas_ta.utils import (
     v_pos_default,
     v_series
 )
+from pandas_ta.utils._inputs import from_first
 
 
 
@@ -39,6 +41,7 @@ def kvo(
         slow (int): Slow MA period. Default: ```55```
         signal (int): Signal period. Default: ```13```
         mamode (str): See ```help(ta.ma)```. Default: ```"ema"```
+        drift (int): Difference amount. Default: ```1```
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
@@ -68,10 +71,9 @@ def kvo(
     signed_volume = volume * signed_series(
         hlc3(high, low, close), lag=drift
     )
-    sv = signed_volume.loc[signed_volume.first_valid_index():, ]
-
-    fast_ma = ma(mamode, sv, length=fast)
-    slow_ma = ma(mamode, sv, length=slow)
+    average = partial(ma, mamode)
+    fast_ma = from_first(average, signed_volume, length=fast)
+    slow_ma = from_first(average, signed_volume, length=slow)
     if fast_ma is None or slow_ma is None:
         return  # Not enough data
 
@@ -79,7 +81,7 @@ def kvo(
     if all(isnan(kvo.to_numpy())):
         return  # Emergency Break
 
-    kvo_signal = ma(mamode, kvo.loc[kvo.first_valid_index():, ], length=signal)
+    kvo_signal = from_first(average, kvo, length=signal)
     if kvo_signal is None or all(isnan(kvo_signal.to_numpy())):
         return  # Emergency Break
 

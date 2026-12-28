@@ -3,7 +3,8 @@ from numpy import isnan
 from pandas import Series
 from pandas_ta._typing import DictLike, Int
 from pandas_ta.overlap import ema
-from pandas_ta.utils import non_zero_range, v_offset, v_pos_default, v_series
+from pandas_ta.utils import v_offset, v_pos_default, v_series
+from pandas_ta.utils._windows import rolling_sum
 
 
 
@@ -52,7 +53,7 @@ def massi(
     _kwargs = {k: v for k, v in kwargs.items() if k not in ["fillna", "length"]}
 
     # Calculate
-    high_low_range = non_zero_range(high, low)
+    high_low_range = high - low
     hl_ema1 = ema(close=high_low_range, length=fast, **_kwargs)
     if all(isnan(hl_ema1)):
         return  # Emergency Break
@@ -60,8 +61,8 @@ def massi(
     if all(isnan(hl_ema2)):
         return  # Emergency Break
 
-    hl_ratio = hl_ema1 / hl_ema2
-    massi = hl_ratio.rolling(slow, min_periods=slow).sum()
+    hl_ratio = hl_ema1 / hl_ema2.where(hl_ema2 != 0)
+    massi = rolling_sum(hl_ratio, slow)
     if all(isnan(massi)):
         return  # Emergency Break
 

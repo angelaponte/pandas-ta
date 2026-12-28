@@ -2,13 +2,11 @@
 from numpy import full, nan
 from pandas import Series
 from pandas_ta._typing import DictLike, Int
-from pandas_ta.maps import Imports
 from pandas_ta.utils import (
     v_ascending,
     v_offset,
     v_pos_default,
-    v_series,
-    v_talib
+    v_series
 )
 from pandas_ta.utils._windows import nb_rolling_mean
 
@@ -40,7 +38,8 @@ def wma(
         close (pd.Series): ```close``` Series
         length (int): The period. Default: ```10```
         asc (bool): Recent values weigh more. Default: ```True```
-        talib (bool): If installed, use TA Lib. Default: ```True```
+        talib (bool): It has no effect. The sums of TA Lib keep the rounding
+            errors of all the bars before. Default: ```True```
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
@@ -57,17 +56,10 @@ def wma(
         return
 
     asc = v_ascending(asc)
-    mode_tal = v_talib(talib)
     offset = v_offset(offset)
 
     # Calculate
-    if Imports["talib"] and mode_tal and asc:
-        from talib import WMA
-        wma = WMA(close, length)
-    else:
-        np_close = close.to_numpy()
-        wma_ = np_wma(np_close, length, asc)
-        wma = Series(wma_, index=close.index)
+    wma = Series(np_wma(close.to_numpy(), length, asc), index=close.index)
 
     # Offset
     if offset != 0:

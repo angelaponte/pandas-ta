@@ -10,6 +10,7 @@ from pandas_ta.utils import v_bool, v_lowerbound, v_pos_default, v_scalar
 from pandas_ta.utils._arrays import (
     deviation,
     divide,
+    first_price,
     quantile,
     shift,
     sma,
@@ -17,7 +18,7 @@ from pandas_ta.utils._arrays import (
     v_arrays
 )
 from pandas_ta.utils._result import finish
-from pandas_ta.utils._windows import nb_slide
+from pandas_ta.utils._windows import nb_rolling_products, nb_slide
 
 __all__ = [
     "avgdd",
@@ -256,10 +257,8 @@ def recovery(close: Series, offset: Int = None, **kwargs: DictLike) -> Series:
 
     x = x[0]
     largest = nb_running_drawdown(x)[1]
-    valid = x[~isnan(x)]
-    start = valid[0] if valid.size and valid[0] != 0 else nan
     return finish(
-        divide(x / start - 1, largest), "RECOVERY", "performance",
+        divide(x / first_price(x) - 1, largest), "RECOVERY", "performance",
         close.index, offset, kwargs
     )
 
@@ -976,10 +975,8 @@ def common_sense(
 def _moments(a: Array, b: Array, n: Int) -> List[Array]:
     """Averages, and beta of ```a```, for the bars where both have a value"""
     a, b = where(isnan(b), nan, a), where(isnan(a), nan, b)
-    pair = Series(a).rolling(n), Series(b)
-    covariance = pair[0].cov(pair[1], ddof=0).to_numpy()
-    variance = pair[1].rolling(n).var(ddof=0).to_numpy()
-    return [sma(a, n), sma(b, n), covariance / _positive(variance)]
+    variance = _positive(nb_rolling_products(b, b, n))
+    return [sma(a, n), sma(b, n), nb_rolling_products(a, b, n) / variance]
 
 
 def rolling_alpha(

@@ -3,6 +3,7 @@
 test, or not enough: they are compared with the published formulas, or have to
 find a textbook example"""
 import numpy as np
+import pandas.testing as pdt
 from pandas import DataFrame, Series, date_range
 import pytest
 
@@ -513,7 +514,8 @@ def test_bars_start_with_the_default_sizes():
         (ta.kagi(C), 3), (ta.pnf(C), 3), (ta.range_bars(C), 3),
         (ta.line_break_bars(C), 3), (ta.tick_bars(O, H, L, C, V), 5),
         (ta.volume_bars(O, H, L, C, V), 5), (ta.dollar_bars(O, H, L, C, V), 5),
-        (ta.imbalance_bars(O, H, L, C), 5), (ta.run_bars(O, H, L, C), 5)
+        (ta.imbalance_bars(O, H, L, C), 5), (ta.run_bars(O, H, L, C), 5),
+        (ta.renko(H, L, C, V), 6)
     ):
         assert result.shape[1] == columns and len(result) > 20
         assert result.index.is_monotonic_increasing
@@ -523,7 +525,7 @@ def test_bars_start_with_the_default_sizes():
 
 @pytest.mark.parametrize("name", [
     "dollar_bars", "imbalance_bars", "kagi", "line_break_bars", "pnf",
-    "range_bars", "run_bars", "tick_bars", "volume_bars"
+    "range_bars", "renko", "run_bars", "tick_bars", "volume_bars"
 ])
 def test_bars_do_not_change_later(name):
     function = getattr(ta, name)
@@ -551,9 +553,19 @@ def test_volume_of_bars():
     assert result["high"].max() == H.iloc[:last + 1].max()
 
 
+def test_pairs_are_combined_by_date():
+    expected = ta.correl(C, O.where(O.index >= O.index[20]))
+    pdt.assert_series_equal(ta.correl(C, O.iloc[20:]), expected)
+    assert expected.first_valid_index() == C.index[20 + 29]
+
+
 def test_pairs_need_the_same_size():
+    # Without dates it is not known which values belong together
+    c = C.reset_index(drop=True)
     with pytest.raises(ValueError, match="same size"):
-        ta.kendall(C, C.iloc[1:])
-    with pytest.raises(ValueError, match="same shape"):
-        x = DataFrame({0: C, 1: C})
+        ta.kendall(c, c.iloc[1:])
+    with pytest.raises(ValueError, match="same size"):
+        x = DataFrame({0: c, 1: c})
         ta.depth_slope(x, x, x.iloc[1:], x)
+    with pytest.raises(ValueError, match="same shape"):
+        ta.depth_slope(x, x, DataFrame({0: c, 1: c, 2: c}), x)

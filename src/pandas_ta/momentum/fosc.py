@@ -44,7 +44,7 @@ def fosc(
 
     # Calculate
     forecast = linreg(close, length=length, tsf=True, talib=mode_tal).shift(1)
-    fosc = 100 * (close - forecast) / close
+    fosc = 100 * (close - forecast) / close.where(close != 0)
 
     # Offset
     if offset != 0:

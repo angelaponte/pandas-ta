@@ -1,14 +1,13 @@
 # -*- coding: utf-8 -*-
-from numpy import inf, fabs, nan
 from pandas import Series
 from pandas_ta._typing import DictLike, Int
 from pandas_ta.utils import (
-    non_zero_range,
     v_drift,
     v_offset,
     v_pos_default,
     v_series
 )
+from pandas_ta.utils._windows import rolling_sum
 
 
 
@@ -27,6 +26,7 @@ def vhf(
     Parameters:
         close (pd.Series): ```close``` Series
         length (int): The period. Default: ```28```
+        drift (int): Difference amount. Default: ```1```
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
@@ -48,10 +48,8 @@ def vhf(
     # Calculate
     hcp = close.rolling(length).max()
     lcp = close.rolling(length).min()
-    diff = fabs(close.diff(drift))
-    vhf = fabs(non_zero_range(hcp, lcp)) / diff.rolling(length).sum()
-    vhf.replace([inf, -inf], nan, inplace=True)
-    # np_vhf = where(np_vhf == inf, nan, np_vhf)
+    path = rolling_sum(close.diff(drift).abs(), length)
+    vhf = (hcp - lcp) / path.where(path != 0)
 
     # Offset
     if offset != 0:

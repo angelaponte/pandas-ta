@@ -13,6 +13,7 @@ from pandas_ta.utils._validate import (
     v_offset,
     v_series
 )
+from pandas_ta._typing import np_floating, np_integer
 
 
 
@@ -27,6 +28,8 @@ __all__ = [
     "tsignals",
     "xsignals"
 ]
+
+_NUMBER = (int, float, np_integer, np_floating)
 
 
 
@@ -82,7 +85,7 @@ def above_value(
         # x_above_1 = Series([1, 1, 0, 0, 1])
         ```
     """
-    if not isinstance(value, (int, float)):
+    if not isinstance(value, _NUMBER):
         print("[X] value is not a number")
         return
     y = Series(value, index=x.index, name=f"{value}".replace(".", "_"))
@@ -142,7 +145,7 @@ def below_value(
         # x_below_1 = Series([0, 0, 1, 1, 1])
         ```
     """
-    if not isinstance(value, (int, float)):
+    if not isinstance(value, _NUMBER):
         print("[X] value is not a number")
         return
     y = Series(value, index=x.index, name=f"{value}".replace(".", "_"))
@@ -303,7 +306,7 @@ def signals(
     """
     df = DataFrame()
 
-    if xa is not None and isinstance(xa, (int, float)):
+    if isinstance(xa, _NUMBER):
         if cross_values:
             xa_start = cross_value(indicator, xa, above=True, offset=offset)
             xa_end = cross_value(indicator, xa, above=False, offset=offset)
@@ -314,7 +317,7 @@ def signals(
             xd_above = above_value(indicator, xa, offset=offset)
             df[xd_above.name] = xd_above
 
-    if xb is not None and isinstance(xb, (int, float)):
+    if isinstance(xb, _NUMBER):
         if cross_values:
             xb_start = cross_value(indicator, xb, above=True, offset=offset)
             xb_end = cross_value(indicator, xb, above=False, offset=offset)

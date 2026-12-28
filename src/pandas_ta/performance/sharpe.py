@@ -2,7 +2,8 @@
 from numpy import sqrt
 from pandas import Series
 from pandas_ta._typing import DictLike, Int, IntFloat
-from pandas_ta.utils import v_lowerbound, v_pos_default, v_scalar, v_series
+from pandas_ta.utils import v_lowerbound, v_pos_default, v_scalar
+from pandas_ta.utils._arrays import deviation, divide, shift, sma, v_arrays
 from pandas_ta.utils._result import finish
 
 
@@ -37,18 +38,17 @@ def sharpe(
     """
     # Validate
     length = v_lowerbound(length, 1, 20)
-    close = v_series(close, length + 1)
-
-    if close is None:
+    data = v_arrays(length + 1, close)
+    if data is None:
         return
 
     rf = v_scalar(rf, 0)
     annualization = v_pos_default(annualization, 252)
 
     # Calculate
-    returns = close / close.shift(1) - 1 - rf
-    deviation = returns.rolling(length).std()
-    ratio = returns.rolling(length).mean() / deviation.where(deviation > 0)
+    c = data[0]
+    returns = divide(c, shift(c)) - 1 - rf
+    ratio = divide(sma(returns, length), deviation(returns, length, 1))
     ratio *= sqrt(annualization)
 
     # Offset, Fill, Name and Category

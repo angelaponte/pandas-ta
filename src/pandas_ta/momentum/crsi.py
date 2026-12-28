@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 from pandas import Series
-from pandas_ta._typing import Array, DictLike, Int, IntFloat
+from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.momentum.rsi import rsi
 from pandas_ta.utils import (
     consecutive_streak,
@@ -12,9 +12,11 @@ from pandas_ta.utils import (
     v_series,
     v_talib,
 )
+from pandas_ta.utils._inputs import skip_missing
 
 
 
+@skip_missing
 def crsi(
     close: Series, rsi_length: Int = None, streak_length: Int = None,
     rank_length: Int = None, scalar: IntFloat = None, talib: bool = None,

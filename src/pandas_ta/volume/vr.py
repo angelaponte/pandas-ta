@@ -3,6 +3,7 @@ from pandas import Series
 from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.utils import v_drift, v_pos_default, v_series
 from pandas_ta.utils._result import finish
+from pandas_ta.utils._windows import rolling_sum
 
 
 
@@ -51,8 +52,8 @@ def vr(
     change = close.diff(drift)
     volume = volume.where(change.notna())
     unchanged = 0.5 * volume.where(~(change != 0), 0)
-    up = (volume.where(~(change <= 0), 0) + unchanged).rolling(length).sum()
-    down = (volume.where(~(change >= 0), 0) + unchanged).rolling(length).sum()
+    up = rolling_sum(volume.where(~(change <= 0), 0) + unchanged, length)
+    down = rolling_sum(volume.where(~(change >= 0), 0) + unchanged, length)
     vr = scalar * up / down.where(down > 0)
 
     # Offset, Fill, Name and Category

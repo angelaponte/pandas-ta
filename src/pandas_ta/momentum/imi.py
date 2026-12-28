@@ -2,6 +2,7 @@
 from pandas import Series
 from pandas_ta._typing import DictLike, Int
 from pandas_ta.utils import v_offset, v_pos_default, v_series
+from pandas_ta.utils._windows import rolling_sum
 
 
 
@@ -42,8 +43,8 @@ def imi(
 
     # Calculate
     body = close - open_
-    gains = body.clip(lower=0).rolling(length).sum()
-    losses = body.clip(upper=0).abs().rolling(length).sum()
+    gains = rolling_sum(body.clip(lower=0), length)
+    losses = rolling_sum(body.clip(upper=0).abs(), length)
     total = gains + losses
     imi = (100 * gains / total.where(total != 0)).mask(total == 0, 50.0)
 

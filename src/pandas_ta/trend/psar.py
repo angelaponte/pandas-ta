@@ -4,6 +4,7 @@ from numpy import full, int64, nan, zeros
 from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.utils import v_offset, v_pos_default, v_series, zero
+from pandas_ta.utils._inputs import skip_missing
 from pandas_ta.utils._windows import v_sizes
 
 
@@ -49,9 +50,11 @@ def nb_psar(high, low, falling, sar, ep, af0, af, max_af):
     return factors, long, short, reversal
 
 
+@skip_missing
 def psar(
     high: Series, low: Series, close: Series = None,
-    af0: IntFloat = None, af: IntFloat = None, max_af: IntFloat = None, tv=False,
+    af0: IntFloat = None, af: IntFloat = None, max_af: IntFloat = None,
+    tv: bool = False,
     offset: Int = None, **kwargs: DictLike
 ) -> DataFrame:
     """Parabolic Stop and Reverse
@@ -66,10 +69,12 @@ def psar(
     Parameters:
         high (pd.Series): ```high``` Series
         low (pd.Series): ```low``` Series
-        close (pd.Series): Optional ```close``` Series
+        close (pd.Series): Optional ```close``` Series. Its first value is the
+            first SAR. Default: ```None```
         af0 (float): Initial Acceleration Factor. Default: ```af```
         af (float): Step of the Acceleration Factor. Default: ```0.02```
         max_af (float): Maximum Acceleration Factor. Default: ```0.2```
+        tv (bool): No effect. Default: ```False```
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:

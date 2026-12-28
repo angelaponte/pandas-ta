@@ -2,8 +2,8 @@
 from numpy import isnan
 from pandas import Series
 from pandas_ta._typing import DictLike, Int
-from pandas_ta.maps import Imports
 from pandas_ta.utils import v_offset, v_pos_default, v_series, v_talib
+from pandas_ta.utils._inputs import has_talib
 from .ema import ema
 
 
@@ -43,7 +43,7 @@ def dema(
     offset = v_offset(offset)
 
     # Calculate
-    if Imports["talib"] and mode_tal:
+    if has_talib(mode_tal, close):
         from talib import DEMA
         dema = DEMA(close, length)
     else:

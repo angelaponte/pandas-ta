@@ -3,7 +3,6 @@ from pandas import Series
 from pandas_ta._typing import DictLike, Int
 from pandas_ta.ma import ma
 from pandas_ta.utils import (
-    non_zero_range,
     v_mamode,
     v_offset,
     v_pos_default,
@@ -52,7 +51,7 @@ def qstick(
     _kwargs = {k: v for k, v in kwargs.items() if k not in ["fillna", "length"]}
 
     # Calculate
-    diff = non_zero_range(close, open_)
+    diff = close - open_
     qstick = ma(mamode, diff, length=length, **_kwargs)
     if qstick is None:
         return  # Not enough data

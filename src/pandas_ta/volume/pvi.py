@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 from numba import njit
-from numpy import empty, float64, nan, zeros_like
+from numpy import float64, nan, zeros_like
 from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.ma import ma
@@ -11,6 +11,7 @@ from pandas_ta.utils import (
     v_pos_default,
     v_series
 )
+from pandas_ta.utils._inputs import skip_missing
 from pandas_ta.utils._windows import v_sizes
 
 
@@ -21,7 +22,9 @@ def nb_pvi(np_close, np_volume, initial):
 
     m = np_close.size
     for i in range(1, m):
-        if np_volume[i] > np_volume[i - 1]:
+        # Without a price there is no change
+        if np_volume[i] > np_volume[i - 1] \
+            and np_close[i - 1] != 0 and np_close[i] != 0:
             result[i] = result[i - 1] * (np_close[i] / np_close[i - 1])
         else:
             result[i] = result[i - 1]
@@ -30,6 +33,7 @@ def nb_pvi(np_close, np_volume, initial):
 
 
 
+@skip_missing
 def pvi(
     close: Series, volume: Series,
     length: Int = None, initial: IntFloat = None, mamode: str = None,

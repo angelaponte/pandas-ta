@@ -167,10 +167,12 @@ def test_true_range(df):
         result = ta.true_range(df.high, df.low, df.close, talib=talib)
         assert isinstance(result, Series)
         assert result.name == "TRUERANGE_1"
-        pdt.assert_series_equal(result.iloc[1:], expected.iloc[1:], check_names=False)
+        pdt.assert_series_equal(result, expected, check_names=False)
 
     # Without a previous close, it is the range of the first bar
+    result = ta.true_range(df.high, df.low, df.close, prenan=False)
     assert result.iloc[0] == pytest.approx(df.high.iloc[0] - df.low.iloc[0])
+    pdt.assert_series_equal(result.iloc[1:], expected.iloc[1:], check_names=False)
 
 
 def test_ui(df):

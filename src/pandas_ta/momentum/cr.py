@@ -3,6 +3,7 @@ from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int, IntFloat, List
 from pandas_ta.utils import v_list, v_pos_default, v_series
 from pandas_ta.utils._result import finish
+from pandas_ta.utils._windows import rolling_sum
 
 
 
@@ -56,14 +57,14 @@ def cr(
     # Calculate
     middle = 0.5 * (high + low) if close is None else (high + low + close) / 3
     middle = middle.shift(1)
-    up = (high - middle).clip(lower=0).rolling(length).sum()
-    down = (middle - low).clip(lower=0).rolling(length).sum()
+    up = rolling_sum((high - middle).clip(lower=0), length)
+    down = rolling_sum((middle - low).clip(lower=0), length)
     cr = scalar * up / down.where(down > 0)
 
     data = {f"CR_{length}": cr}
     for x in averages:
         delay = int(x / 2.5 + 1)
-        data[f"CRa_{length}_{x}"] = cr.rolling(x).mean().shift(delay)
+        data[f"CRa_{length}_{x}"] = (rolling_sum(cr, x) / x).shift(delay)
 
     # Offset, Fill, Name and Category
     return finish(

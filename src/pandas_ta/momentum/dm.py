@@ -2,7 +2,6 @@
 from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int
 from pandas_ta.ma import ma
-from pandas_ta.maps import Imports
 from pandas_ta.utils import (
     v_drift,
     v_mamode,
@@ -11,10 +10,12 @@ from pandas_ta.utils import (
     v_series,
     v_talib
 )
-from pandas_ta.utils._math import without_noise
+from pandas_ta.utils._arrays import nb_wilder_sum
+from pandas_ta.utils._inputs import has_talib, skip_missing
 
 
 
+@skip_missing
 def dm(
     high: Series, low: Series, length: Int = None,
     mamode: str = None, talib: bool = None, drift: Int = None,
@@ -32,6 +33,7 @@ def dm(
     Parameters:
         high (pd.Series): ```high``` Series
         low (pd.Series): ```low``` Series
+        length (int): The period. Default: ```14```
         mamode (str): See ```help(ta.ma)```. Default: ```"rma"```
         talib (bool): If installed, use TA Lib. Default: ```True```
         drift (int): Difference amount. Default: ```1```
@@ -60,7 +62,7 @@ def dm(
     drift = v_drift(drift)
     offset = v_offset(offset)
 
-    if Imports["talib"] and mode_tal and high.size and low.size \
+    if has_talib(mode_tal, high, low) and high.size and low.size \
         and mamode == "rma" and drift == 1:
         from talib import MINUS_DM, PLUS_DM
         pos = PLUS_DM(high, low, length)
@@ -72,16 +74,18 @@ def dm(
         pos_ = ((up > dn) & (up > 0)) * up
         neg_ = ((dn > up) & (dn > 0)) * dn
 
-        pos_ = without_noise(pos_)
-        neg_ = without_noise(neg_)
-
-        # Wilder's (and TA Lib's) DM is a smoothed sum, not an average. The
-        # initial values differ from TA Lib since they are not seeded with a sum
-        pos = ma(mamode, pos_, length=length, talib=mode_tal)
-        neg = ma(mamode, neg_, length=length, talib=mode_tal)
-        if pos is None or neg is None:
-            return  # Emergency Break
-        pos, neg = length * pos, length * neg
+        # Wilder's (and TA Lib's) DM is a smoothed sum, not an average
+        if mamode == "rma":
+            pos, neg = [
+                Series(nb_wilder_sum(x.to_numpy(), int(length)), high.index)
+                for x in (pos_, neg_)
+            ]
+        else:
+            pos = ma(mamode, pos_, length=length, talib=mode_tal)
+            neg = ma(mamode, neg_, length=length, talib=mode_tal)
+            if pos is None or neg is None:
+                return  # Not enough data
+            pos, neg = length * pos, length * neg
 
     # Offset
     if offset != 0:

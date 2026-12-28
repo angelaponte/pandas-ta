@@ -25,6 +25,7 @@ from math import pi, sqrt
 from pandas import DataFrame, Series
 from pandas_ta._polars import call, is_polars
 from pandas_ta._typing import Any, Callable, Dict, List, Tuple
+from pandas_ta.utils._inputs import align, finite_values, plain_numbers
 from pandas_ta.utils._validate import v_periods
 
 __all__ = ["DEFAULTS", "get_defaults", "set_defaults"]
@@ -232,7 +233,8 @@ def with_defaults(function: Callable) -> Callable:
     """Adds the ```defaults``` argument to an indicator
 
     With the normal defaults, the arguments are given as they are to the
-    indicator.
+    indicator, except for its data. See ```align()``` and
+    ```finite_values()```.
     """
     name = function.__name__
     parameters = signature(function).parameters
@@ -247,8 +249,11 @@ def with_defaults(function: Callable) -> Callable:
     @wraps(function)
     def indicator(*args, **kwargs):
         nested = _active.get()
-        if not nested and is_polars(args, kwargs):
-            return call(indicator, args, kwargs)
+        if not nested:
+            if is_polars(args, kwargs):
+                return call(indicator, args, kwargs)
+            args, kwargs = align(*plain_numbers(args, kwargs))
+            args, kwargs = finite_values(args, kwargs)
 
         args, kwargs = periods(args, kwargs)
         defaults = kwargs.pop("defaults", None)

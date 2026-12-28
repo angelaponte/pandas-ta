@@ -2,7 +2,7 @@
 from numpy import isnan
 from pandas import Series
 from pandas_ta._typing import DictLike, Int
-from pandas_ta.utils import non_zero_range, v_drift, v_offset, v_series
+from pandas_ta.utils import v_drift, v_offset, v_series
 
 
 
@@ -39,15 +39,19 @@ def pdist(
     high = v_series(high)
     low = v_series(low)
     close = v_series(close)
+
+    if open_ is None or high is None or low is None or close is None:
+        return
+
     offset = v_offset(offset)
 
     # Calculate
-    pdist = 2 * non_zero_range(high, low)
+    pdist = 2 * (high - low)
     if all(isnan(pdist)):
         return  # Emergency Break
 
-    pdist += non_zero_range(open_, close.shift(drift)).abs()
-    pdist -= non_zero_range(close, open_).abs()
+    pdist += (open_ - close.shift(drift)).abs()
+    pdist -= (close - open_).abs()
 
     if all(isnan(pdist)):
         return  # Emergency Break

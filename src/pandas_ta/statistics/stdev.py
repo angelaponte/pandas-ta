@@ -2,8 +2,7 @@
 from numpy import sqrt
 from pandas import Series
 from pandas_ta._typing import DictLike, Int
-from pandas_ta.maps import Imports
-from pandas_ta.utils import v_offset, v_pos_default, v_series, v_talib
+from pandas_ta.utils import v_offset, v_pos_default, v_series
 from .variance import variance
 
 
@@ -21,7 +20,8 @@ def stdev(
         close (pd.Series): ```close``` Series
         length (int): The period. Default: ```30```
         ddof (int): Delta Degrees of Freedom. Default: ```1```
-        talib (bool): If installed, use TA Lib. Default: ```True```
+        talib (bool): No effect. The result of TA Lib has the rounding errors
+            of all the earlier bars.
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
@@ -31,8 +31,7 @@ def stdev(
         (pd.Series): 1 column
 
     Note:
-        * TA Lib does not have a ```ddof``` parameter. It is the same as
-          ```ddof=0``` and used when ```ddof``` is not set.
+        * TA Lib always uses ```ddof=0```.
         * The divisor used in calculations is: ```N - ddof```, where ```N```
           is the number of elements.
     """
@@ -43,20 +42,10 @@ def stdev(
     if close is None:
         return
 
-    mode_tal = v_talib(talib)
-    # TA Lib does not have a ddof, it's calculation is the same as: ddof=0
-    use_talib = Imports["talib"] and mode_tal and ddof in [None, 0]
-    ddof = int(ddof) if isinstance(ddof, int) and 0 <= ddof < length else 1
     offset = v_offset(offset)
 
     # Calculate
-    if use_talib:
-        from talib import STDDEV
-        stdev = STDDEV(close, length)
-    else:
-        stdev = variance(
-            close=close, length=length, ddof=ddof, talib=False
-        ).apply(sqrt)
+    stdev = sqrt(variance(close=close, length=length, ddof=ddof))
 
     # Offset
     if offset != 0:

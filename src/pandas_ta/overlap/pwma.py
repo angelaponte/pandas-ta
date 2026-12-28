@@ -27,7 +27,8 @@ def pwma(
     Parameters:
         close (pd.Series): ```close``` Series
         length (int): The period. Default: ```10```
-        asc (bool): Ascending. Default: ```True```
+        asc (bool): No effect, because the weights are symmetric.
+            Default: ```True```
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:

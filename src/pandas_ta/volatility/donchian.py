@@ -26,6 +26,10 @@ def donchian(
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
+        lmin_periods (int): Number of values that the lower line needs.
+            Default: ```lower_length```
+        umin_periods (int): Number of values that the upper line needs.
+            Default: ```upper_length```
         fillna (value): ```pd.DataFrame.fillna(value)```
 
     Returns:

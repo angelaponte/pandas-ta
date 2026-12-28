@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
 from pandas import Series
-from numpy import log, nan, roll
+from numpy import full
 from pandas_ta._typing import DictLike, Int
 from pandas_ta.utils import v_bool, v_offset, v_pos_default, v_series
+from pandas_ta.utils._arrays import first_price, log_ratio, shift
 
 
 
@@ -19,7 +20,7 @@ def log_return(
 
     Parameters:
         close (pd.Series): ```close``` Series
-        length (int): The period. Default: ```20```
+        length (int): The period. Default: ```1```
         cumulative (bool): If True, returns the cumulative returns.
             Default: ```False```
         offset (int): Post shift. Default: ```0```
@@ -43,11 +44,10 @@ def log_return(
     # Calculate
     np_close = close.to_numpy()
     if cumulative:
-        r = np_close / np_close[0]
+        previous = full(close.size, first_price(np_close))
     else:
-        r = np_close / roll(np_close, length)
-        r[:length] = nan
-    log_return = Series(log(r), index=close.index)
+        previous = shift(np_close, length)
+    log_return = Series(log_ratio(np_close, previous), index=close.index)
 
     # Offset
     if offset != 0:

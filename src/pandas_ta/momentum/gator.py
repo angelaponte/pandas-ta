@@ -62,9 +62,14 @@ def gator(
 
     # Calculate
     median = hl2(high, low)
+    averages = [
+        smma(median, length=x, talib=mode_tal) for x in (jaw, teeth, lips)
+    ]
+    if any(x is None for x in averages):
+        return  # Not enough data
     jaw_, teeth_, lips_ = [
-        smma(median, length=x, talib=mode_tal).shift(shift) for x, shift in
-        [(jaw, jaw_shift), (teeth, teeth_shift), (lips, lips_shift)]
+        x.shift(shift)
+        for x, shift in zip(averages, (jaw_shift, teeth_shift, lips_shift))
     ]
 
     # Offset, Fill, Name and Category

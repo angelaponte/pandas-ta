@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 from pandas import Series
 from pandas_ta._typing import DictLike, Int
-from pandas_ta.maps import Imports
-from pandas_ta.utils import non_zero_range, v_offset, v_series, v_talib
+from pandas_ta.utils import v_offset, v_series, v_talib
+from pandas_ta.utils._inputs import has_talib
 
 
 
@@ -39,17 +39,21 @@ def ad(
     low = v_series(low)
     close = v_series(close)
     volume = v_series(volume)
+
+    if high is None or low is None or close is None or volume is None:
+        return
+
     mode_tal = v_talib(talib)
     offset = v_offset(offset)
 
     # Calculate
-    if Imports["talib"] and mode_tal and volume.size and open_ is None:
+    if has_talib(mode_tal, high, low, close, volume) and volume.size and open_ is None:
         from talib import AD
         ad = AD(high, low, close, volume)
     else:
         if open_ is not None:
             open_ = v_series(open_)
-            ad = non_zero_range(close, open_)  # AD with Open
+            ad = close - open_  # AD with Open
         else:
             ad = 2 * close - (high + low)  # AD with High, Low, Close
 

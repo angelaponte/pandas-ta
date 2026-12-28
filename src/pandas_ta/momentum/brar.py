@@ -2,13 +2,13 @@
 from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.utils import (
-    non_zero_range,
     v_drift,
     v_offset,
     v_pos_default,
     v_scalar,
     v_series
 )
+from pandas_ta.utils._windows import rolling_sum
 
 
 
@@ -55,19 +55,16 @@ def brar(
     offset = v_offset(offset)
 
     # Calculate
-    high_open_range = non_zero_range(high, open_)
-    open_low_range = non_zero_range(open_, low)
-    hcy = non_zero_range(high, close.shift(drift))
-    cyl = non_zero_range(close.shift(drift), low)
+    def ratio(rises, falls):
+        """Without any movement they are equal"""
+        a, b = rolling_sum(rises, length), rolling_sum(falls, length)
+        return scalar * (a / b.where(b != 0)).mask((a == 0) & (b == 0), 1.0)
 
-    hcy[hcy < 0] = 0  # Zero negative values
-    cyl[cyl < 0] = 0  # ""
-
-    ar = scalar * high_open_range.rolling(length).sum() \
-        / open_low_range.rolling(length).sum()
-
-    br = scalar * hcy.rolling(length).sum() \
-        / cyl.rolling(length).sum()
+    previous = close.shift(drift)
+    ar = ratio(high - open_, open_ - low)
+    br = ratio(
+        (high - previous).clip(lower=0), (previous - low).clip(lower=0)
+    )
 
     # Offset
     if offset != 0:

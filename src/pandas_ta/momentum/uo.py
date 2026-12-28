@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-from pandas import DataFrame, Series
+from numpy import maximum, minimum
+from pandas import Series
 from pandas_ta._typing import DictLike, Int, IntFloat
-from pandas_ta.maps import Imports
 from pandas_ta.utils import (
     v_drift,
     v_offset,
@@ -9,6 +9,8 @@ from pandas_ta.utils import (
     v_series,
     v_talib
 )
+from pandas_ta.utils._arrays import divide, shift, total
+from pandas_ta.utils._inputs import has_talib
 
 
 
@@ -50,6 +52,7 @@ def uo(
     fast = v_pos_default(fast, 7)
     medium = v_pos_default(medium, 14)
     slow = v_pos_default(slow, 28)
+    fast, medium, slow = sorted((fast, medium, slow))
     _length = max(fast, medium, slow) + 1
     high = v_series(high, _length)
     low = v_series(low, _length)
@@ -66,30 +69,22 @@ def uo(
     offset = v_offset(offset)
 
     # Calculate
-    if Imports["talib"] and mode_tal and drift == 1 \
+    if has_talib(mode_tal, high, low, close) and drift == 1 \
         and (fast_w, medium_w, slow_w) == (4.0, 2.0, 1.0):
         from talib import ULTOSC
         uo = ULTOSC(high, low, close, fast, medium, slow)
     else:
-        close_drift = close.shift(drift)
-        tdf = DataFrame({
-            "high": high, "low": low, f"close_{drift}": close_drift
-        })
-        max_h_or_pc = tdf.loc[:, ["high", f"close_{drift}"]].max(axis=1)
-        min_l_or_pc = tdf.loc[:, ["low", f"close_{drift}"]].min(axis=1)
-        del tdf
+        previous = shift(close.to_numpy(), drift)
+        lowest = minimum(low.to_numpy(), previous)
+        bp = close.to_numpy() - lowest  # Buying Pressure
+        tr = maximum(high.to_numpy(), previous) - lowest
 
-        bp = close - min_l_or_pc
-        tr = max_h_or_pc - min_l_or_pc
-
-        fast_avg = bp.rolling(fast).sum() / tr.rolling(fast).sum()
-        medium_avg = bp.rolling(medium).sum() / tr.rolling(medium).sum()
-        slow_avg = bp.rolling(slow).sum() / tr.rolling(slow).sum()
-
-        total_weight = fast_w + medium_w + slow_w
-        weights = (fast_w * fast_avg) + (medium_w * medium_avg) \
-            + (slow_w * slow_avg)
-        uo = 100 * weights / total_weight
+        # As in TA Lib, it is zero without any range
+        uo = 100 * sum(
+            w * divide(total(bp, int(n)), total(tr, int(n)), 0)
+            for n, w in ((fast, fast_w), (medium, medium_w), (slow, slow_w))
+        ) / (fast_w + medium_w + slow_w)
+        uo = Series(uo, index=close.index)
 
     # Offset
     if offset != 0:

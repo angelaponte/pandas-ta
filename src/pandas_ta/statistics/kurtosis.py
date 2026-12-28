@@ -1,7 +1,11 @@
 # -*- coding: utf-8 -*-
+from numpy import isnan, nan, where
 from pandas import Series
 from pandas_ta._typing import DictLike, Int
-from pandas_ta.utils import v_offset, v_pos_default, v_series
+from pandas_ta.utils import v_pos_default, v_series
+from pandas_ta.utils._arrays import divide
+from pandas_ta.utils._result import finish
+from pandas_ta.utils._windows import rolling_moments
 
 
 
@@ -19,13 +23,13 @@ def kurtosis(
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
+        min_periods (int): Number of values that a result needs.
+            Default: ```length```
         fillna (value): ```pd.DataFrame.fillna(value)```
 
     Returns:
-        (pd.Series): 1 column
-
-    Danger:
-        Possible Data Leak
+        (pd.Series): 1 column. The excess kurtosis: zero for a normal
+            distribution. It is ```-3``` if all values are equal
     """
     # Validate
     length = v_pos_default(length, 30)
@@ -38,21 +42,15 @@ def kurtosis(
     if close is None:
         return
 
-    offset = v_offset(offset)
-
     # Calculate
-    kurtosis = close.rolling(length, min_periods=min_periods).kurt()
+    count, _, m2, _, m4 = rolling_moments(close, length, min_periods)
+    count[count < 4] = nan
+    a = count * (count + 1) * (count - 1) / ((count - 2) * (count - 3))
+    b = 3 * (count - 1) ** 2 / ((count - 2) * (count - 3))
+    kurtosis = where(m2 == 0, -3, a * divide(m4, m2 * m2, 0) - b)
+    kurtosis[isnan(count)] = nan
 
-    # Offset
-    if offset != 0:
-        kurtosis = kurtosis.shift(offset)
-
-    # Fill
-    if "fillna" in kwargs:
-        kurtosis.fillna(kwargs["fillna"], inplace=True)
-
-    # Name and Category
-    kurtosis.name = f"KURT_{length}"
-    kurtosis.category = "statistics"
-
-    return kurtosis
+    # Offset, Fill, Name and Category
+    return finish(
+        kurtosis, f"KURT_{length}", "statistics", close.index, offset, kwargs
+    )

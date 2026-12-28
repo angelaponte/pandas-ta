@@ -140,7 +140,8 @@ def test_functions_are_still_normal_functions():
     }
 ))
 def test_every_indicator_accepts_defaults(name):
-    df = DATA.iloc[-400:].copy()
+    # vhm needs the most bars
+    df = DATA.iloc[-700 if name == "vhm" else -400:].copy()
     # The arguments that are not in the DataFrame
     others = {
         x: other_series(x, df) for x in required_series(name)

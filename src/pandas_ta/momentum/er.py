@@ -8,6 +8,8 @@ from pandas_ta.utils import (
     v_pos_default,
     v_series
 )
+from pandas_ta.utils._arrays import divide
+from pandas_ta.utils._windows import rolling_sum
 
 
 
@@ -26,14 +28,19 @@ def er(
 
     Parameters:
         close (pd.Series): ```close``` Series
-        length (int): The period. Default: ```1```
+        length (int): The period. Default: ```10```
+        drift (int): Difference amount. Default: ```1```
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
+        signal_indicators (bool): Add the columns of ```signals()```. The
+            other arguments of it are accepted too. Default: ```False```
+        xa (float): Above this value is a signal. Default: ```0.8```
+        xb (float): Below this value is a signal. Default: ```0.2```
         fillna (value): ```pd.DataFrame.fillna(value)```
 
     Returns:
-        (pd.Series): 1 column
+        (pd.Series): 1 column, or a DataFrame with ```signal_indicators```
 
     Note:
         It is calculated by dividing the net change in price movement over
@@ -51,12 +58,10 @@ def er(
     offset = v_offset(offset)
 
     # Calculate
-    abs_diff = close.diff(length).abs()
-    abs_volatility = close.diff(drift).abs()
-    abs_volatility_rsum = abs_volatility.rolling(window=length).sum()
-
-    er = abs_diff / abs_volatility_rsum
-
+    movement = close.diff(length).abs()
+    path = rolling_sum(close.diff(drift).abs(), length)
+    # Without any movement there is no direction either
+    er = Series(divide(movement, path, 0), index=close.index)
     # Offset. The signals shift their own result
     unshifted = er
     if offset != 0:
@@ -80,8 +85,8 @@ def er(
                 DataFrame({er.name: er}),
                 signals(
                     indicator=unshifted,
-                    xa=kwargs.pop("xa", 80),
-                    xb=kwargs.pop("xb", 20),
+                    xa=kwargs.pop("xa", 0.8),
+                    xb=kwargs.pop("xb", 0.2),
                     xseries=kwargs.pop("xseries", None),
                     xseries_a=kwargs.pop("xseries_a", None),
                     xseries_b=kwargs.pop("xseries_b", None),

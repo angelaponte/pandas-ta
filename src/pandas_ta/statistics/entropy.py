@@ -3,6 +3,7 @@ from numpy import log
 from pandas import Series
 from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.utils import v_offset, v_pos_default, v_series
+from pandas_ta.utils._windows import rolling_sum
 
 
 
@@ -39,16 +40,19 @@ def entropy(
         return
 
     base = v_pos_default(base, 2.0)
+    base = 2.0 if base == 1 else base  # It has no logarithm of base 1
     offset = v_offset(offset)
 
     # Calculate
     # Every close is divided by the total of its own window, so that each
     # window's shares, p, add up to 1. With S the window's total:
     # -sum(p * log(p)) = log(S) - sum(close * log(close)) / S
-    total = close.rolling(length).sum()
+    prices = close.where(close >= 0)
+    total = rolling_sum(prices, length)
+    total = total.where(total != 0)
     # 0 * log(0) = 0
-    c_log_c = close * log(close.where(close != 0, 1.0))
-    entropy = log(total) - c_log_c.rolling(length).sum() / total
+    c_log_c = prices * log(prices.where(prices != 0, 1.0))
+    entropy = log(total) - rolling_sum(c_log_c, length) / total
     entropy /= log(base)
 
     # Offset

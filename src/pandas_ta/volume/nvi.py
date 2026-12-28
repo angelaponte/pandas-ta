@@ -3,15 +3,16 @@ from pandas import Series
 from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.momentum import roc
 from pandas_ta.utils import (
-    signed_series,
     v_bool,
     v_offset,
     v_pos_default,
     v_series
 )
+from pandas_ta.utils._inputs import skip_missing
 
 
 
+@skip_missing
 def nvi(
     close: Series, volume: Series,
     length: Int = None, initial: IntFloat = None, offset: Int = None,
@@ -57,15 +58,15 @@ def nvi(
     offset = v_offset(offset)
 
     # Calculate
-    roc_ = roc(close=close, length=length)
-    signed_volume = signed_series(volume, 1)
-    nvi = signed_volume[signed_volume < 0].abs() * roc_
-    nvi.fillna(0, inplace=True)
+    # Only the changes on the bars with less volume than before. Without a price
+    # there is no change
+    counts = (volume.diff() < 0) & (close != 0)
+    change = roc(close=close, length=length).where(counts, 0.0).fillna(0.0)
     if compound:
-        nvi = initial * (1 + 0.01 * nvi).cumprod()
+        nvi = initial * (1 + 0.01 * change).cumprod()
     else:
-        nvi.iloc[0] = initial
-        nvi = nvi.cumsum()
+        change.iloc[0] = initial
+        nvi = change.cumsum()
 
     # Offset
     if offset != 0:

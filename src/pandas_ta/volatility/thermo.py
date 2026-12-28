@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 from pandas import DataFrame, Series
 
-from pandas_ta._typing import DictLike, Int
+from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.ma import ma
 from pandas_ta.utils import (
     v_bool, v_drift, v_mamode, v_offset, v_pos_default, v_series
@@ -13,8 +13,8 @@ def thermo(
     high: Series,
     low: Series,
     length: Int = None,
-    long: Int = None,
-    short: Int = None,
+    long: IntFloat = None,
+    short: IntFloat = None,
     mamode: str = None,
     asint: bool = None,
     drift: Int = None,
@@ -33,10 +33,10 @@ def thermo(
         high (pd.Series): ```high``` Series
         low (pd.Series): ```low``` Series
         length (int): The period. Default: ```20```
-        long (int): Buy factor. Default: ```2```
+        long (float): Buy factor. Default: ```2```
         short (float): Sell factor. Default: ```0.5```
         mamode (str): See ```help(ta.ma)```. Default: ```"ema"```
-        asint (int): Returns as int. Default: ```True```
+        asint (bool): Returns as int. Default: ```True```
         drift (int): Difference amount. Default: ```1```
         offset (int): Post shift. Default: ```0```
 

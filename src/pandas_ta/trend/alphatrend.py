@@ -58,9 +58,10 @@ def alphatrend(
         high (pd.Series): ```high``` Series
         low (pd.Series): ```low``` Series
         close (pd.Series): ```close``` Series
-        volume (pd.Series): ```volume``` Series. Default: ```None```
-        src (str): One of: "open", "high", "low" or "close".
-            Default: ```"close"```
+        volume (pd.Series): ```volume``` Series. With it, the momentum is the
+            MFI, otherwise the RSI. Default: ```None```
+        src (str): The price of the RSI: "open", "high", "low" or "close". It
+            has no effect with ```volume```. Default: ```"close"```
         length (int): ATR, MFI, or RSI period. Default: ```14```
         multiplier (float): Trailing ATR multiple. Default: ```1```
         threshold (float): Momentum threshold. Default: ```50```

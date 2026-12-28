@@ -11,6 +11,7 @@ from pandas_ta.utils import (
     v_series,
     v_talib
 )
+from pandas_ta.utils._inputs import skip_missing
 
 
 @njit(cache=True)
@@ -23,6 +24,7 @@ def nb_smma(x, n, start, value):
     return result
 
 
+@skip_missing
 def smma(
     close: Series, length: Int = None,
     mamode: str = None, talib: bool = None,
@@ -39,7 +41,7 @@ def smma(
 
     Parameters:
         close (pd.Series): ```close``` Series
-        length (int): The period. Default: ```10```
+        length (int): The period. Default: ```7```
         mamode (str): See ```help(ta.ma)```. Default: ```"sma"```
         talib (bool): If installed, use TA Lib. Default: ```True```
         offset (int): Post shift. Default: ```0```

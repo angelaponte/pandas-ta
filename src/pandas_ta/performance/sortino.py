@@ -1,9 +1,11 @@
 # -*- coding: utf-8 -*-
-from numpy import sqrt
+from numpy import minimum, sqrt
 from pandas import Series
 from pandas_ta._typing import DictLike, Int, IntFloat
-from pandas_ta.utils import v_lowerbound, v_pos_default, v_scalar, v_series
+from pandas_ta.utils import v_lowerbound, v_pos_default, v_scalar
+from pandas_ta.utils._arrays import divide, shift, sma, v_arrays
 from pandas_ta.utils._result import finish
+from pandas_ta.utils._windows import nb_rolling_sum
 
 
 
@@ -38,19 +40,18 @@ def sortino(
     """
     # Validate
     length = v_lowerbound(length, 1, 20)
-    close = v_series(close, length + 1)
-
-    if close is None:
+    data = v_arrays(length + 1, close)
+    if data is None:
         return
 
     mar = v_scalar(mar, 0)
     annualization = v_pos_default(annualization, 252)
 
     # Calculate
-    returns = close / close.shift(1) - 1 - mar
-    losses = returns.clip(upper=0)
-    deviation = sqrt((losses * losses).rolling(length).mean())
-    ratio = returns.rolling(length).mean() / deviation.where(deviation > 0)
+    c = data[0]
+    returns = divide(c, shift(c)) - 1 - mar
+    losses = nb_rolling_sum(minimum(returns, 0) ** 2, length)
+    ratio = divide(sma(returns, length), sqrt(losses / length))
     ratio *= sqrt(annualization)
 
     # Offset, Fill, Name and Category

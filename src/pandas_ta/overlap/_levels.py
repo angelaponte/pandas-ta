@@ -15,6 +15,7 @@ from pandas_ta.utils._arrays import (
     total,
     v_arrays
 )
+from pandas_ta.utils._inputs import skip_missing
 from pandas_ta.utils._pivots import nb_is_swing
 from pandas_ta.utils._result import finish
 
@@ -97,6 +98,7 @@ def nb_pitchfork(high, low, n):
     return lower, middle, upper
 
 
+@skip_missing
 def pivot_reversal(
     high: Series, low: Series, close: Series, left: Int = None,
     right: Int = None, scalar: IntFloat = None, offset: Int = None,

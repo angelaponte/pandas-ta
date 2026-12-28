@@ -359,7 +359,7 @@ def test_v_drift_type():
 
 @mark.parametrize("value,result", [
     (-1.1, 1), (0, 1), (1.1, 1), (5, 5),
-    (np.int64(-1.1), -1), (np.int64(0), 1),
+    (np.int64(-1.1), 1), (np.int64(0), 1), (-3, 1),
     (np.int64(1.1), 1), (np.int64(5), 5)
 ])
 def test_v_drift_value(value, result):

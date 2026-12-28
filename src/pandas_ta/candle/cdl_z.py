@@ -2,7 +2,13 @@
 from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int
 from pandas_ta.statistics import zscore
-from pandas_ta.utils import v_bool, v_offset, v_pos_default, v_series
+from pandas_ta.utils import (
+    v_bool,
+    v_lowerbound,
+    v_offset,
+    v_pos_default,
+    v_series
+)
 
 
 
@@ -23,7 +29,7 @@ def cdl_z(
         high (pd.Series): ```high``` Series
         low (pd.Series): ```low``` Series
         close (pd.Series): ```close``` Series
-        length (int): The period. Default: ```10```
+        length (int): The period. Default: ```30```
         full (bool): Apply ```length``` to whole DataFrame. Every value then
             depends on all the bars, so do not use it in a backtest.
             Default: ```False```
@@ -32,9 +38,6 @@ def cdl_z(
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
-        naive (bool): If ```True```, prefills potential Doji less
-            than the length if it less than a percentage of it's
-            High-Low range. Default: ```False```
         fillna (value): Replaces ```na```'s with ```value```.
 
     Returns:
@@ -54,7 +57,8 @@ def cdl_z(
         return
 
     full = v_bool(full, False)
-    ddof = int(ddof) if isinstance(ddof, int) and 0 <= ddof < length else 1
+    ddof = v_lowerbound(ddof, 0, 1, strict=False)
+    ddof = int(ddof) if ddof < length else 1
     offset = v_offset(offset)
 
     # Calculate

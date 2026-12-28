@@ -4,6 +4,7 @@ from numpy import empty
 from pandas import Series
 from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.utils import v_offset, v_series
+from pandas_ta.utils._inputs import skip_missing
 
 
 @njit(cache=True)
@@ -20,6 +21,7 @@ def nb_hwma(x, na, nb, nc):
     return result
 
 
+@skip_missing
 def hwma(
     close: Series,
     na: IntFloat = None, nb: IntFloat = None, nc: IntFloat = None,
@@ -37,16 +39,16 @@ def hwma(
 
     Parameters:
         close (pd.Series): ```close``` Series
-        na (float): Smoothed series parameter (from 0 to 1). Default: 0.2
-        nb (float): Trend parameter (from 0 to 1). Default: 0.1
-        nc (float): Seasonality parameter (from 0 to 1). Default: 0.1
+        na (float): Smoothed series parameter (from 0 to 1). Default: ```0.2```
+        nb (float): Trend parameter (from 0 to 1). Default: ```0.1```
+        nc (float): Seasonality parameter (from 0 to 1). Default: ```0.1```
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
         fillna (value): ```pd.DataFrame.fillna(value)```
 
     Returns:
-        pd.Series: hwma
+        (pd.Series): 1 column
     """
     # Validate
     close = v_series(close, 1)

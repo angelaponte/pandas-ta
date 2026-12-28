@@ -43,7 +43,16 @@ def intraday() -> DataFrame:
     }, index=date_range("2024-01-01", periods=n, freq="37min"))
 
 
-DATA = {"daily": DAILY, "intraday": intraday()}
+def irregular() -> DataFrame:
+    """Missing bars, a halt and no volume, where the parts of the data end"""
+    df = intraday()
+    df.iloc[[449, 553, 554, 555]] = np.nan
+    df.iloc[690:710, :4] = df.close.iloc[689]
+    df.iloc[695:720, 4] = 0.0
+    return df
+
+
+DATA = {"daily": DAILY, "intraday": intraday(), "irregular": irregular()}
 
 
 def arguments(name: str, df: DataFrame) -> dict:
@@ -74,7 +83,7 @@ def arguments(name: str, df: DataFrame) -> dict:
     }
 
 
-def run(name: str, df: DataFrame, **kwargs) -> DataFrame | None:
+def run(name: str, df: DataFrame, /, **kwargs) -> DataFrame | None:
     result = getattr(ta, name)(**arguments(name, df), **kwargs)
     if isinstance(result, tuple):  # The second one has the bars to come
         result = result[0]
@@ -109,6 +118,24 @@ def test_defaults_do_not_use_later_bars(name, data, talib, monkeypatch):
     result = run(name, DATA[data])
     assert result is not None and result.shape[0] == DATA[data].shape[0]
     assert changed_columns(name, DATA[data]) == set()
+
+
+def test_tables_do_not_use_later_bars():
+    """The prices of many assets, and an order book"""
+    rng = np.random.default_rng(4)
+    closes = 100 * np.exp(DataFrame(rng.normal(0, 0.01, (600, 8))).cumsum())
+    closes.iloc[:200, 0] = closes.iloc[350:, 1] = np.nan  # Not listed yet
+    volumes = DataFrame(rng.integers(1, 99, (600, 8)).astype(float))
+    distance = DataFrame(rng.uniform(0.1, 1, (600, 8)).cumsum(axis=1))
+    counts = ta.breadth_counts(closes, volumes)
+    slope = ta.depth_slope(100 - distance, 100 + distance, volumes, volumes)
+    for n in [252, 349, 351, 500]:
+        result = ta.breadth_counts(closes[:n], volumes[:n])
+        np.testing.assert_allclose(result, counts[:n])
+        result = ta.depth_slope(
+            100 - distance[:n], 100 + distance[:n], volumes[:n], volumes[:n]
+        )
+        np.testing.assert_allclose(result, slope[:n])
 
 
 def options() -> list:

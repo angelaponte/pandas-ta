@@ -1,8 +1,10 @@
 # -*- coding: utf-8 -*-
+from functools import partial
 from pandas import DataFrame, Series
 from pandas_ta._typing import DictLike, Int
 from pandas_ta.ma import ma
 from pandas_ta.utils import v_offset, v_pos_default, v_series
+from pandas_ta.utils._inputs import from_first
 
 
 
@@ -43,7 +45,8 @@ def macdext(
         fastmatype (str): Moving average of the fast line: a name of
             ```ta.ma()``` or a TA Lib number (```0```: sma, ```1```: ema,
             ```2```: wma, ```3```: dema, ```4```: tema, ```5```: trima,
-            ```8```: t3). Default: ```"ema"```
+            ```8```: t3). All others, like ```6``` and ```7``` for KAMA and
+            MAMA, are the default. Default: ```"ema"```
         slowmatype (str): Moving average of the slow line. Default:
             ```"ema"```
         signalmatype (str): Moving average of the signal line. Default:
@@ -81,13 +84,15 @@ def macdext(
     # As in TA Lib, both averages have their first value at the same bar
     delay = _warm_up(slow_ma) - _warm_up(fast_ma)
     if delay > 0:
-        fast_ma = ma(fastmatype, close.iloc[delay:], length=fast)
+        late = close.notna().cumsum() > delay
+        fast_ma = from_first(
+            partial(ma, fastmatype), close.where(late), length=fast
+        )
         if fast_ma is None:
             return  # Not enough data
-        fast_ma = fast_ma.reindex(close.index)
 
     macd = fast_ma - slow_ma
-    signalma = ma(signalmatype, macd, length=signal)
+    signalma = from_first(partial(ma, signalmatype), macd, length=signal)
     if signalma is None:
         return  # Not enough data
     histogram = macd - signalma

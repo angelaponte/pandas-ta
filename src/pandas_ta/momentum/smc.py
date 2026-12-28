@@ -1,5 +1,4 @@
 # -*- coding: utf-8 -*-
-from sys import float_info
 
 from pandas import DataFrame, Series
 
@@ -86,8 +85,9 @@ def smc(
     talib = v_talib(talib)
     offset = v_offset(offset)
 
-    bar_range = high - low + float_info.epsilon
-    usual_range = ma(mamode, bar_range, length=vol_length, talib=talib)
+    bar_range = high - low
+    # Without TA Lib, whose sums are not exactly zero without any range
+    usual_range = ma(mamode, bar_range, length=vol_length, talib=False)
     if usual_range is None:
         return None
 

@@ -183,7 +183,7 @@ def chart_consolidation(
     narrow = top - bottom <= percent / 100 * top
     result = _signal(
         narrow & (c > top) & (c < average),
-        narrow & (c < bottom) & (c > average), top + bottom + c
+        narrow & (c < bottom) & (c > average), top + bottom + c + average
     )
 
     # Offset, Fill, Name and Category
@@ -406,8 +406,10 @@ def chart_golden_pit(
     c, v = data
     average = sma(c, length)
     below = 1.0 * (c < average * (1 - percent / 100))
-    fallen = shift(highest(below, 2 * length), window) > 0
-    risen = c / lowest(c, window) >= 1 + rebound / 100
+    below[isnan(average)] = nan
+    before = shift(highest(below, 2 * length), window)
+    fallen = before > 0
+    risen = divide(c, lowest(c, window)) >= 1 + rebound / 100
     busy = v >= 1.3 * sma(v, 10)
 
     macd = nb_ema(c, 1, 2 / 13) - nb_ema(c, 1, 2 / 27)
@@ -417,7 +419,7 @@ def chart_golden_pit(
 
     # Offset, Fill, Name and Category
     return finish(
-        _signal(pit, False, average + sma(v, 2 * window)),
+        _signal(pit, False, before + sma(v, max(2 * window, 10))),
         f"CP_GOLDENPIT_{length}_{window}_{percent}_{rebound}", "pattern",
         close.index, offset, kwargs
     )

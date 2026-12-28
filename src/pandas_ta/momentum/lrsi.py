@@ -4,6 +4,7 @@ from numba import njit
 from pandas import Series
 from pandas_ta._typing import DictLike, Int, IntFloat
 from pandas_ta.utils import v_offset, v_pos_default, v_scalar, v_series
+from pandas_ta.utils._inputs import skip_missing
 
 
 
@@ -20,6 +21,7 @@ def nb_lrsi(x, gamma):
         return result
 
     l0 = l1 = l2 = l3 = x[first]
+    value = 0.5
     for i in range(first + 1, m):
         p0, p1, p2 = l0, l1, l2
         l0 = (1 - gamma) * x[i] + gamma * l0
@@ -34,13 +36,15 @@ def nb_lrsi(x, gamma):
             else:
                 down -= change
 
-        if isnan(l3):
-            break
-        result[i] = up / (up + down) if up + down > 0 else 0.0
+        # It does not change where only the rounding of the price is left
+        if up + down > 1e-12 * abs(x[i]):
+            value = up / (up + down)
+        result[i] = value
 
     return result
 
 
+@skip_missing
 def lrsi(
     close: Series,
     gamma: IntFloat = None, scalar: IntFloat = None, offset: Int = None,

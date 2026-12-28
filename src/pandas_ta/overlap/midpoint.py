@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 from pandas import Series
 from pandas_ta._typing import DictLike, Int
-from pandas_ta.maps import Imports
 from pandas_ta.utils import v_offset, v_pos_default, v_series, v_talib
+from pandas_ta.utils._inputs import has_talib
 
 
 
@@ -21,6 +21,8 @@ def midpoint(
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
+        min_periods (int): Number of values that a result needs.
+            Default: ```length```
         fillna (value): ```pd.DataFrame.fillna(value)```
 
     Returns:
@@ -41,7 +43,8 @@ def midpoint(
     offset = v_offset(offset)
 
     # Calculate
-    if Imports["talib"] and mode_tal and min_periods == length:
+    if has_talib(mode_tal, close, period=length) \
+        and min_periods == length:
         from talib import MIDPOINT
         midpoint = MIDPOINT(close, length)
     else:

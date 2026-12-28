@@ -3,6 +3,7 @@ from pandas import Series
 
 from pandas_ta._typing import DictLike, Int
 from pandas_ta.ma import ma
+from pandas_ta.statistics import stdev
 from pandas_ta.utils import v_mamode, v_offset, v_pos_default, v_series
 from pandas_ta.utils._result import finish
 
@@ -10,7 +11,7 @@ from pandas_ta.utils._result import finish
 def vhm(
     volume: Series,
     length: Int = None,
-    std_length=None,
+    std_length: Int = None,
     mamode: str = None,
     offset: Int = None,
     **kwargs: DictLike
@@ -26,7 +27,8 @@ def vhm(
     Parameters:
         volume (pd.Series): ```volume``` Series
         length (int): The period. Default: ```610```
-        std_length (int): Standard devation. Default: ```610```
+        std_length (int): Period of the standard deviation.
+            Default: ```length```
         mamode (str): Mean MA. See ```help(ta.ma)```. Default: ```"sma"```
         offset (int): Post shift. Default: ```0```
 
@@ -54,8 +56,8 @@ def vhm(
     if average is None:
         return None
 
-    deviation = volume.rolling(std_length).std(ddof=0)
-    score = (volume - average) / deviation
+    deviation = stdev(volume, length=std_length, ddof=0)
+    score = ((volume - average) / deviation).mask(deviation == 0, 0.0)
 
     name = f"VHM_{length}"
     if std_length != length:

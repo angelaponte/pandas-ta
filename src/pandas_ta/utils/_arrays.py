@@ -14,6 +14,7 @@ from numpy import (
     int64,
     isfinite,
     isnan,
+    log,
     maximum,
     nan,
     sqrt,
@@ -21,14 +22,15 @@ from numpy import (
     zeros
 )
 from pandas import DatetimeIndex, Index, Series
-from pandas_ta._typing import Any, Array, Int, IntFloat, List
+from pandas_ta._typing import Any, Array, Float, Int, IntFloat, List
 from ._validate import v_series
 from ._windows import (
     nb_distance,
     nb_ordered,
-    nb_rolling_extreme,
+    nb_rolling_highest,
     nb_rolling_linreg,
     nb_rolling_mean,
+    nb_rolling_products,
     nb_rolling_quantiles,
     nb_slide
 )
@@ -63,6 +65,19 @@ def divide(a: Array, b: Array, default: IntFloat = nan) -> Array:
     zero = b == 0
     result = a / where(zero, 1.0, b)
     return where(zero & ~isnan(a), default, result)
+
+
+def first_price(x: Array) -> Float:
+    """The first price that is known. Zeros before it are not prices."""
+    known = x[~isnan(x) & (x != 0)]
+    return known[0] if known.size else nan
+
+
+def log_ratio(a: Array, b: Array) -> Array:
+    """Logarithm of ```a / b```. It is missing if the ratio is not positive,
+    i.e. if one of the prices is zero."""
+    ratio = divide(a, b)
+    return log(where(ratio > 0, ratio, nan))
 
 
 def sma(x: Array, n: Int) -> Array:
@@ -104,25 +119,67 @@ def rma(x: Array, n: Int) -> Array:
     return nb_ema(x, n, 1 / n)
 
 
-def _extreme(x: Array, n: Int, largest: bool) -> Array:
-    position = nb_rolling_extreme(x, n, largest)
-    valid = ~isnan(position)
+@njit(cache=True)
+def nb_wilder_sum(x, n):
+    """Wilder's smoothed sum. Like TA Lib, it starts with the sum of the first
+    ```n - 1``` values."""
     result = full(x.size, nan)
-    result[valid] = x[position[valid].astype(int)]
+    count, value = 0, 0.0
+    for i in range(x.size):
+        if isnan(x[i]):
+            continue
+        count += 1
+        if count >= n:
+            value -= value / n
+        value += x[i]
+        if count >= n - 1:
+            result[i] = value
+    return result
+
+
+@njit(cache=True)
+def nb_wilder_rsi(change, n):
+    """RSI for the changes of the price, from 0 to 100
+
+    It starts with the average gain and loss of the first ```n``` changes, and
+    it is 50 before the price has changed. A bar without a change does not
+    change it either: then both averages decrease by the same factor.
+    """
+    result = full(change.size, nan)
+    count, gain, loss, value = 0, 0.0, 0.0, 50.0
+    for i in range(change.size):
+        x = change[i]
+        if isnan(x):
+            continue
+        up, down = max(x, 0.0), max(-x, 0.0)
+        if count < n:
+            count += 1
+            gain += up / n
+            loss += down / n
+        else:
+            gain += (up - gain) / n
+            loss += (down - loss) / n
+        if count == n:
+            if (x != 0 or i == 0 or isnan(result[i - 1])) and gain + loss > 0:
+                value = 100 * gain / (gain + loss)
+            result[i] = value
     return result
 
 
 def highest(x: Array, n: Int) -> Array:
-    return _extreme(x, n, True)
+    return nb_rolling_highest(x, n)
 
 
 def lowest(x: Array, n: Int) -> Array:
-    return _extreme(x, n, False)
+    return -nb_rolling_highest(-x, n)
 
 
 def deviation(x: Array, n: Int, ddof: Int = 0) -> Array:
-    """Standard deviation of each window"""
-    return Series(x).rolling(n).std(ddof=ddof).to_numpy()
+    """Standard deviation of each window. It is zero if all values are equal,
+    whatever the values before the window were."""
+    if n <= ddof:
+        return full(x.size, nan)
+    return sqrt(maximum(nb_rolling_products(x, x, n), 0) / (n - ddof))
 
 
 def quantile(x: Array, n: Int, q: IntFloat) -> Array:
@@ -139,7 +196,7 @@ def residual(x: Array, n: Int, parameters: Int = 0) -> Array:
     """Standard deviation from the least squares line of each window, for
     ```n - parameters``` degrees of freedom"""
     slope, _ = nb_rolling_linreg(x, n, False)
-    squares = n * deviation(x, n) ** 2 - slope ** 2 * n * (n * n - 1) / 12
+    squares = nb_rolling_products(x, x, n) - slope ** 2 * n * (n * n - 1) / 12
     return sqrt(maximum(squares, 0) / (n - parameters))
 
 
@@ -163,9 +220,7 @@ def wilder_atr(high: Array, low: Array, close: Array, n: Int) -> Array:
 
 def wilder_rsi(change: Array, n: Int) -> Array:
     """The RSI for the changes of the price. It is 50 without any change."""
-    gain = rma(where(isnan(change), nan, maximum(change, 0)), n)
-    loss = rma(where(isnan(change), nan, maximum(-change, 0)), n)
-    return 100 * divide(gain, gain + loss, 0.5)
+    return nb_wilder_rsi(change, int(n))
 
 
 def accumulate(x: Array) -> Array:

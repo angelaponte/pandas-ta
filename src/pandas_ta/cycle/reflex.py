@@ -2,8 +2,9 @@
 from numpy import cos, exp, nan, sqrt, zeros_like
 from numba import njit
 from pandas import Series
-from pandas_ta._typing import Array, DictLike, Int, IntFloat
-from pandas_ta.utils import v_offset, v_pos_default, v_series
+from pandas_ta._typing import DictLike, Int, IntFloat
+from pandas_ta.utils import v_offset, v_pos_default, v_series, v_weight
+from pandas_ta.utils._inputs import skip_missing
 
 
 
@@ -14,9 +15,12 @@ def np_reflex(x, n, k, alpha, pi, sqrt2):
     b = 2 * a * cos(pi * ratio)  # Ehlers's 180 is in degrees
     c = a * a - b + 1
 
-    _f = zeros_like(x)
-    _ms = zeros_like(x)
+    # The filter starts at the price
+    _f = x.copy()
     result = zeros_like(x)
+    # Weighted average of the squares since the start. Its weights only have a
+    # sum of 1 after many bars, so it is divided by the sum.
+    square = weights = 0.0
 
     for i in range(2, m):
         _f[i] = 0.5 * c * (x[i] + x[i - 1]) + b * _f[i - 1] - a * a * _f[i - 2]
@@ -29,13 +33,15 @@ def np_reflex(x, n, k, alpha, pi, sqrt2):
             _sum += _f[i] - _f[i - j] + j * slope
         _sum /= n
 
-        _ms[i] = alpha * _sum * _sum + (1 - alpha) * _ms[i - 1]
-        if _ms[i] != 0.0:
-            result[i] = _sum / sqrt(_ms[i])
+        square = alpha * _sum * _sum + (1 - alpha) * square
+        weights = alpha + (1 - alpha) * weights
+        if square != 0.0:
+            result[i] = _sum / sqrt(square / weights)
 
     return result
 
 
+@skip_missing
 def reflex(
     close: Series, length: Int = None,
     smooth: Int = None, alpha: IntFloat = None,
@@ -89,7 +95,7 @@ def reflex(
     if close is None:
         return
 
-    alpha = v_pos_default(alpha, 0.04)
+    alpha = v_weight(alpha, 0.04)
     pi = v_pos_default(pi, 3.14159)
     sqrt2 = v_pos_default(sqrt2, 1.414)
     offset = v_offset(offset)

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-from numpy import floor, full, nan, zeros, zeros_like
+from numpy import floor, full, isfinite, nan, zeros, zeros_like
 from numba import njit
 from pandas import Series, DataFrame
 from pandas_ta._typing import DictLike, Int, IntFloat
@@ -48,7 +48,7 @@ def nb_rolling_hl(np_high, np_low, window_size):
 
 
 # Calculate zigzag points using pre-calculated unfiltered pivots.
-@njit(cache=True)
+@njit(cache=True, error_model="numpy")
 def nb_zz_backtest(idx, swing, value, deviation):
     zz_idx = zeros_like(idx)
     zz_swing = zeros_like(swing)
@@ -67,7 +67,7 @@ def nb_zz_backtest(idx, swing, value, deviation):
     m = idx.size
     for i in range(1, m):
         last_zz_value = zz_value[zigzags]
-        current_dev = (value[i] - last_zz_value) / last_zz_value
+        current_dev = (value[i] - last_zz_value) / abs(last_zz_value)
 
         # print(f'{i} | P {swing[i]:.0f} : {idx[i]:.0f} , {value[i]}')
         # print(f'{len(str(i))*" "} | Last: {zz_swing[zigzags-changes]:.0f} , Dev: %{(current_dev*100):.1f}')
@@ -135,7 +135,7 @@ def nb_zz_backtest(idx, swing, value, deviation):
 
 
 # Calculate zigzag points using pre-calculated unfiltered pivots.
-@njit(cache=True)
+@njit(cache=True, error_model="numpy")
 def nb_find_zz(idx, swing, value, deviation):
     zz_idx = zeros_like(idx)
     zz_swing = zeros_like(swing)
@@ -161,12 +161,12 @@ def nb_find_zz(idx, swing, value, deviation):
                     zz_swing[zigzags] = swing[i]
                     zz_value[zigzags] = value[i]
                     if zigzags > 0:
-                        current_dev = (zz_value[zigzags - 1] - value[i]) / value[i]
+                        current_dev = (zz_value[zigzags - 1] - value[i]) / abs(value[i])
                         zz_dev[zigzags - 1] = 100 * current_dev
             else:
                 # If the deviation between pivot and the next ZZ bottom is
                 # great enough create new ZZ point.
-                current_dev = (value[i] - zz_value[zigzags]) / value[i]
+                current_dev = (value[i] - zz_value[zigzags]) / abs(value[i])
                 if current_dev > 0.01 * deviation:
                     if zz_idx[zigzags] == idx[i]:
                         continue
@@ -187,12 +187,12 @@ def nb_find_zz(idx, swing, value, deviation):
                     zz_swing[zigzags] = swing[i]
                     zz_value[zigzags] = value[i]
                     if zigzags > 0:
-                        current_dev = (value[i] - zz_value[zigzags - 1]) / value[i]
+                        current_dev = (value[i] - zz_value[zigzags - 1]) / abs(value[i])
                         zz_dev[zigzags - 1] = 100 * current_dev
             else:
                 # If the deviation between pivot and the next ZZ top is great
                 # enough create new ZZ point.
-                current_dev = (zz_value[zigzags] - value[i]) / value[i]
+                current_dev = (zz_value[zigzags] - value[i]) / abs(value[i])
                 if current_dev > 0.01 * deviation:
                     if zz_idx[zigzags] == idx[i]:
                         continue
@@ -218,7 +218,10 @@ def nb_map_zz(idx, swing, value, deviation, n):
         i = int(i)
         swing_map[i] = swing[j]
         value_map[i] = value[j]
-        dev_map[i] = deviation[j]
+        if isfinite(deviation[j]):  # Not from a price of zero
+            dev_map[i] = deviation[j]
+        else:
+            dev_map[i] = nan
 
     for i in range(n):
         if swing_map[i] == 0:
@@ -250,7 +253,7 @@ def zigzag(
         low (pd.Series): ```low``` Series
         close (pd.Series): ```close``` Series. Default: ```None```
         legs (int): Number of legs (> 2). Default: ```10```
-        deviation (float): Reversal deviation percentage. Default: ```5```
+        deviation (float): Reversal deviation percentage. Default: ```5.0```
         backtest (bool): Return the swings when they are detected, see below.
             ```False``` uses later bars. Default: ```True```
         offset (int): Post shift. Default: ```0```

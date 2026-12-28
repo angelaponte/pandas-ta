@@ -1,7 +1,9 @@
 # -*- coding: utf-8 -*-
 from pandas import Series
 from pandas_ta._typing import DictLike, Int
-from pandas_ta.utils import v_offset, v_pos_default, v_series
+from pandas_ta.utils import v_bool, v_offset, v_pos_default, v_series
+from pandas_ta.utils._arrays import nb_ema
+from pandas_ta.utils._windows import finite
 
 
 
@@ -12,7 +14,8 @@ def rma(
     """wildeR's Moving Average
 
     This indicator, by Wilder, is simply an EMA where _alpha_ is
-    the recipical of its _length_.
+    the recipical of its _length_. Like Wilder's and the one of TA Lib, it
+    starts with the average of the first ```length``` values.
 
     Sources:
         * [incrediblecharts](https://www.incrediblecharts.com/indicators/wilder_moving_average.php)
@@ -24,6 +27,8 @@ def rma(
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
+        presma (bool): If ```False```, it starts with the first value, which
+            has a large weight for a long time. Default: ```True```
         fillna (value): ```pd.DataFrame.fillna(value)```
 
     Returns:
@@ -36,10 +41,14 @@ def rma(
     if close is None:
         return
 
-    alpha = (1.0 / length) if length > 0 else 0.5
+    presma = v_bool(kwargs.get("presma"), True)
     offset = v_offset(offset)
 
-    rma = close.ewm(alpha=alpha, adjust=False).mean()
+    # Calculate
+    rma = nb_ema(
+        finite(close.to_numpy()), int(length) if presma else 1, 1 / length
+    )
+    rma = Series(rma, index=close.index)
 
     # Offset
     if offset != 0:

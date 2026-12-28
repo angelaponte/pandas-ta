@@ -18,12 +18,12 @@ from pandas_ta.volatility import bbands, kc
 from .mom import mom
 
 
-def _state_column(state, blank, asint):
-    """The booleans in the requested dtype, the first ``blank`` missing."""
-    if blank < 1:
+def _state_column(state, known, asint):
+    """The booleans in the requested dtype, missing where not known."""
+    if known.all():
         return state.astype("int64") if asint else state
     column = state.astype("float64" if asint else object)
-    column[:blank] = np.nan
+    column[~known] = np.nan
     return column
 
 
@@ -75,7 +75,7 @@ def squeeze_pro(
         low (pd.Series): ```low``` Series
         close (pd.Series): ```close``` Series
         bb_length (int): BB period. Default: ```20```
-        bb_std (float): BB Std. Dev. Default: ```2```
+        bb_std (float): BB Std. Dev. Default: ```2.0```
         kc_length (int): KC period. Default: ```20```
         kc_scalar_normal (float): Keltner Channel scalar for normal channel.
             Default: ```1.5```
@@ -85,7 +85,8 @@ def squeeze_pro(
         mom_smooth (int): Momentum Smoothing period. Default: ```6```
         use_tr (bool): Use True Range for Keltner Channels. Default: ```True```
         mamode (str): See ```help(ta.ma)```. Default: ```"sma"```
-        prenan (bool): Apply prenans. Default: ```False```
+        prenan (bool): The states are missing while there are no bands.
+            Otherwise all of them are ```0``` there. Default: ```False```
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
@@ -149,7 +150,9 @@ def squeeze_pro(
         states[f"SQZPRO_ON_{label}"] = inside
         if label == "WIDE":
             outside = (bb_low < kc_low) & (bb_high > kc_high)
-            neither = ~(inside | outside)
+            # Without both of the bands, the state is not known
+            known = ~np.isnan(bb_low + bb_high + kc_low + kc_high)
+            neither = known & ~(inside | outside)
     states["SQZPRO_OFF"] = outside
     states["SQZPRO_NO"] = neither
 
@@ -158,10 +161,10 @@ def squeeze_pro(
         f"SQZPRO{source}_{bb_length}_{bb_std}_{kc_length}"
         f"_{wide}_{normal}_{narrow}"
     )
-    blank = max(bb_length, kc_length) - 2 if prenan else 0
+    shown = known if prenan else np.ones(known.size, dtype=bool)
     data = {name: momentum}
     for column, state in states.items():
-        data[column] = _state_column(state, blank, asint)
+        data[column] = _state_column(state, shown, asint)
     result = finish(data, name, "momentum", close.index, offset, kwargs)
 
     if kwargs.get("detailed", False):

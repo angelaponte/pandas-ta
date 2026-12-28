@@ -405,20 +405,18 @@ def test_vidya(df):
     assert isinstance(result, Series)
     assert result.name == "VIDYA_14"
 
+    # Chande's oscillator has simple sums. TA Lib's CMO has Wilder's averages.
     diff = df.close.diff()
     k = (diff.rolling(14).sum() / diff.abs().rolling(14).sum()).abs() * 2 / 15
+    expected, previous = [np.nan] * 14, df.close.iloc[13]
+    for i in range(14, df.shape[0]):
+        previous = k.iloc[i] * df.close.iloc[i] + (1 - k.iloc[i]) * previous
+        expected.append(previous)
     for talib in (True, False):
-        if talib:
-            k = 0.01 * tal.CMO(df.close).abs() * 2 / 15
-        expected, previous = [np.nan] * 14, 0
-        for i in range(14, df.shape[0]):
-            previous = k.iloc[i] * df.close.iloc[i] + (1 - k.iloc[i]) * previous
-            expected.append(previous)
         result = ta.vidya(df.close, talib=talib)
         pdt.assert_series_equal(
             result, Series(expected, index=df.index), check_names=False
         )
-        k = (diff.rolling(14).sum() / diff.abs().rolling(14).sum()).abs() * 2 / 15
 
 
 def test_wcp(df):

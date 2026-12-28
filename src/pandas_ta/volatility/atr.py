@@ -1,9 +1,8 @@
 # -*- coding: utf-8 -*-
-from numpy import isnan, nan
+from numpy import isnan
 from pandas import Series
 from pandas_ta._typing import DictLike, Int
 from pandas_ta.ma import ma
-from pandas_ta.maps import Imports
 from pandas_ta.utils import (
     v_bool,
     v_drift,
@@ -13,6 +12,7 @@ from pandas_ta.utils import (
     v_series,
     v_talib
 )
+from pandas_ta.utils._inputs import has_talib
 from .true_range import true_range
 
 
@@ -38,13 +38,16 @@ def atr(
         length (int): The period. Default: ```14```
         mamode (str): See ```help(ta.ma)```. Default: ```"rma"```
         talib (bool): If installed, use TA Lib. Default: ```True```
-        prenan (bool): Sets initial values to ```np.nan``` based
-            on ```drift```. Default: ```False```
+        prenan (bool): Start with the first bar that has a close before it.
+            If ```False```, the first True Range is ```high - low```, like
+            TradingView. Default: ```True```
         drift (int): Difference amount. Default: ```1```
         offset (int): Post shift. Default: ```0```
 
     Other Parameters:
         percent (bool): Return as percent. Default: ```False```
+        presma (bool): Start with the average of the first ```length``` True
+            Ranges, for ```"rma"``` and ```"ema"```. Default: ```True```
         fillna (value): ```pd.DataFrame.fillna(value)```
 
     Returns:
@@ -62,12 +65,14 @@ def atr(
 
     mamode = v_mamode(mamode, "rma")
     mode_tal = v_talib(talib)
-    prenan = v_bool(prenan, False)
+    prenan = v_bool(prenan, True)
+    presma = v_bool(kwargs.pop("presma", None), True)
     drift = v_drift(drift)
     offset = v_offset(offset)
 
     # Calculate
-    if Imports["talib"] and mode_tal and mamode == "rma" and drift == 1:
+    if has_talib(mode_tal, high, low, close) and mamode == "rma" and drift == 1 \
+        and prenan and presma:
         from talib import ATR
         atr = ATR(high, low, close, length)
     else:
@@ -75,18 +80,9 @@ def atr(
             high=high, low=low, close=close,
             talib=mode_tal, prenan=prenan, drift=drift
         )
-        if all(isnan(tr)):
-            return  # Emergency Break
-
-        presma = kwargs.pop("presma", True)
-        if presma and mamode == "rma":  # The ema has it's own presma
-            # Starts with the SMA of the first valid values
-            first = int(tr.notna().to_numpy().argmax())
-            start = first + length - 1
-            sma_nth = tr.iloc[first:start + 1].mean()
-            tr.iloc[:start] = nan
-            tr.iloc[start] = sma_nth
-        atr = ma(mamode, tr, length=length, talib=mode_tal)
+        if tr is None:
+            return  # Not enough data
+        atr = ma(mamode, tr, length=length, talib=mode_tal, presma=presma)
 
     if atr is None or all(isnan(atr)):
         return  # Emergency Break

@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
 from pandas import Series
 from pandas_ta._typing import DictLike, Int, IntFloat
-from pandas_ta.maps import Imports
 from pandas_ta.overlap import rma
 from pandas_ta.utils import (
     v_drift,
@@ -11,7 +10,10 @@ from pandas_ta.utils import (
     v_series,
     v_talib
 )
+from pandas_ta.utils._arrays import divide
+from pandas_ta.utils._inputs import has_talib
 from pandas_ta.utils._result import finish
+from pandas_ta.utils._windows import rolling_sum
 
 
 def _balance(change: Series, length: Int, wilder: bool) -> Series | None:
@@ -23,11 +25,12 @@ def _balance(change: Series, length: Int, wilder: bool) -> Series | None:
             if total is None:
                 return None
         else:
-            total = part.rolling(length).sum()
+            total = rolling_sum(part, length)
         totals.append(total)
 
     rises, falls = totals
-    return (rises - falls) / (rises + falls)
+    balance = divide(rises - falls, rises + falls, 0)
+    return Series(balance, index=change.index)
 
 
 def cmo(
@@ -49,6 +52,7 @@ def cmo(
 
     Parameters:
         close (pd.Series): ```close``` Series
+        length (int): The period. Default: ```14```
         scalar (float): Scalar. Default: ```100```
         talib (bool): If installed, use TA Lib, which smooths like the RSI. If
             ```False```, sums like Chande. Default: ```True```
@@ -74,7 +78,7 @@ def cmo(
     drift = v_drift(drift)
     wilder = v_talib(talib)
 
-    if wilder and drift == 1 and Imports["talib"]:
+    if wilder and drift == 1 and has_talib(True, close, period=length):
         from talib import CMO
         result = CMO(close, length) * (scalar / 100)
     else:
